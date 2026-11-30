@@ -21,6 +21,8 @@
  * See also: action-runner/action-runner.js, action-runner/runSteps.js
  */
 
+const { extendSecretEnv } = require("../secretRegistry");
+
 const MAX_INVOKE_DEPTH = 5;
 const INTERNAL_CONTEXT_KEY = "__callDepth";
 
@@ -46,6 +48,7 @@ async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
   }
 
   const childSteps = resources.normalizeSteps(actionConfig, actionName);
+  extendSecretEnv(actionConfig.secretEnv);
 
   const childContext = {
     inputArgs: { ...actionArgs },

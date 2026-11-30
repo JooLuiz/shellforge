@@ -8,6 +8,18 @@ export function serializeEditorDraft(draft: ActionEditorDraft): string {
   return JSON.stringify(draft);
 }
 
+/** Returns a copy of the config with browserProfile set; an empty profile removes the key. */
+export function applyBrowserProfile(actionConfig: ActionConfig, profile: string): ActionConfig {
+  const trimmedProfile = profile.trim();
+  const nextActionConfig = { ...actionConfig };
+  if (trimmedProfile.length === 0) {
+    delete nextActionConfig.browserProfile;
+  } else {
+    nextActionConfig.browserProfile = trimmedProfile;
+  }
+  return nextActionConfig;
+}
+
 function mapStepsRecursively(
   steps: ActionStep[],
   mapper: (step: ActionStep) => ActionStep,

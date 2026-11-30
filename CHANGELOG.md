@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `shell` step `env` option: per-step environment variables (values support interpolation).
+- `shell` step `forwardEnvToWsl` option: adds the `env` keys to `WSLENV` so `wsl` commands receive them.
+- Action-level `secretEnv` option: mask only the listed `{{env.*}}` names instead of every env value; child actions extend the parent's list.
+- `secret: true` step option on `shell` (stdout), `apiRequest` (response body) and `setVariable` (source): masks values produced during the run.
+- Custom action editor: collapsible **Action settings** row holding the browser profile (moved from the toolbar) and a `secretEnv` editor (mask-all toggle, name list, suggestions from `{{env.*}}` used in the steps).
+
+### Changed
+
+- Custom action editor: step fields in the details panel are separated by spacing and a divider, so each input/button clearly belongs to its field.
+
+### Security
+
+- Values resolved from `{{env.*}}` are masked as `***` in action-runner logs and error messages.
+- Failed `shell` steps no longer print the command line (including `-EncodedCommand` payloads); errors show the exit code, timeout, signal or spawn error, plus stderr.
+
+### Fixed
+
+- `shell` step `env` on Windows overrides existing variables regardless of name casing (e.g. `PATH` vs `Path`) instead of creating duplicates.
+- `shell` steps with `ignoreExitCode` now always store a numeric `exitCode` (timeouts and spawn errors store `1`).
+
 ## [1.1.0] - 2026-06-16
 
 ### Changed

@@ -8,11 +8,13 @@ import { ModalCloseButton } from "../../../components/ModalCloseButton";
 import { useModalDismiss } from "../../../hooks/useModalDismiss";
 import { useActionEditorContext } from "../context/ActionEditorContext";
 import { useFlowEditorViewport } from "../hooks/useFlowEditorViewport";
+import { readSecretEnv } from "../utils/secretEnvUtils";
 import { getActionSteps } from "../utils/stepUtils";
 import { customActionFlowNodeTypes } from "./flow/CustomActionFlowNodes";
 import { FlowScopeBreadcrumb } from "./flow/FlowScopeBreadcrumb";
 import { FlowValidationBanner } from "./flow/FlowValidationBanner";
 import { ActionEditorToolbar } from "./editor/ActionEditorToolbar";
+import { ActionSettingsPanel } from "./editor/ActionSettingsPanel";
 import { StepDetailsPanel } from "./editor/StepDetailsPanel";
 
 const FLOW_MIN_ZOOM = 0.2;
@@ -46,6 +48,8 @@ export function ActionEditorModal(): JSX.Element {
     setSelectedStepPath,
     updateActionName,
     updateBrowserProfile,
+    updateSecretEnv,
+    usedEnvNames,
   } = editor;
 
   if (!editorDraft || !editorMode) {
@@ -82,12 +86,18 @@ export function ActionEditorModal(): JSX.Element {
         <div className="modal-body">
           <ActionEditorToolbar
             actionName={editorDraft.actionName}
-            browserProfile={readBrowserProfileValue(editorDraft)}
             draftFieldValidationState={draftFieldValidationState}
             editorMode={editorMode}
-            hasBrowserSteps={hasBrowserSteps}
             updateActionName={updateActionName}
+          />
+          <ActionSettingsPanel
+            browserProfile={readBrowserProfileValue(editorDraft)}
+            draftFieldValidationState={draftFieldValidationState}
+            hasBrowserSteps={hasBrowserSteps}
+            secretEnv={readSecretEnv(editorDraft.actionConfig)}
+            usedEnvNames={usedEnvNames}
             updateBrowserProfile={updateBrowserProfile}
+            updateSecretEnv={updateSecretEnv}
           />
 
           <div className="canvas-and-details">

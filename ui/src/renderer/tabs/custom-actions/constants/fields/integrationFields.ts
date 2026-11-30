@@ -59,6 +59,12 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       example: "apiResponse",
     },
     {
+      key: "secret",
+      label: "Mask stored value",
+      type: "boolean",
+      hint: "Hide values from the response body in later logs",
+    },
+    {
       key: "timeout",
       label: "Timeout (ms)",
       type: "number",
@@ -87,6 +93,12 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       type: "string",
       hint: "Variable name to store the value under",
       example: "authToken",
+    },
+    {
+      key: "secret",
+      label: "Mask stored value",
+      type: "boolean",
+      hint: "Hide this value in later logs",
     },
   ],
   shell: [
@@ -124,11 +136,30 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       example: "C:\\my-project",
     },
     {
+      key: "env",
+      label: "Environment variables",
+      type: "object",
+      hint: "Environment variables for this command — supports interpolation; {{env.*}} values are hidden in logs",
+      example: "JIRA_TOKEN: {{env.JIRA_TOKEN}}",
+    },
+    {
+      key: "forwardEnvToWsl",
+      label: "Forward env to WSL",
+      type: "boolean",
+      hint: "Also forward the env keys above to WSL commands (adds them to WSLENV)",
+    },
+    {
       key: "storeAs",
       label: "Store as",
       type: "string",
       hint: "Variable name to store the result — shape: { stdout, stderr, exitCode }",
       example: "shellResult",
+    },
+    {
+      key: "secret",
+      label: "Mask stored value",
+      type: "boolean",
+      hint: "Hide this command's stdout in later logs",
     },
     {
       key: "timeout",

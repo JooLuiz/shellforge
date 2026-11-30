@@ -9,7 +9,7 @@ import type {
   StepPath,
   StepUpdater,
 } from "../types";
-import { serializeEditorDraft } from "../utils/actionConfigUtils";
+import { applyBrowserProfile, serializeEditorDraft } from "../utils/actionConfigUtils";
 import { getDefaultFocusStepPath } from "../utils/flowViewportFocus";
 import {
   normalizeContainerPathAfterDelete,
@@ -21,6 +21,7 @@ import {
   getStepAtPath,
   setStepAtPath,
 } from "../utils/stepPath";
+import { applySecretEnv } from "../utils/secretEnvUtils";
 import { cloneActionConfig, createEmptyStep, getActionSteps } from "../utils/stepUtils";
 
 interface UseEditorLifecycleInput {
@@ -140,6 +141,7 @@ interface UseStepMutationsResult {
   deleteSelectedStep: () => void;
   updateActionName: (nextActionName: string) => void;
   updateBrowserProfile: (nextProfile: string) => void;
+  updateSecretEnv: (nextEnvNames: string[] | null) => void;
   updateSelectedStep: (updater: StepUpdater) => void;
 }
 
@@ -262,19 +264,17 @@ export function useStepMutations({
   };
 
   const updateBrowserProfile = (nextProfile: string): void => {
-    updateEditorDraft((previousDraft) => {
-      const trimmedProfile = nextProfile.trim();
-      const nextActionConfig = { ...previousDraft.actionConfig };
-      if (trimmedProfile.length === 0) {
-        delete nextActionConfig.browserProfile;
-      } else {
-        nextActionConfig.browserProfile = trimmedProfile;
-      }
-      return {
-        ...previousDraft,
-        actionConfig: nextActionConfig,
-      };
-    });
+    updateEditorDraft((previousDraft) => ({
+      ...previousDraft,
+      actionConfig: applyBrowserProfile(previousDraft.actionConfig, nextProfile),
+    }));
+  };
+
+  const updateSecretEnv = (nextEnvNames: string[] | null): void => {
+    updateEditorDraft((previousDraft) => ({
+      ...previousDraft,
+      actionConfig: applySecretEnv(previousDraft.actionConfig, nextEnvNames),
+    }));
   };
 
   return {
@@ -283,6 +283,7 @@ export function useStepMutations({
     deleteSelectedStep,
     updateActionName,
     updateBrowserProfile,
+    updateSecretEnv,
     updateSelectedStep,
   };
 }

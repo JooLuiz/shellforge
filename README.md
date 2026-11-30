@@ -166,9 +166,9 @@ Supported step `action` values:
 | `closeBrowser`    | —                                                              | —                                                                                                                          |
 | `forEachElement`  | `selector`, `steps`                                            | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                       |
 | `forEach`         | `steps` and exactly one of `list` or `count`                   | —                                                                                                                          |
-| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`                                    |
-| `setVariable`     | `source`, `storeAs`                                            | —                                                                                                                          |
-| `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`                                                        |
+| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`                          |
+| `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
+| `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `secret`       |
 | `getArguments`    | —                                                              | `required`, `optional`, `defaults`                                                                                         |
 | `invokeAction`    | `name`                                                         | `args`, `continueOnError`, `storeAs`                                                                                       |
 | `tryCatch`        | `try`                                                          | `catch`, `finally`                                                                                                         |
@@ -218,6 +218,30 @@ Example:
 **`forEach`** iterates over a `list` (array, interpolation-friendly) or repeats a fixed `count` of times, running `steps` each iteration. When `list` is provided, sub-steps can read the current entry via `{{context.item}}`. The current iteration index is always available as `{{context.index}}`. Outer values of `item` and `index` are restored after the loop, so nested `forEach` blocks are safe. Sub-steps may be any registered action.
 
 **`shell`** executes shell commands (PowerShell by default) and can store command output in context. When `storeAs` is set, the stored value always has the shape `{ stdout, stderr, exitCode }`. On success `exitCode` is `0`; when `ignoreExitCode: true` is set and the command fails, `exitCode` reflects the non-zero exit code returned by the process.
+
+Use `env` to pass environment variables to the command instead of pasting values into the command text. Values support interpolation. With `forwardEnvToWsl: true`, the `env` keys are also added to `WSLENV`, so commands started with `wsl` receive them:
+
+```json
+{
+  "action": "shell",
+  "env": { "JIRA_EMAIL": "me@example.com", "JIRA_TOKEN": "{{env.JIRA_TOKEN}}" },
+  "forwardEnvToWsl": true,
+  "commands": ["wsl -e bash /mnt/c/scripts/run.sh"]
+}
+```
+
+**Secrets in logs:** values resolved from `{{env.*}}` (4 to 1024 characters) are replaced with `***` in action-runner logs and error messages. By default every `{{env.*}}` value is masked; set `secretEnv` on the action to mask only the listed names. Child actions called with `invokeAction` keep the parent's list and add their own `secretEnv` names (they can never turn off mask-all mode). To mask values produced during the run, set `secret: true` on `shell` (stdout), `apiRequest` (response body) or `setVariable` (source). A failed shell step reports the exit code, timeout, signal or spawn error plus stderr, never the command line.
+
+```json
+{
+  "secretEnv": ["JIRA_TOKEN"],
+  "steps": [
+    { "action": "apiRequest", "url": "https://auth.example.com/token", "storeAs": "auth", "secret": true }
+  ]
+}
+```
+
+In the UI editor, `secretEnv` lives in the collapsible **Action settings** row above the canvas (next to the browser profile): keep **Mask all env values** ticked for the default, or untick it and list the names to mask. Env names used in the action's steps are offered as quick-add suggestions.
 
 **`getArguments`** validates and maps CLI arguments (passed via `--arg.<name>=<value>`) or parent-action arguments (via `invokeAction`) into the runtime context. Use `required` to list mandatory arguments (throws if missing), `optional` to list arguments that are mapped only when present, and `defaults` to provide fallback values for missing ones.
 

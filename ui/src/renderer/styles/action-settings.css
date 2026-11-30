@@ -1,0 +1,115 @@
+.action-settings {
+  margin-bottom: 12px;
+  border: 2px solid var(--color-border-subtle);
+  border-radius: 6px;
+  background: var(--color-bg-panel);
+}
+
+.action-settings--error {
+  border-color: var(--color-border-error);
+}
+
+.action-settings-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  color: var(--color-text-heading-soft);
+}
+
+.action-settings-chevron {
+  width: 14px;
+  flex-shrink: 0;
+  color: var(--color-text-icon);
+}
+
+.action-settings-title {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.action-settings-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.action-settings-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 10px 12px 12px;
+  border-top: 1px dashed var(--color-border-subtle);
+}
+
+.action-settings-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-example);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.action-settings-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-hint);
+}
+
+.secret-env-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(420px, 100%);
+  color: var(--color-text-label);
+}
+
+.secret-env-editor-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.secret-env-editor input:not([type="checkbox"]) {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font-size: 13px;
+  border: 2px solid var(--color-border-input);
+  border-radius: 6px;
+  background: var(--color-bg-input-solid);
+  color: var(--color-text-heading-soft);
+}
+
+.secret-env-editor-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.secret-env-editor-chip {
+  padding: 2px 8px;
+  font-size: 12px;
+  border: 1px solid var(--color-border-chip);
+  border-radius: 999px;
+  background: var(--color-bg-chip);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.secret-env-editor-chip:hover {
+  background: var(--color-bg-hover);
+}

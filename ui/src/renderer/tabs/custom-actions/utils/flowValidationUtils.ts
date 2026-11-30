@@ -6,10 +6,14 @@ import type {
 } from "../../../../shared/types";
 import type { ActionEditorDraft } from "../types";
 import type { ActionEditorValidationIssue } from "./actionEditorValidation";
-import { hasActionNameConflict } from "./actionNameConflict";
-import { validateBrowserProfileKey } from "./browserProfileValidation";
+import { collectDraftValidationIssues } from "./draftValidationUtils";
 import { formatActionTypeLabel } from "./formatActionTypeLabel";
 import { getStepAtPath, stepPathToKey } from "./stepPath";
+
+export {
+  buildDraftFieldValidationState,
+  type DraftFieldValidationKey,
+} from "./draftValidationUtils";
 
 export type FlowValidationSeverity = "error" | "warning";
 
@@ -72,56 +76,6 @@ export function buildStepValidationSeverityMap(
   return severityByStepKey;
 }
 
-function collectDraftValidationIssues(
-  draft: ActionEditorDraft,
-  config: AppConfig,
-  editorMode: "create" | "edit",
-  editorOriginalActionName: string | null,
-): FlowValidationBannerItem[] {
-  const issues: FlowValidationBannerItem[] = [];
-  const nextActionName = draft.actionName.trim();
-
-  if (nextActionName.length === 0) {
-    issues.push({
-      id: "draft-empty-action-name",
-      severity: "error",
-      message: "Action name cannot be empty.",
-    });
-  }
-
-  const browserProfileValue = draft.actionConfig.browserProfile;
-  if (typeof browserProfileValue === "string") {
-    const browserProfileValidationError = validateBrowserProfileKey(browserProfileValue);
-    if (browserProfileValidationError) {
-      issues.push({
-        id: "draft-invalid-browser-profile",
-        severity: "error",
-        message: `Invalid browser profile: ${browserProfileValidationError}`,
-      });
-    }
-  }
-
-  if (
-    nextActionName.length > 0 &&
-    hasActionNameConflict({
-      actionRunner: config.actionRunner,
-      editorMode,
-      editorOriginalActionName,
-      nextActionName,
-    })
-  ) {
-    issues.push({
-      id: "draft-duplicate-action-name",
-      severity: "error",
-      message: `Action "${nextActionName}" already exists.`,
-    });
-  }
-
-  return issues;
-}
-
-export type DraftFieldValidationKey = "actionName" | "browserProfile";
-
 export function getFieldBlockClassName(
   baseClassName: string,
   severity: FlowValidationSeverity | undefined,
@@ -171,38 +125,6 @@ export function buildFieldValidationSeverityMap(input: {
   });
 
   return severityByFieldKey;
-}
-
-export function buildDraftFieldValidationState(input: {
-  showValidationFeedback: boolean;
-  draft: ActionEditorDraft;
-  config: AppConfig;
-  editorMode: "create" | "edit";
-  editorOriginalActionName: string | null;
-}): Partial<Record<DraftFieldValidationKey, FlowValidationSeverity>> {
-  if (!input.showValidationFeedback) {
-    return {};
-  }
-
-  const draftIssues = collectDraftValidationIssues(
-    input.draft,
-    input.config,
-    input.editorMode,
-    input.editorOriginalActionName,
-  );
-
-  const state: Partial<Record<DraftFieldValidationKey, FlowValidationSeverity>> = {};
-
-  draftIssues.forEach((issue) => {
-    if (issue.id === "draft-empty-action-name" || issue.id === "draft-duplicate-action-name") {
-      state.actionName = "error";
-    }
-    if (issue.id === "draft-invalid-browser-profile") {
-      state.browserProfile = "error";
-    }
-  });
-
-  return state;
 }
 
 export function collectFlowValidationBannerItems(input: {
