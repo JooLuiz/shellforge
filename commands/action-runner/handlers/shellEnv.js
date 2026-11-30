@@ -51,6 +51,15 @@ function findEnvKey(env, envKey, isWindows) {
   return Object.keys(env).find((existingKey) => existingKey.toLowerCase() === lowerKey) ?? envKey;
 }
 
+// Interpolation can resolve a full {{context.*}} template to an object; pass it as JSON, not "[object Object]".
+function toEnvString(envValue) {
+  if (envValue === undefined || envValue === null) {
+    return "";
+  }
+
+  return typeof envValue === "object" ? JSON.stringify(envValue) : String(envValue);
+}
+
 function buildProcessEnv(step, baseEnv = process.env, platform = process.platform) {
   if (!hasStepEnv(step)) {
     return undefined;
@@ -60,7 +69,7 @@ function buildProcessEnv(step, baseEnv = process.env, platform = process.platfor
   const processEnv = { ...baseEnv };
 
   Object.entries(step.env).forEach(([envKey, envValue]) => {
-    processEnv[findEnvKey(processEnv, envKey, isWindows)] = String(envValue);
+    processEnv[findEnvKey(processEnv, envKey, isWindows)] = toEnvString(envValue);
   });
 
   if (step.forwardEnvToWsl === true) {

@@ -61,3 +61,13 @@ test("buildProcessEnv on win32 merges into an existing WSLENV with different cas
 
   assert.deepEqual(processEnv, { WslEnv: "OTHER/u:TOKEN/u", TOKEN: "a" });
 });
+
+test("buildProcessEnv passes objects as JSON and null or undefined as empty strings", () => {
+  const processEnv = buildProcessEnv(
+    { env: { PAYLOAD: { id: 1 }, LIST: ["a"], EMPTY: null, MISSING: undefined } },
+    {},
+    "linux"
+  );
+
+  assert.deepEqual(processEnv, { PAYLOAD: '{"id":1}', LIST: '["a"]', EMPTY: "", MISSING: "" });
+});

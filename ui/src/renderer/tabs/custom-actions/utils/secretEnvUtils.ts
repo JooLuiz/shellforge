@@ -52,7 +52,10 @@ export function validateSecretEnv(secretEnv: unknown): string | null {
   return null;
 }
 
-/** Returns a copy of the config with secretEnv set; null removes the key. */
+/**
+ * Returns a copy of the config with secretEnv set (names trimmed, as the runner matches them
+ * exactly); null removes the key. Empty entries are kept so validation can flag them.
+ */
 export function applySecretEnv(
   actionConfig: ActionConfig,
   envNames: string[] | null,
@@ -61,7 +64,7 @@ export function applySecretEnv(
   if (envNames === null) {
     delete nextActionConfig.secretEnv;
   } else {
-    nextActionConfig.secretEnv = [...envNames];
+    nextActionConfig.secretEnv = envNames.map((envName) => envName.trim());
   }
   return nextActionConfig;
 }

@@ -119,6 +119,12 @@ function validateShellStep(step, actionName, stepIndex) {
       formatStepError(actionName, stepIndex, 'shell "forwardEnvToWsl" must be a boolean')
     );
   }
+
+  if (step.forwardEnvToWsl === true && Object.keys(step.env ?? {}).length === 0) {
+    throw new Error(
+      formatStepError(actionName, stepIndex, 'shell "forwardEnvToWsl" requires "env"')
+    );
+  }
 }
 
 function validateGetArgumentsStep(step, actionName, stepIndex) {

@@ -22,7 +22,6 @@
  */
 
 const MIN_SECRET_LENGTH = 4;
-const MAX_SECRET_LENGTH = 1024;
 const REDACTED_PLACEHOLDER = "***";
 
 const registeredSecrets = new Set();
@@ -30,19 +29,35 @@ const registeredSecrets = new Set();
 // null = every {{env.*}} value is masked; a Set = only the listed env names are masked.
 let secretEnvNames = null;
 
+function addSecretText(secretText) {
+  if (secretText.length < MIN_SECRET_LENGTH) {
+    return;
+  }
+
+  registeredSecrets.add(secretText);
+
+  // Also mask the form the secret takes inside JSON text (escaped quotes, backslashes, newlines).
+  const jsonEscapedText = JSON.stringify(secretText).slice(1, -1);
+  if (jsonEscapedText !== secretText) {
+    registeredSecrets.add(jsonEscapedText);
+  }
+}
+
 function registerSecret(value) {
   if (value === undefined || value === null || typeof value === "object") {
     return;
   }
 
   const secretText = String(value);
-  if (secretText.length < MIN_SECRET_LENGTH || secretText.length > MAX_SECRET_LENGTH) {
-    return;
-  }
+  addSecretText(secretText);
 
-  registeredSecrets.add(secretText);
+  // Multi-line secrets (PEM keys, pretty-printed JSON) may later be logged one line at a time.
+  if (/[\r\n]/.test(secretText)) {
+    secretText.split(/\r?\n/).forEach((line) => addSecretText(line.trim()));
+  }
 }
 
+/** Registers a value marked secret: strings anywhere inside it; numbers/booleans in objects are skipped. */
 function registerSecretValue(value) {
   if (Array.isArray(value)) {
     value.forEach(registerSecretValue);
@@ -54,21 +69,40 @@ function registerSecretValue(value) {
     return;
   }
 
-  if (typeof value === "string" || typeof value === "number") {
+  if (typeof value === "string") {
     registerSecret(value);
   }
 }
 
-function initSecretEnv(envNames) {
-  secretEnvNames = Array.isArray(envNames) ? new Set(envNames) : null;
+function toEnvNameSet(envNames) {
+  return new Set(
+    envNames
+      .map((envName) => String(envName).trim())
+      .filter((envName) => envName.length > 0)
+  );
 }
 
-function extendSecretEnv(envNames) {
-  if (secretEnvNames === null || !Array.isArray(envNames)) {
-    return;
+function initSecretEnv(envNames) {
+  secretEnvNames = Array.isArray(envNames) ? toEnvNameSet(envNames) : null;
+}
+
+/**
+ * Applies a child action's secretEnv for the duration of its run and returns a function that
+ * restores the parent's setting. A child without secretEnv masks every env value (as it would
+ * when run on its own); a child with a list adds its names to the parent's list.
+ */
+function enterSecretEnvScope(envNames) {
+  const parentSecretEnvNames = secretEnvNames;
+
+  if (parentSecretEnvNames === null || !Array.isArray(envNames)) {
+    secretEnvNames = null;
+  } else {
+    secretEnvNames = new Set([...parentSecretEnvNames, ...toEnvNameSet(envNames)]);
   }
 
-  envNames.forEach((envName) => secretEnvNames.add(envName));
+  return function restoreSecretEnvScope() {
+    secretEnvNames = parentSecretEnvNames;
+  };
 }
 
 function shouldMaskEnv(envName) {
@@ -99,11 +133,10 @@ module.exports = {
   registerSecret,
   registerSecretValue,
   initSecretEnv,
-  extendSecretEnv,
+  enterSecretEnvScope,
   shouldMaskEnv,
   redactSecrets,
   clearSecrets,
   MIN_SECRET_LENGTH,
-  MAX_SECRET_LENGTH,
   REDACTED_PLACEHOLDER,
 };

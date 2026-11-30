@@ -230,7 +230,7 @@ Use `env` para passar variáveis de ambiente ao comando em vez de colar valores 
 }
 ```
 
-**Segredos nos logs:** valores resolvidos a partir de `{{env.*}}` (de 4 a 1024 caracteres) são substituídos por `***` nos logs e mensagens de erro do action-runner. Por padrão todo valor `{{env.*}}` é mascarado; defina `secretEnv` na ação para mascarar apenas os nomes listados. Ações filhas chamadas com `invokeAction` mantêm a lista da ação pai e adicionam seus próprios nomes de `secretEnv` (elas nunca desligam o modo de mascarar tudo). Para mascarar valores gerados durante a execução, defina `secret: true` em `shell` (stdout), `apiRequest` (corpo da resposta) ou `setVariable` (source). Um passo shell que falha informa o código de saída, timeout, sinal ou erro ao iniciar, mais o stderr, nunca a linha de comando.
+**Segredos nos logs:** valores resolvidos a partir de `{{env.*}}` (4+ caracteres; cada linha de um valor com várias linhas também é mascarada) são substituídos por `***` nos logs, mensagens de erro do action-runner e em `{{context.errorMessage}}`. Por padrão todo valor `{{env.*}}` é mascarado; defina `secretEnv` na ação para mascarar apenas os nomes listados. Ações filhas chamadas com `invokeAction` mascaram os nomes da ação pai mais os seus próprios nomes de `secretEnv`; uma filha sem `secretEnv` mascara todo valor de env, como quando roda sozinha (uma filha nunca desliga o modo de mascarar tudo). Para mascarar valores gerados durante a execução, defina `secret: true` em `shell` (stdout), `apiRequest` (valores de texto do corpo da resposta) ou `setVariable` (source). Um passo shell que falha informa o código de saída, timeout, sinal ou erro ao iniciar, mais o stderr, nunca a linha de comando.
 
 ```json
 {

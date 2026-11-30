@@ -90,3 +90,18 @@ test("normalizeSteps validates secretEnv as a list of env names", () => {
     );
   }
 });
+
+test("apiRequest with secret: true masks string values but not numbers or booleans", async (testContext) => {
+  testContext.mock.method(globalThis, "fetch", async () =>
+    createJsonResponse({ access_token: "api-issued-token", expires_in: 3600, refreshable: true })
+  );
+
+  await handleApiRequest(
+    {},
+    { url: "https://api.example.com/token", storeAs: "tokenResponse", secret: true },
+    noopLogInfo,
+    {}
+  );
+
+  assert.equal(redactSecrets("token=api-issued-token waited 3600ms"), "token=*** waited 3600ms");
+});

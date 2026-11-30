@@ -62,6 +62,13 @@ describe("applySecretEnv", () => {
     expect(actionConfig).toEqual({ steps: [] });
   });
 
+  it("trims names and keeps empty entries for validation", () => {
+    expect(applySecretEnv({ steps: [] }, [" JIRA_TOKEN ", ""]).secretEnv).toEqual([
+      "JIRA_TOKEN",
+      "",
+    ]);
+  });
+
   it("keeps an empty list and removes the key for null", () => {
     expect(applySecretEnv({ steps: [] }, []).secretEnv).toEqual([]);
     expect("secretEnv" in applySecretEnv({ secretEnv: ["A"] }, null)).toBe(false);

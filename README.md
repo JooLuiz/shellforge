@@ -230,7 +230,7 @@ Use `env` to pass environment variables to the command instead of pasting values
 }
 ```
 
-**Secrets in logs:** values resolved from `{{env.*}}` (4 to 1024 characters) are replaced with `***` in action-runner logs and error messages. By default every `{{env.*}}` value is masked; set `secretEnv` on the action to mask only the listed names. Child actions called with `invokeAction` keep the parent's list and add their own `secretEnv` names (they can never turn off mask-all mode). To mask values produced during the run, set `secret: true` on `shell` (stdout), `apiRequest` (response body) or `setVariable` (source). A failed shell step reports the exit code, timeout, signal or spawn error plus stderr, never the command line.
+**Secrets in logs:** values resolved from `{{env.*}}` (4+ characters; each line of a multi-line value is masked too) are replaced with `***` in action-runner logs, error messages and `{{context.errorMessage}}`. By default every `{{env.*}}` value is masked; set `secretEnv` on the action to mask only the listed names. Child actions called with `invokeAction` mask the parent's names plus their own `secretEnv` names; a child without `secretEnv` masks every env value, as it does when run on its own (a child can never turn off mask-all mode). To mask values produced during the run, set `secret: true` on `shell` (stdout), `apiRequest` (string values in the response body) or `setVariable` (source). A failed shell step reports the exit code, timeout, signal or spawn error plus stderr, never the command line.
 
 ```json
 {

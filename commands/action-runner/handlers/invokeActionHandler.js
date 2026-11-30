@@ -21,7 +21,7 @@
  * See also: action-runner/action-runner.js, action-runner/runSteps.js
  */
 
-const { extendSecretEnv } = require("../secretRegistry");
+const { enterSecretEnvScope } = require("../secretRegistry");
 
 const MAX_INVOKE_DEPTH = 5;
 const INTERNAL_CONTEXT_KEY = "__callDepth";
@@ -48,7 +48,6 @@ async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
   }
 
   const childSteps = resources.normalizeSteps(actionConfig, actionName);
-  extendSecretEnv(actionConfig.secretEnv);
 
   const childContext = {
     inputArgs: { ...actionArgs },
@@ -57,10 +56,16 @@ async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
 
   logInfo(`Invoking action "${actionName}" (depth ${currentDepth + 1})`);
 
+  const restoreSecretEnvScope = enterSecretEnvScope(actionConfig.secretEnv);
+
   try {
-    await resources.runSteps(resources, childSteps, (message) => {
-      logInfo(`[${actionName}] ${message}`);
-    }, childContext);
+    try {
+      await resources.runSteps(resources, childSteps, (message) => {
+        logInfo(`[${actionName}] ${message}`);
+      }, childContext);
+    } finally {
+      restoreSecretEnvScope();
+    }
 
     logInfo(`Action "${actionName}" completed successfully`);
   } catch (invocationError) {

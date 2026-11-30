@@ -146,7 +146,7 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       key: "forwardEnvToWsl",
       label: "Forward env to WSL",
       type: "boolean",
-      hint: "Also forward the env keys above to WSL commands (adds them to WSLENV)",
+      hint: "Also forward the env keys above to WSL commands (adds them to WSLENV); requires Environment variables",
     },
     {
       key: "storeAs",

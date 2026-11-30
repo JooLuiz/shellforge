@@ -9,9 +9,8 @@ const {
   REDACTED_PLACEHOLDER,
   registerSecretValue,
   initSecretEnv,
-  extendSecretEnv,
+  enterSecretEnvScope,
   shouldMaskEnv,
-  MAX_SECRET_LENGTH,
 } = require("../secretRegistry");
 
 test.afterEach(() => {
@@ -69,20 +68,42 @@ test("clearSecrets removes every registered secret", () => {
   assert.equal(redactSecrets("temporary-secret"), "temporary-secret");
 });
 
-test("registerSecret ignores values longer than the maximum length", () => {
-  const longValue = "x".repeat(MAX_SECRET_LENGTH + 1);
+test("registerSecret masks long values", () => {
+  const longValue = "x".repeat(5000);
   registerSecret(longValue);
 
-  assert.equal(redactSecrets(longValue), longValue);
+  assert.equal(redactSecrets(`a ${longValue} b`), `a ${REDACTED_PLACEHOLDER} b`);
 });
 
-test("registerSecretValue registers nested strings and numbers", () => {
+test("registerSecret also masks each line of a multi-line secret", () => {
+  registerSecret("-----BEGIN KEY-----\r\nline-one-secret\nline-two-secret\n-----END KEY-----");
+
+  assert.equal(redactSecrets("got line-two-secret"), `got ${REDACTED_PLACEHOLDER}`);
+});
+
+test("registerSecret masks the JSON-escaped form of a secret", () => {
+  const password = 'pa"ss\\word';
+  registerSecret(password);
+
+  assert.equal(
+    redactSecrets(`body: ${JSON.stringify({ password })}`),
+    `body: {"password":"${REDACTED_PLACEHOLDER}"}`
+  );
+});
+
+test("registerSecretValue registers nested strings but skips numbers and booleans", () => {
   registerSecretValue({ token: "nested-token", list: ["array-secret", 123456], flag: true });
 
   assert.equal(
     redactSecrets("nested-token array-secret 123456 true"),
-    `${REDACTED_PLACEHOLDER} ${REDACTED_PLACEHOLDER} ${REDACTED_PLACEHOLDER} true`
+    `${REDACTED_PLACEHOLDER} ${REDACTED_PLACEHOLDER} 123456 true`
   );
+});
+
+test("registerSecretValue registers a plain string body", () => {
+  registerSecretValue("plain-body-secret");
+
+  assert.equal(redactSecrets("plain-body-secret"), REDACTED_PLACEHOLDER);
 });
 
 test("shouldMaskEnv masks every env name when no secretEnv list is set", () => {
@@ -98,19 +119,42 @@ test("shouldMaskEnv masks only listed env names when a secretEnv list is set", (
   assert.equal(shouldMaskEnv("USERPROFILE"), false);
 });
 
-test("extendSecretEnv adds child action names to the parent list", () => {
+test("initSecretEnv trims env names", () => {
+  initSecretEnv([" JIRA_TOKEN "]);
+
+  assert.equal(shouldMaskEnv("JIRA_TOKEN"), true);
+});
+
+test("enterSecretEnvScope adds child names to the parent list and restores it", () => {
   initSecretEnv(["PARENT_TOKEN"]);
-  extendSecretEnv(["CHILD_TOKEN"]);
+  const restore = enterSecretEnvScope([" CHILD_TOKEN "]);
 
   assert.equal(shouldMaskEnv("PARENT_TOKEN"), true);
   assert.equal(shouldMaskEnv("CHILD_TOKEN"), true);
   assert.equal(shouldMaskEnv("OTHER"), false);
+
+  restore();
+  assert.equal(shouldMaskEnv("CHILD_TOKEN"), false);
+  assert.equal(shouldMaskEnv("PARENT_TOKEN"), true);
 });
 
-test("extendSecretEnv cannot weaken mask-all mode", () => {
-  initSecretEnv(undefined);
-  extendSecretEnv(["CHILD_TOKEN"]);
+test("enterSecretEnvScope masks every env value for a child without secretEnv", () => {
+  initSecretEnv(["PARENT_TOKEN"]);
+  const restore = enterSecretEnvScope(undefined);
 
+  assert.equal(shouldMaskEnv("CHILD_ONLY_TOKEN"), true);
+
+  restore();
+  assert.equal(shouldMaskEnv("CHILD_ONLY_TOKEN"), false);
+});
+
+test("enterSecretEnvScope cannot weaken mask-all mode", () => {
+  initSecretEnv(undefined);
+  const restore = enterSecretEnvScope(["CHILD_TOKEN"]);
+
+  assert.equal(shouldMaskEnv("OTHER"), true);
+
+  restore();
   assert.equal(shouldMaskEnv("OTHER"), true);
 });
 

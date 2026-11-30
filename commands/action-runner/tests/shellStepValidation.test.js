@@ -42,3 +42,12 @@ test("normalizeSteps rejects non-boolean forwardEnvToWsl", () => {
     /shell "forwardEnvToWsl" must be a boolean/
   );
 });
+
+test("normalizeSteps rejects forwardEnvToWsl without env", () => {
+  for (const missingEnv of [{}, { env: {} }]) {
+    assert.throws(
+      () => normalizeShellStep({ ...missingEnv, forwardEnvToWsl: true }),
+      /shell "forwardEnvToWsl" requires "env"/
+    );
+  }
+});
