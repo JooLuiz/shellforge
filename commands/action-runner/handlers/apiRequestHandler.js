@@ -21,6 +21,8 @@
  * See also: action-runner/interpolateContext.js, action-runner/runSteps.js
  */
 
+const { registerSecretValue } = require("../secretRegistry");
+
 function appendParamsToUrl(baseUrl, params = {}) {
   const parsedUrl = new URL(baseUrl);
 
@@ -107,6 +109,10 @@ async function handleApiRequest(_resources, step, logInfo, runtimeContext) {
 
   const response = await fetch(requestUrl, requestOptions);
   const responseBody = await parseResponseBody(response);
+
+  if (step.secret === true) {
+    registerSecretValue(responseBody);
+  }
 
   if (!response.ok && step.ignoreHttpErrors !== true) {
     const serializedResponseBody =

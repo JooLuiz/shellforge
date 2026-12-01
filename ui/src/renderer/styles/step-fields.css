@@ -1,0 +1,6 @@
+/* Separate each step field so its inputs and buttons read as belonging to it. */
+.step-fields-scroll > * + * {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--color-border-subtle);
+}

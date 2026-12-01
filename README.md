@@ -166,9 +166,9 @@ Supported step `action` values:
 | `closeBrowser`    | —                                                              | —                                                                                                                          |
 | `forEachElement`  | `selector`, `steps`                                            | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                       |
 | `forEach`         | `steps` and exactly one of `list` or `count`                   | —                                                                                                                          |
-| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`                                    |
-| `setVariable`     | `source`, `storeAs`                                            | —                                                                                                                          |
-| `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`                                                        |
+| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`                          |
+| `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
+| `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `secret`       |
 | `getArguments`    | —                                                              | `required`, `optional`, `defaults`                                                                                         |
 | `invokeAction`    | `name`                                                         | `args`, `continueOnError`, `storeAs`                                                                                       |
 | `tryCatch`        | `try`                                                          | `catch`, `finally`                                                                                                         |
@@ -218,6 +218,30 @@ Example:
 **`forEach`** iterates over a `list` (array, interpolation-friendly) or repeats a fixed `count` of times, running `steps` each iteration. When `list` is provided, sub-steps can read the current entry via `{{context.item}}`. The current iteration index is always available as `{{context.index}}`. Outer values of `item` and `index` are restored after the loop, so nested `forEach` blocks are safe. Sub-steps may be any registered action.
 
 **`shell`** executes shell commands (PowerShell by default) and can store command output in context. When `storeAs` is set, the stored value always has the shape `{ stdout, stderr, exitCode }`. On success `exitCode` is `0`; when `ignoreExitCode: true` is set and the command fails, `exitCode` reflects the non-zero exit code returned by the process.
+
+Use `env` to pass environment variables to the command instead of pasting values into the command text. Values support interpolation. With `forwardEnvToWsl: true`, the `env` keys are also added to `WSLENV`, so commands started with `wsl` receive them:
+
+```json
+{
+  "action": "shell",
+  "env": { "JIRA_EMAIL": "me@example.com", "JIRA_TOKEN": "{{env.JIRA_TOKEN}}" },
+  "forwardEnvToWsl": true,
+  "commands": ["wsl -e bash /mnt/c/scripts/run.sh"]
+}
+```
+
+**Secrets in logs:** values resolved from `{{env.*}}` are replaced with `***` in action-runner logs, error messages and `{{context.errorMessage}}`. By default every `{{env.*}}` value is masked; set `secretEnv` on the action to mask only the listed names (names are case-insensitive on Windows, so `SF_TOKEN` also covers `{{env.sf_token}}`). Child actions called with `invokeAction` mask the parent's names plus their own `secretEnv` names; a child without `secretEnv` masks every env value, as it does when run on its own (a child can never turn off mask-all mode). To mask values produced during the run, set `secret: true` on `shell` (stdout), `apiRequest` (string and number values in the response body) or `setVariable` (source). Masking replaces every occurrence of the text, so short values need a minimum length to avoid hiding ordinary log text: values you mark explicitly (a whole value stored with `secret: true`, or a name listed in `secretEnv`) need 4+ characters; values masked implicitly (env values masked by the default, fields inside a secret response or object, and single lines of a multi-line value) need 8+ characters. To mask a short value, list it in `secretEnv` or store it on its own with `setVariable` and `secret: true`. A failed shell step reports the exit code, timeout, signal or spawn error plus stderr, never the command line.
+
+```json
+{
+  "secretEnv": ["JIRA_TOKEN"],
+  "steps": [
+    { "action": "apiRequest", "url": "https://auth.example.com/token", "storeAs": "auth", "secret": true }
+  ]
+}
+```
+
+In the UI editor, `secretEnv` lives in **Action settings** (next to the browser profile): click the **Settings** button in the editor toolbar to show them in the right-hand panel; click a step or the button again to go back. The button shows a short summary and a `!` marker when a setting is invalid. In the settings, keep **Mask all env values** ticked for the default, or untick it and list the names to mask. Env names used in the action's steps are offered as quick-add suggestions.
 
 **`getArguments`** validates and maps CLI arguments (passed via `--arg.<name>=<value>`) or parent-action arguments (via `invokeAction`) into the runtime context. Use `required` to list mandatory arguments (throws if missing), `optional` to list arguments that are mapped only when present, and `defaults` to provide fallback values for missing ones.
 

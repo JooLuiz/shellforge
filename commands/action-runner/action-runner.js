@@ -25,15 +25,13 @@ const { getConfigs, logger, getArgValue, consts, createPuppeteerBrowser } = requ
 const { resolveUserDataRoot } = require("../../utils/getConfig");
 const { normalizeSteps } = require("./normalizeSteps");
 const { runSteps } = require("./runSteps");
+const { createResources } = require("./createResources");
+const { redactSecrets, initSecretEnv } = require("./secretRegistry");
 const fs = require("fs");
 const path = require("path");
 
 const CLI_ARG_PREFIX = "--arg.";
 
-const DEFAULT_VIEWPORT = {
-  width: 1540,
-  height: 700,
-};
 const PROFILE_BASE_DIRECTORY = ".shellforge-browser-profiles";
 
 const logError = logger("error", consts.identification.actionRunner);
@@ -76,7 +74,7 @@ function toErrorMessage(error) {
 function createInfoLogger(isVerbose) {
   return (data) => {
     if (isVerbose) {
-      logger("info", consts.identification.actionRunner)(data);
+      logger("info", consts.identification.actionRunner)(redactSecrets(data));
     }
   };
 }
@@ -86,14 +84,6 @@ function readRuntimeFlags() {
     isVerbose: Boolean(getArgValue("--verbose", "equals")),
     actionArgument: getArgValue("action=", "contains", true),
   };
-}
-
-function isConnectedBrowser(browserInstance) {
-  return Boolean(
-    browserInstance &&
-      typeof browserInstance.isConnected === "function" &&
-      browserInstance.isConnected()
-  );
 }
 
 function getAction(action) {
@@ -181,92 +171,6 @@ function ensureBrowserProfileDirectoryExists(browserLaunchOverrides) {
   }
 }
 
-function createResources(
-  isVerboseMode,
-  loggerInfo,
-  browserFactory = createPuppeteerBrowser,
-  browserLaunchOverrides = {}
-) {
-  let browserInstance = null;
-  let pageInstance = null;
-
-  async function getBrowser() {
-    if (!isConnectedBrowser(browserInstance)) {
-      try {
-        browserInstance = await browserFactory(
-          isVerboseMode,
-          () => {
-            browserInstance = null;
-            pageInstance = null;
-          },
-          browserLaunchOverrides
-        );
-      } catch (error) {
-        throw new Error(
-          `[Action Runner] Failed to initialize browser. ${toErrorMessage(error)}`,
-          { cause: error },
-        );
-      }
-      pageInstance = null;
-    }
-
-    if (!browserInstance || typeof browserInstance.newPage !== "function") {
-      throw new Error(
-        "[Action Runner] Browser launch failed. Browser instance is unavailable."
-      );
-    }
-
-    return browserInstance;
-  }
-
-  async function getPage() {
-    if (
-      pageInstance &&
-      typeof pageInstance.isClosed === "function" &&
-      !pageInstance.isClosed()
-    ) {
-      return pageInstance;
-    }
-
-    const browser = await getBrowser();
-    if (!browser || typeof browser.newPage !== "function") {
-      throw new Error(
-        "[Action Runner] Browser page creation failed. Browser instance is invalid."
-      );
-    }
-
-    pageInstance = await browser.newPage();
-    await pageInstance.setViewport(DEFAULT_VIEWPORT);
-    loggerInfo("Opened Default Browser");
-    return pageInstance;
-  }
-
-  function setPage(nextPage) {
-    pageInstance = nextPage;
-  }
-
-  async function closeBrowser() {
-    if (isConnectedBrowser(browserInstance)) {
-      await browserInstance.close();
-    }
-
-    browserInstance = null;
-    pageInstance = null;
-  }
-
-  async function dispose() {
-    await closeBrowser();
-  }
-
-  return {
-    getBrowser,
-    getPage,
-    setPage,
-    closeBrowser,
-    dispose,
-  };
-}
-
 async function actionRunner(runtimeFlags = readRuntimeFlags()) {
   const { isVerbose, actionArgument } = runtimeFlags;
   const logInfo = createInfoLogger(isVerbose);
@@ -293,6 +197,7 @@ async function actionRunner(runtimeFlags = readRuntimeFlags()) {
 
   assertUnsupportedBrowserProfileDir(actionConfig, action);
   const steps = normalizeSteps(actionConfig, action);
+  initSecretEnv(actionConfig.secretEnv);
   const browserLaunchOverrides = getBrowserLaunchOverrides(actionConfig, action);
   ensureBrowserProfileDirectoryExists(browserLaunchOverrides);
   const resources = createResources(
@@ -323,7 +228,7 @@ async function actionRunner(runtimeFlags = readRuntimeFlags()) {
 
 if (require.main === module) {
   actionRunner().catch((error) => {
-    logError(error.message);
+    logError(redactSecrets(error.message));
     process.exitCode = 1;
   });
 }
@@ -331,6 +236,7 @@ if (require.main === module) {
 module.exports = {
   actionRunner,
   createResources,
+  createInfoLogger,
   parseCliArgs,
   getAction,
   assertUnsupportedBrowserProfileDir,
