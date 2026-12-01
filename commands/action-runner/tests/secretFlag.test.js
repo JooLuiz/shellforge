@@ -91,7 +91,7 @@ test("normalizeSteps validates secretEnv as a list of env names", () => {
   }
 });
 
-test("apiRequest with secret: true masks string values but not numbers or booleans", async (testContext) => {
+test("apiRequest with secret: true masks long body values but not short numbers or booleans", async (testContext) => {
   testContext.mock.method(globalThis, "fetch", async () =>
     createJsonResponse({ access_token: "api-issued-token", expires_in: 3600, refreshable: true })
   );
@@ -103,5 +103,8 @@ test("apiRequest with secret: true masks string values but not numbers or boolea
     {}
   );
 
-  assert.equal(redactSecrets("token=api-issued-token waited 3600ms"), "token=*** waited 3600ms");
+  assert.equal(
+    redactSecrets("token=api-issued-token waited 3600ms refreshable=true"),
+    "token=*** waited 3600ms refreshable=true"
+  );
 });

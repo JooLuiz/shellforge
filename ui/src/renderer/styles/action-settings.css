@@ -1,40 +1,38 @@
-.action-settings {
-  margin-bottom: 12px;
+/* Toolbar button that switches the right-hand panel to Action settings. */
+.action-settings-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 50%;
+  padding: 6px 12px;
   border: 2px solid var(--color-border-subtle);
   border-radius: 6px;
-  background: var(--color-bg-panel);
+  background: transparent;
+  color: var(--color-text-heading-soft);
+  font-size: 14px;
+  cursor: pointer;
 }
 
-.action-settings--error {
+.action-settings-button:hover {
+  background: var(--color-bg-hover);
+}
+
+.action-settings-button--active {
+  border-color: var(--color-button-teal);
+}
+
+.action-settings-button--error {
   border-color: var(--color-border-error);
 }
 
-.action-settings-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 10px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  color: var(--color-text-heading-soft);
-}
-
-.action-settings-chevron {
-  width: 14px;
+.action-settings-button-label {
   flex-shrink: 0;
-  color: var(--color-text-icon);
-}
-
-.action-settings-title {
-  flex-shrink: 0;
-  font-size: 14px;
   font-weight: 600;
 }
 
-.action-settings-summary {
+.action-settings-button-summary {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -43,13 +41,22 @@
   color: var(--color-text-muted);
 }
 
-.action-settings-body {
+.action-settings-button-marker {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--color-text-error);
+}
+
+/* Settings content inside the right-hand details panel. */
+.action-settings-view {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 24px;
-  padding: 10px 12px 12px;
-  border-top: 1px dashed var(--color-border-subtle);
+  flex-direction: column;
+  gap: 20px;
+}
+
+.action-settings-view .secret-env-editor,
+.action-settings-view .browser-profile-combobox {
+  width: 100%;
 }
 
 .action-settings-label {

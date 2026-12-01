@@ -40,10 +40,12 @@ function resolveCommand(step) {
 }
 
 function executeCommand(command, options) {
+  const startedAt = Date.now();
+
   return new Promise((resolve, reject) => {
     exec(command, options, (error, stdout, stderr) => {
       if (error) {
-        reject({ error, stdout, stderr });
+        reject({ error, stdout, stderr, elapsedMs: Date.now() - startedAt });
         return;
       }
 

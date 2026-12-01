@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { FlowValidationSeverity } from "../../utils/flowValidationUtils";
 import { getFieldBlockClassName } from "../../utils/flowValidationUtils";
+import { filterUnlistedEnvNames } from "../../utils/secretEnvUtils";
 
 interface SecretEnvEditorProps {
   /** null = mask every {{env.*}} value (no secretEnv key). */
@@ -19,7 +20,7 @@ export function SecretEnvEditor({
   const checkboxId = useId();
   const masksAll = secretEnv === null;
   const envNames = secretEnv ?? [];
-  const suggestedEnvNames = usedEnvNames.filter((envName) => !envNames.includes(envName));
+  const suggestedEnvNames = filterUnlistedEnvNames(usedEnvNames, envNames);
 
   const replaceEnvName = (entryIndex: number, nextEnvName: string): void => {
     const nextEnvNames = [...envNames];
@@ -47,7 +48,8 @@ export function SecretEnvEditor({
       ) : (
         <>
           <p className="action-settings-hint">
-            Only the env variables listed here are masked. An empty list masks nothing.
+            Only the env variables listed here are masked. Names are case-insensitive (e.g.
+            SF_TOKEN also matches {"{{env.sf_token}}"}). An empty list masks nothing.
           </p>
           <div className="list-editor">
             {envNames.map((envName, entryIndex) => (

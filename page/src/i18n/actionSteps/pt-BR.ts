@@ -94,7 +94,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     shell: "Executável shell (padrão powershell.exe)",
     ignoreExitCode: "Continuar com código de saída diferente de zero",
     maxBuffer: "Buffer máximo stdout/stderr em bytes",
-    env: "Variáveis de ambiente do comando — valores de {{env.*}} ficam ocultos nos logs",
+    env: "Variáveis de ambiente do comando — o mascaramento de valores de {{env.*}} segue a configuração secretEnv da ação",
     forwardEnvToWsl: "Também encaminha as chaves de env ao WSL via WSLENV (requer env)",
     secret: "Oculta o valor armazenado nos logs seguintes",
     required: "Nomes de argumentos obrigatórios",

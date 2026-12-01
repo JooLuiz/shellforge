@@ -11,6 +11,7 @@ import {
 } from "./shellSelfInvocationUtils";
 import { collectStepsWithPaths } from "../../../../shared/stepTreeTraversal";
 import { getActionSteps, isRecord } from "./stepUtils";
+import { validateShellStepFields } from "./shellStepValidation";
 
 export interface ActionEditorValidationIssue {
   stepPath: StepPath;
@@ -79,6 +80,7 @@ function validateObjectFieldEntries(
   stepPath: StepPath,
   fieldKey: string,
   fieldLabel: string,
+  allowEmptyValues = false,
 ): ActionEditorValidationIssue[] {
   const fieldValue = step[fieldKey];
   if (!isRecord(fieldValue)) {
@@ -97,7 +99,7 @@ function validateObjectFieldEntries(
       return;
     }
 
-    if (typeof entryValue === "string" && entryValue.trim().length === 0) {
+    if (!allowEmptyValues && typeof entryValue === "string" && entryValue.trim().length === 0) {
       issues.push({
         stepPath,
         fieldKey,
@@ -206,16 +208,24 @@ export function validateActionEditorDraft(
       issues.push(...validateInvokeActionArgs(step, path, config.actionRunner));
     }
 
+    const isShellStep = step.action === "shell";
+    if (isShellStep) {
+      issues.push(...validateShellStepFields(step, path));
+    }
+
     const fieldDefinitions = STEP_FIELD_DEFINITIONS[step.action] ?? [];
     fieldDefinitions
       .filter((fieldDefinition) => fieldDefinition.type === "object")
       .forEach((fieldDefinition) => {
+        // An empty shell env value is valid: it clears that variable for the command.
+        const allowEmptyValues = isShellStep && fieldDefinition.key === "env";
         issues.push(
           ...validateObjectFieldEntries(
             step,
             path,
             fieldDefinition.key,
             fieldDefinition.label,
+            allowEmptyValues,
           ),
         );
       });

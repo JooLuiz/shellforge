@@ -62,7 +62,7 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       key: "secret",
       label: "Mask stored value",
       type: "boolean",
-      hint: "Hide values from the response body in later logs",
+      hint: "Hide values from the response body in later logs (short fields under 8 characters are not masked)",
     },
     {
       key: "timeout",
@@ -139,7 +139,7 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       key: "env",
       label: "Environment variables",
       type: "object",
-      hint: "Environment variables for this command — supports interpolation; {{env.*}} values are hidden in logs",
+      hint: "Environment variables for this command — supports interpolation; masking of {{env.*}} values follows the action's env-masking setting",
       example: "JIRA_TOKEN: {{env.JIRA_TOKEN}}",
     },
     {

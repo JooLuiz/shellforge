@@ -7,11 +7,21 @@ const { registerSecret, clearSecrets } = require("../secretRegistry");
 
 test("buildFailureMessage reports a timeout with the step timeout and signal", () => {
   const message = buildFailureMessage(
-    { error: { killed: true, signal: "SIGTERM", code: null } },
+    { error: { killed: true, signal: "SIGTERM", code: null }, elapsedMs: 5003 },
     { timeout: 5000 }
   );
 
   assert.match(message, /timed out after 5000ms \(signal SIGTERM\)/);
+});
+
+test("buildFailureMessage reports a kill signal when killed before the timeout", () => {
+  const message = buildFailureMessage(
+    { error: { killed: true, signal: "SIGTERM", code: null }, elapsedMs: 2000 },
+    { timeout: 600000 }
+  );
+
+  assert.match(message, /killed by signal SIGTERM/);
+  assert.doesNotMatch(message, /timed out/);
 });
 
 test("buildFailureMessage reports a kill signal when no timeout is set", () => {

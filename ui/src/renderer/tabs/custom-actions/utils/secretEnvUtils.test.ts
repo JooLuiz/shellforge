@@ -3,6 +3,7 @@ import type { ActionStep } from "../../../../shared/types";
 import {
   applySecretEnv,
   collectEnvNames,
+  filterUnlistedEnvNames,
   formatSecretEnvSummary,
   readSecretEnv,
   validateSecretEnv,
@@ -25,6 +26,24 @@ describe("collectEnvNames", () => {
     const steps: ActionStep[] = [{ action: "shell", command: "echo {{context.value}}" }];
 
     expect(collectEnvNames(steps)).toEqual([]);
+  });
+
+  it("counts names differing only in case once, keeping the first spelling", () => {
+    const steps: ActionStep[] = [
+      { action: "shell", command: "echo {{env.SF_X}} {{env.sf_x}} {{env.Sf_X}}" },
+    ];
+
+    expect(collectEnvNames(steps)).toEqual(["SF_X"]);
+  });
+});
+
+describe("filterUnlistedEnvNames", () => {
+  it("drops used names already listed in any case and keeps the rest", () => {
+    expect(filterUnlistedEnvNames(["sf_cased", "SF_STAGE"], ["SF_CASED"])).toEqual(["SF_STAGE"]);
+  });
+
+  it("returns every used name when the list is empty", () => {
+    expect(filterUnlistedEnvNames(["A", "B"], [])).toEqual(["A", "B"]);
   });
 });
 
@@ -50,6 +69,10 @@ describe("validateSecretEnv", () => {
     expect(validateSecretEnv("A")).not.toBeNull();
     expect(validateSecretEnv(["A", " "])).not.toBeNull();
     expect(validateSecretEnv(["A", "A"])).not.toBeNull();
+  });
+
+  it("rejects names that differ only in case as duplicates", () => {
+    expect(validateSecretEnv(["SF_X", "sf_x"])).toBe("env variable names must be unique");
   });
 });
 

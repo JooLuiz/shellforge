@@ -26,9 +26,18 @@ const { redactSecrets } = require("../secretRegistry");
 const DEFAULT_MAX_BUFFER = 10 * 1024 * 1024;
 const MAX_BUFFER_ERROR_CODE = "ERR_CHILD_PROCESS_STDIO_MAXBUFFER";
 
-function describeFailure(error, step) {
+function isTimeoutKill(step, elapsedMs) {
+  return (
+    typeof step.timeout === "number" &&
+    step.timeout > 0 &&
+    typeof elapsedMs === "number" &&
+    elapsedMs >= step.timeout
+  );
+}
+
+function describeFailure(error, step, elapsedMs) {
   if (error?.killed && error.signal) {
-    return typeof step.timeout === "number" && step.timeout > 0
+    return isTimeoutKill(step, elapsedMs)
       ? `timed out after ${step.timeout}ms (signal ${error.signal})`
       : `killed by signal ${error.signal}`;
   }
@@ -47,7 +56,7 @@ function describeFailure(error, step) {
 function buildFailureMessage(executionError, step = {}) {
   const trimmedStderr = executionError.stderr?.trim();
   const stderrSuffix = trimmedStderr ? `. stderr: ${trimmedStderr}` : "";
-  const reason = describeFailure(executionError.error, step);
+  const reason = describeFailure(executionError.error, step, executionError.elapsedMs);
 
   return redactSecrets(`[Action Runner] Shell command failed: ${reason}${stderrSuffix}`);
 }

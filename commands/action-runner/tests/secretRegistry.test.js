@@ -11,6 +11,8 @@ const {
   initSecretEnv,
   enterSecretEnvScope,
   shouldMaskEnv,
+  normalizeEnvName,
+  registerEnvSecret,
 } = require("../secretRegistry");
 
 test.afterEach(() => {
@@ -91,13 +93,87 @@ test("registerSecret masks the JSON-escaped form of a secret", () => {
   );
 });
 
-test("registerSecretValue registers nested strings but skips numbers and booleans", () => {
-  registerSecretValue({ token: "nested-token", list: ["array-secret", 123456], flag: true });
+test("registerSecretValue registers nested strings and numbers of 8+ characters, skips booleans", () => {
+  registerSecretValue({
+    token: "nested-token",
+    list: ["array-secret", 1234567890],
+    flag: true,
+  });
 
   assert.equal(
-    redactSecrets("nested-token array-secret 123456 true"),
-    `${REDACTED_PLACEHOLDER} ${REDACTED_PLACEHOLDER} 123456 true`
+    redactSecrets("nested-token array-secret 1234567890 true"),
+    `${REDACTED_PLACEHOLDER} ${REDACTED_PLACEHOLDER} ${REDACTED_PLACEHOLDER} true`
   );
+});
+
+test("registerSecretValue does not mask short nested values", () => {
+  registerSecretValue({ status: "active", expires_in: 3600, nested: { code: "abc1234" } });
+
+  assert.equal(
+    redactSecrets("status active waited 3600ms code abc1234"),
+    "status active waited 3600ms code abc1234"
+  );
+});
+
+test("registerSecretValue masks a short top-level string as an explicit secret", () => {
+  registerSecretValue("pin1");
+
+  assert.equal(redactSecrets("pin=pin1"), `pin=${REDACTED_PLACEHOLDER}`);
+});
+
+test("registerEnvSecret uses 8+ characters under the mask-all default", () => {
+  initSecretEnv(undefined);
+  registerEnvSecret("STAGE", "prod");
+  registerEnvSecret("TOKEN", "long-env-token");
+
+  assert.equal(redactSecrets("production long-env-token"), `production ${REDACTED_PLACEHOLDER}`);
+});
+
+test("registerEnvSecret uses 4+ characters for names listed in secretEnv", () => {
+  initSecretEnv(["PIN"]);
+  registerEnvSecret("PIN", "4821");
+  registerEnvSecret("OTHER", "unlisted-value");
+
+  assert.equal(redactSecrets("pin 4821 unlisted-value"), `pin ${REDACTED_PLACEHOLDER} unlisted-value`);
+});
+
+test("registerSecretValue registers a top-level number", () => {
+  registerSecretValue(834512);
+
+  assert.equal(redactSecrets("otp=834512"), `otp=${REDACTED_PLACEHOLDER}`);
+});
+
+test("registerSecret masks the URL-encoded forms of a secret", () => {
+  registerSecret("ab+cd/ef==");
+  registerSecret("two words here");
+
+  const url = new URL("https://api.x/");
+  url.searchParams.set("token", "ab+cd/ef==");
+  url.searchParams.set("name", "two words here");
+
+  assert.equal(
+    redactSecrets(url.toString()),
+    `https://api.x/?token=${REDACTED_PLACEHOLDER}&name=${REDACTED_PLACEHOLDER}`
+  );
+  assert.equal(redactSecrets(encodeURIComponent("two words here")), REDACTED_PLACEHOLDER);
+});
+
+test("registerSecret does not mask short lines of a multi-line secret", () => {
+  registerSecret('{\n  "enabled": true,\n  "token": "long-secret-token"\n}');
+
+  assert.equal(redactSecrets("enabled: true, value: null"), "enabled: true, value: null");
+  assert.equal(redactSecrets('"token": "long-secret-token"'), REDACTED_PLACEHOLDER);
+});
+
+test("normalizeEnvName lower-cases names only on win32", () => {
+  assert.equal(normalizeEnvName(" JIRA_TOKEN ", "win32"), "jira_token");
+  assert.equal(normalizeEnvName(" JIRA_TOKEN ", "linux"), "JIRA_TOKEN");
+});
+
+test("shouldMaskEnv matches env names case-insensitively on win32", { skip: process.platform !== "win32" }, () => {
+  initSecretEnv(["JIRA_TOKEN"]);
+
+  assert.equal(shouldMaskEnv("jira_token"), true);
 });
 
 test("registerSecretValue registers a plain string body", () => {

@@ -21,63 +21,96 @@
  * See also: action-runner/interpolateContext.js, action-runner/action-runner.js
  */
 
+// Masking is a plain substring replace, so short common values would hide ordinary log text.
+// Explicit secrets (a whole value marked secret, or a name listed in secretEnv) need 4+ characters.
 const MIN_SECRET_LENGTH = 4;
+// Implicit secrets (fields inside a secret body, lines of a multi-line secret, env values masked
+// only by the mask-all default) need 8+ characters, so values like "3600" or "prod" stay readable.
+const MIN_IMPLICIT_SECRET_LENGTH = 8;
 const REDACTED_PLACEHOLDER = "***";
 
 const registeredSecrets = new Set();
+let sortedSecretsCache = null;
 
 // null = every {{env.*}} value is masked; a Set = only the listed env names are masked.
 let secretEnvNames = null;
 
-function addSecretText(secretText) {
-  if (secretText.length < MIN_SECRET_LENGTH) {
-    return;
-  }
-
-  registeredSecrets.add(secretText);
-
-  // Also mask the form the secret takes inside JSON text (escaped quotes, backslashes, newlines).
-  const jsonEscapedText = JSON.stringify(secretText).slice(1, -1);
-  if (jsonEscapedText !== secretText) {
-    registeredSecrets.add(jsonEscapedText);
+function addSecretForm(secretForm) {
+  if (!registeredSecrets.has(secretForm)) {
+    registeredSecrets.add(secretForm);
+    sortedSecretsCache = null;
   }
 }
 
-function registerSecret(value) {
+function addSecretText(secretText, minLength = MIN_SECRET_LENGTH) {
+  if (secretText.length < minLength) {
+    return;
+  }
+
+  addSecretForm(secretText);
+
+  // Also mask the forms the secret takes inside JSON text and URL query strings.
+  addSecretForm(JSON.stringify(secretText).slice(1, -1));
+  addSecretForm(encodeURIComponent(secretText));
+  addSecretForm(new URLSearchParams({ v: secretText }).toString().slice(2));
+}
+
+function registerSecret(value, minLength = MIN_SECRET_LENGTH) {
   if (value === undefined || value === null || typeof value === "object") {
     return;
   }
 
   const secretText = String(value);
-  addSecretText(secretText);
+  addSecretText(secretText, minLength);
 
   // Multi-line secrets (PEM keys, pretty-printed JSON) may later be logged one line at a time.
   if (/[\r\n]/.test(secretText)) {
-    secretText.split(/\r?\n/).forEach((line) => addSecretText(line.trim()));
+    secretText
+      .split(/\r?\n/)
+      .forEach((line) => addSecretText(line.trim(), MIN_IMPLICIT_SECRET_LENGTH));
   }
 }
 
-/** Registers a value marked secret: strings anywhere inside it; numbers/booleans in objects are skipped. */
-function registerSecretValue(value) {
-  if (Array.isArray(value)) {
-    value.forEach(registerSecretValue);
-    return;
-  }
+function isMaskableScalar(value) {
+  return typeof value === "string" || typeof value === "number";
+}
 
+function registerNestedSecretValue(value) {
   if (value !== null && typeof value === "object") {
-    Object.values(value).forEach(registerSecretValue);
+    Object.values(value).forEach(registerNestedSecretValue);
     return;
   }
 
-  if (typeof value === "string") {
+  if (isMaskableScalar(value)) {
+    registerSecret(value, MIN_IMPLICIT_SECRET_LENGTH);
+  }
+}
+
+/**
+ * Registers a value marked secret. A top-level string/number is an explicit secret (4+ chars);
+ * strings/numbers inside objects or arrays are implicit (8+ chars). Booleans are skipped.
+ */
+function registerSecretValue(value) {
+  if (value !== null && typeof value === "object") {
+    registerNestedSecretValue(value);
+    return;
+  }
+
+  if (isMaskableScalar(value)) {
     registerSecret(value);
   }
+}
+
+/** Env names are case-insensitive on Windows, so compare them lower-cased there. */
+function normalizeEnvName(envName, platform = process.platform) {
+  const trimmedName = String(envName).trim();
+  return platform === "win32" ? trimmedName.toLowerCase() : trimmedName;
 }
 
 function toEnvNameSet(envNames) {
   return new Set(
     envNames
-      .map((envName) => String(envName).trim())
+      .map((envName) => normalizeEnvName(envName))
       .filter((envName) => envName.length > 0)
   );
 }
@@ -106,7 +139,26 @@ function enterSecretEnvScope(envNames) {
 }
 
 function shouldMaskEnv(envName) {
-  return secretEnvNames === null || secretEnvNames.has(envName);
+  return secretEnvNames === null || secretEnvNames.has(normalizeEnvName(envName));
+}
+
+/** Registers a resolved {{env.*}} value: listed names are explicit, the mask-all default implicit. */
+function registerEnvSecret(envName, envValue) {
+  if (!shouldMaskEnv(envName)) {
+    return;
+  }
+
+  registerSecret(envValue, secretEnvNames === null ? MIN_IMPLICIT_SECRET_LENGTH : MIN_SECRET_LENGTH);
+}
+
+function getSecretsLongestFirst() {
+  if (sortedSecretsCache === null) {
+    sortedSecretsCache = Array.from(registeredSecrets).sort(
+      (leftSecret, rightSecret) => rightSecret.length - leftSecret.length
+    );
+  }
+
+  return sortedSecretsCache;
 }
 
 function redactSecrets(text) {
@@ -114,11 +166,7 @@ function redactSecrets(text) {
     return text;
   }
 
-  const secretsLongestFirst = Array.from(registeredSecrets).sort(
-    (leftSecret, rightSecret) => rightSecret.length - leftSecret.length
-  );
-
-  return secretsLongestFirst.reduce(
+  return getSecretsLongestFirst().reduce(
     (redactedText, secret) => redactedText.split(secret).join(REDACTED_PLACEHOLDER),
     text
   );
@@ -126,6 +174,7 @@ function redactSecrets(text) {
 
 function clearSecrets() {
   registeredSecrets.clear();
+  sortedSecretsCache = null;
   secretEnvNames = null;
 }
 
@@ -135,8 +184,11 @@ module.exports = {
   initSecretEnv,
   enterSecretEnvScope,
   shouldMaskEnv,
+  registerEnvSecret,
+  normalizeEnvName,
   redactSecrets,
   clearSecrets,
   MIN_SECRET_LENGTH,
+  MIN_IMPLICIT_SECRET_LENGTH,
   REDACTED_PLACEHOLDER,
 };

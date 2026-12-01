@@ -3,19 +3,39 @@ import type { ActionConfig, ActionStep } from "../../../../shared/types";
 // Mirrors commands/action-runner/interpolateContext.js TEMPLATE_REGEX (env scope only).
 const ENV_TOKEN_REGEX = /\{\{\s*env\.([^}]+?)\s*\}\}/g;
 
-/** Unique env variable names referenced as {{env.NAME}} anywhere in the steps, in first-seen order. */
+/**
+ * Comparison key for env names. Windows env names are case-insensitive and the runner matches
+ * secretEnv names that way (commands/action-runner/secretRegistry.js normalizeEnvName).
+ */
+export function toEnvNameKey(envName: string): string {
+  return envName.trim().toLowerCase();
+}
+
+/**
+ * Unique env variable names referenced as {{env.NAME}} anywhere in the steps, in first-seen
+ * order. Names differing only in case count once, keeping the first spelling.
+ */
 export function collectEnvNames(steps: ActionStep[]): string[] {
   const serializedSteps = JSON.stringify(steps);
-  const envNames = new Set<string>();
+  const envNamesByKey = new Map<string, string>();
 
   for (const match of serializedSteps.matchAll(ENV_TOKEN_REGEX)) {
     const envName = match[1]?.trim();
-    if (envName) {
-      envNames.add(envName);
+    if (envName && !envNamesByKey.has(toEnvNameKey(envName))) {
+      envNamesByKey.set(toEnvNameKey(envName), envName);
     }
   }
 
-  return [...envNames];
+  return [...envNamesByKey.values()];
+}
+
+/** Used env names not already covered by the secretEnv list (compared case-insensitively). */
+export function filterUnlistedEnvNames(
+  usedEnvNames: string[],
+  listedEnvNames: string[],
+): string[] {
+  const listedKeys = new Set(listedEnvNames.map(toEnvNameKey));
+  return usedEnvNames.filter((envName) => !listedKeys.has(toEnvNameKey(envName)));
 }
 
 /** null = no secretEnv key (mask every env value); an array = mask only those names. */
@@ -27,7 +47,7 @@ export function readSecretEnv(actionConfig: ActionConfig): string[] | null {
   return secretEnv.map((envName) => String(envName));
 }
 
-/** Mirrors the runner rule (array of non-empty names) and also rejects duplicates. */
+/** Mirrors the runner rule (array of non-empty names) and also rejects duplicates, ignoring case. */
 export function validateSecretEnv(secretEnv: unknown): string | null {
   if (secretEnv === undefined) {
     return null;
@@ -44,8 +64,8 @@ export function validateSecretEnv(secretEnv: unknown): string | null {
     return "env variable names cannot be empty";
   }
 
-  const trimmedNames = secretEnv.map((envName: string) => envName.trim());
-  if (new Set(trimmedNames).size !== trimmedNames.length) {
+  const envNameKeys = secretEnv.map((envName: string) => toEnvNameKey(envName));
+  if (new Set(envNameKeys).size !== envNameKeys.length) {
     return "env variable names must be unique";
   }
 
@@ -53,8 +73,9 @@ export function validateSecretEnv(secretEnv: unknown): string | null {
 }
 
 /**
- * Returns a copy of the config with secretEnv set (names trimmed, as the runner matches them
- * exactly); null removes the key. Empty entries are kept so validation can flag them.
+ * Returns a copy of the config with secretEnv set (names trimmed; the runner trims them and, on
+ * Windows, matches them case-insensitively); null removes the key. Empty entries are kept so
+ * validation can flag them.
  */
 export function applySecretEnv(
   actionConfig: ActionConfig,

@@ -87,7 +87,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     shell: "Shell executable (default powershell.exe)",
     ignoreExitCode: "Continue when exit code is non-zero",
     maxBuffer: "Max stdout/stderr buffer in bytes",
-    env: "Environment variables for the command — {{env.*}} values are hidden in logs",
+    env: "Environment variables for the command — masking of {{env.*}} values follows the action's secretEnv setting",
     forwardEnvToWsl: "Also forward env keys to WSL via WSLENV (requires env)",
     secret: "Hide the stored value in later logs",
     required: "Required argument names",

@@ -230,7 +230,7 @@ Use `env` to pass environment variables to the command instead of pasting values
 }
 ```
 
-**Secrets in logs:** values resolved from `{{env.*}}` (4+ characters; each line of a multi-line value is masked too) are replaced with `***` in action-runner logs, error messages and `{{context.errorMessage}}`. By default every `{{env.*}}` value is masked; set `secretEnv` on the action to mask only the listed names. Child actions called with `invokeAction` mask the parent's names plus their own `secretEnv` names; a child without `secretEnv` masks every env value, as it does when run on its own (a child can never turn off mask-all mode). To mask values produced during the run, set `secret: true` on `shell` (stdout), `apiRequest` (string values in the response body) or `setVariable` (source). A failed shell step reports the exit code, timeout, signal or spawn error plus stderr, never the command line.
+**Secrets in logs:** values resolved from `{{env.*}}` are replaced with `***` in action-runner logs, error messages and `{{context.errorMessage}}`. By default every `{{env.*}}` value is masked; set `secretEnv` on the action to mask only the listed names (names are case-insensitive on Windows, so `SF_TOKEN` also covers `{{env.sf_token}}`). Child actions called with `invokeAction` mask the parent's names plus their own `secretEnv` names; a child without `secretEnv` masks every env value, as it does when run on its own (a child can never turn off mask-all mode). To mask values produced during the run, set `secret: true` on `shell` (stdout), `apiRequest` (string and number values in the response body) or `setVariable` (source). Masking replaces every occurrence of the text, so short values need a minimum length to avoid hiding ordinary log text: values you mark explicitly (a whole value stored with `secret: true`, or a name listed in `secretEnv`) need 4+ characters; values masked implicitly (env values masked by the default, fields inside a secret response or object, and single lines of a multi-line value) need 8+ characters. To mask a short value, list it in `secretEnv` or store it on its own with `setVariable` and `secret: true`. A failed shell step reports the exit code, timeout, signal or spawn error plus stderr, never the command line.
 
 ```json
 {
@@ -241,7 +241,7 @@ Use `env` to pass environment variables to the command instead of pasting values
 }
 ```
 
-In the UI editor, `secretEnv` lives in the collapsible **Action settings** row above the canvas (next to the browser profile): keep **Mask all env values** ticked for the default, or untick it and list the names to mask. Env names used in the action's steps are offered as quick-add suggestions.
+In the UI editor, `secretEnv` lives in **Action settings** (next to the browser profile): click the **Settings** button in the editor toolbar to show them in the right-hand panel; click a step or the button again to go back. The button shows a short summary and a `!` marker when a setting is invalid. In the settings, keep **Mask all env values** ticked for the default, or untick it and list the names to mask. Env names used in the action's steps are offered as quick-add suggestions.
 
 **`getArguments`** validates and maps CLI arguments (passed via `--arg.<name>=<value>`) or parent-action arguments (via `invokeAction`) into the runtime context. Use `required` to list mandatory arguments (throws if missing), `optional` to list arguments that are mapped only when present, and `defaults` to provide fallback values for missing ones.
 

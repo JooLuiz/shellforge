@@ -39,7 +39,7 @@ export function collectDraftValidationIssues(
       issues.push({
         id: "draft-invalid-browser-profile",
         severity: "error",
-        message: `Invalid browser profile: ${browserProfileValidationError}`,
+        message: `Invalid browser profile (Action settings): ${browserProfileValidationError}`,
       });
     }
   }
@@ -49,7 +49,7 @@ export function collectDraftValidationIssues(
     issues.push({
       id: "draft-invalid-secret-env",
       severity: "error",
-      message: `Invalid env masking list: ${secretEnvValidationError}`,
+      message: `Invalid env masking list (Action settings): ${secretEnvValidationError}`,
     });
   }
 
