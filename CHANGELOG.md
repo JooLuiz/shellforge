@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `shell` step `forwardEnvToWsl` option: adds the `env` keys to `WSLENV` so `wsl` commands receive them (requires `env`).
 - Action-level `secretEnv` option: mask only the listed `{{env.*}}` names instead of every env value. Child actions mask the parent's names plus their own; a child without `secretEnv` masks every env value.
 - `secret: true` step option on `shell` (stdout), `apiRequest` (string and number values in the response body) and `setVariable` (source): masks values produced during the run.
+- `apiRequest` `secretPaths` option (requires `secret: true`): masks only the listed response body paths (e.g. `access_token`, `data.refresh_token`, `items.0.token`) instead of every value, so ordinary fields stay readable in logs. Custom action editor shows it as **Only mask these fields** under **Mask stored value**.
 - Custom action editor: **Settings** toolbar button that shows **Action settings** in the right-hand panel (in place of Step Details), holding the browser profile (moved from the toolbar) and a `secretEnv` editor (mask-all toggle, name list, suggestions from `{{env.*}}` used in the steps). The button shows a summary and a `!` marker on invalid settings; selecting a step or clicking the button again goes back.
 
 ### Changed

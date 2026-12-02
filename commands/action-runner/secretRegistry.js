@@ -15,11 +15,14 @@
 "use strict";
 
 /**
- * Role: Tracks secret values resolved during a run and masks them in log text.
+ * Role: Tracks secret values resolved during a run (process-wide: one action-runner process = one run)
+ * and masks them in log text.
  * Not in this file: Template resolution (interpolateContext.js) and log output (utils/logger.js).
- * Key dependencies: none (process-wide registry; one action-runner process = one run).
+ * Key dependencies: objectPath.js (dot-path lookup for secretPaths).
  * See also: action-runner/interpolateContext.js, action-runner/action-runner.js
  */
+
+const { getOwnValueByPath } = require("./objectPath");
 
 // Masking is a plain substring replace, so short common values would hide ordinary log text.
 // Explicit secrets (a whole value marked secret, or a name listed in secretEnv) need 4+ characters.
@@ -99,6 +102,29 @@ function registerSecretValue(value) {
   if (isMaskableScalar(value)) {
     registerSecret(value);
   }
+}
+
+/**
+ * Registers only the values at the given dot paths of a secret object (e.g. an API response body).
+ * A single value at a path needs 4+ characters; values inside a listed object or array need 8+.
+ * Returns the paths that were not found as own fields or hold no maskable value (null, boolean).
+ */
+function registerSecretPaths(source, secretPaths) {
+  const missingPaths = [];
+
+  secretPaths.forEach((secretPath) => {
+    const { found, value: pathValue } = getOwnValueByPath(source, secretPath);
+    const isMaskable = isMaskableScalar(pathValue) || (pathValue !== null && typeof pathValue === "object");
+
+    if (!found || !isMaskable) {
+      missingPaths.push(secretPath);
+      return;
+    }
+
+    registerSecretValue(pathValue);
+  });
+
+  return missingPaths;
 }
 
 /** Env names are case-insensitive on Windows, so compare them lower-cased there. */
@@ -181,6 +207,7 @@ function clearSecrets() {
 module.exports = {
   registerSecret,
   registerSecretValue,
+  registerSecretPaths,
   initSecretEnv,
   enterSecretEnvScope,
   shouldMaskEnv,

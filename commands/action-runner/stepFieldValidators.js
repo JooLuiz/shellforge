@@ -165,6 +165,28 @@ function validateSecretFlag(step, actionName, stepIndex) {
   }
 }
 
+function validateSecretPaths(step, actionName, stepIndex) {
+  if (step.secretPaths === undefined) {
+    return;
+  }
+
+  if (step.action !== "apiRequest") {
+    throw new Error(formatStepError(actionName, stepIndex, '"secretPaths" is only supported on apiRequest steps'));
+  }
+
+  const isPathList =
+    Array.isArray(step.secretPaths) &&
+    step.secretPaths.every((secretPath) => typeof secretPath === "string" && secretPath.trim().length > 0);
+
+  if (!isPathList) {
+    throw new Error(formatStepError(actionName, stepIndex, '"secretPaths" must be an array of non-empty paths'));
+  }
+
+  if (step.secretPaths.length > 0 && step.secret !== true) {
+    throw new Error(formatStepError(actionName, stepIndex, '"secretPaths" requires "secret": true'));
+  }
+}
+
 function validateSecretEnv(actionConfig, actionName) {
   const secretEnv = actionConfig.secretEnv;
 
@@ -192,5 +214,6 @@ module.exports = {
   validateShellStep,
   validateGetArgumentsStep,
   validateSecretFlag,
+  validateSecretPaths,
   validateSecretEnv,
 };
