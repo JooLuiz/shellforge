@@ -21,6 +21,9 @@
  * See also: action-runner/runSteps.js, action-runner/normalizeSteps.js
  */
 
+const { registerEnvSecret } = require("./secretRegistry");
+const { getValueByPath } = require("./objectPath");
+
 const TEMPLATE_REGEX = /\{\{\s*(context|env)\.([^}]+)\s*\}\}/g;
 const CONTEXT_TEMPLATE_REFERENCE_REGEX = /^\{\{\s*(context|env)\.[^}]+\s*\}\}$/;
 
@@ -32,24 +35,11 @@ function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function getValueByPath(source, pathExpression) {
-  const pathParts = pathExpression
-    .split(".")
-    .map((pathPart) => pathPart.trim())
-    .filter((pathPart) => pathPart.length > 0);
-
-  return pathParts.reduce((currentValue, currentPathPart) => {
-    if (currentValue === undefined || currentValue === null) {
-      return undefined;
-    }
-
-    return currentValue[currentPathPart];
-  }, source);
-}
-
 function resolveTemplateValue(scopeName, expressionPath, runtimeContext) {
   if (scopeName === "env") {
-    return process.env[expressionPath];
+    const envValue = process.env[expressionPath];
+    registerEnvSecret(expressionPath, envValue);
+    return envValue;
   }
 
   return getValueByPath(runtimeContext, expressionPath);

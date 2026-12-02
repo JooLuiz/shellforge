@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import type { ActionEditorDraft, ActionStep, AppConfig } from "../../../../shared/types";
+import { validateActionEditorDraft } from "./actionEditorValidation";
+
+const baseConfig = { actionRunner: {} } as unknown as AppConfig;
+
+function validateShellStep(stepFields: Partial<ActionStep>) {
+  const draft: ActionEditorDraft = {
+    actionName: "MyAction",
+    actionConfig: { steps: [{ action: "shell", command: "echo ok", ...stepFields }] },
+    customActionUi: { availableOnCLI: false, aliases: [] },
+  } as ActionEditorDraft;
+
+  return validateActionEditorDraft(draft, baseConfig);
+}
+
+describe("shell step validation", () => {
+  it("rejects forwardEnvToWsl without env", () => {
+    const issues = validateShellStep({ forwardEnvToWsl: true });
+
+    expect(issues.some((issue) => issue.fieldKey === "forwardEnvToWsl")).toBe(true);
+  });
+
+  it("rejects forwardEnvToWsl with an empty env", () => {
+    const issues = validateShellStep({ forwardEnvToWsl: true, env: {} });
+
+    expect(issues.some((issue) => issue.fieldKey === "forwardEnvToWsl")).toBe(true);
+  });
+
+  it("rejects nested env values", () => {
+    const issues = validateShellStep({ env: { TOKEN: { nested: "a" } } });
+
+    expect(issues.some((issue) => issue.fieldKey === "env")).toBe(true);
+  });
+
+  it("accepts an empty env value", () => {
+    const issues = validateShellStep({ env: { HTTP_PROXY: "" }, forwardEnvToWsl: true });
+
+    expect(issues).toEqual([]);
+  });
+});

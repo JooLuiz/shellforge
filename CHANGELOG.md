@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `shell` step `env` option: per-step environment variables (values support interpolation).
+- `shell` step `forwardEnvToWsl` option: adds the `env` keys to `WSLENV` so `wsl` commands receive them (requires `env`).
+- Action-level `secretEnv` option: mask only the listed `{{env.*}}` names instead of every env value. Child actions mask the parent's names plus their own; a child without `secretEnv` masks every env value.
+- `secret: true` step option on `shell` (stdout), `apiRequest` (string and number values in the response body) and `setVariable` (source): masks values produced during the run.
+- `apiRequest` `secretPaths` option (requires `secret: true`): masks only the listed response body paths (e.g. `access_token`, `data.refresh_token`, `items.0.token`) instead of every value, so ordinary fields stay readable in logs. Custom action editor shows it as **Only mask these fields** under **Mask stored value**.
+- Custom action editor: **Settings** toolbar button that shows **Action settings** in the right-hand panel (in place of Step Details), holding the browser profile (moved from the toolbar) and a `secretEnv` editor (mask-all toggle, name list, suggestions from `{{env.*}}` used in the steps). The button shows a summary and a `!` marker on invalid settings; selecting a step or clicking the button again goes back.
+
+### Changed
+
+- Custom action editor: step fields in the details panel are separated by spacing and a divider, so each input/button clearly belongs to its field.
+
+### Security
+
+- Values resolved from `{{env.*}}` are masked as `***` in action-runner logs and error messages, including long values, each line of multi-line values, and their JSON-escaped and URL-encoded forms.
+- Minimum length for masking: explicit secrets (a whole value stored with `secret: true`, or a name listed in `secretEnv`) need 4+ characters; implicit ones (env values under the mask-all default, fields inside a secret response or object, lines of multi-line values) need 8+, so short values like `3600` or `prod` do not hide ordinary log text.
+- `tryCatch` masks secrets in `{{context.errorMessage}}` before later steps can use it.
+- Failed `shell` steps no longer print the command line (including `-EncodedCommand` payloads); errors show the exit code, timeout, signal or spawn error, plus stderr.
+
+### Fixed
+
+- `shell` step `env` on Windows overrides existing variables regardless of name casing (e.g. `PATH` vs `Path`) instead of creating duplicates.
+- `shell` steps with `ignoreExitCode` now always store a numeric `exitCode` (timeouts and spawn errors store `1`).
+
 ## [1.1.0] - 2026-06-16
 
 ### Changed

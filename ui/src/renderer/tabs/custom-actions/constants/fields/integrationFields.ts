@@ -59,6 +59,20 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       example: "apiResponse",
     },
     {
+      key: "secret",
+      label: "Mask stored value",
+      type: "boolean",
+      hint: "Hide values from the response body in later logs (short fields under 8 characters are not masked). List fields below to mask only those",
+    },
+    {
+      key: "secretPaths",
+      label: "Only mask these fields",
+      type: "stringArray",
+      hint: "Response body paths to mask, e.g. access_token or data.refresh_token. Leave empty to mask every value. Masking replaces the value everywhere in the logs, so a value shorter than 4 characters isn't masked (for a listed object, each value inside it needs 8+). Requires Mask stored value",
+      example: "data.refresh_token",
+      visibleWhen: (step: ActionStep) => step.secret === true || step.secretPaths !== undefined,
+    },
+    {
       key: "timeout",
       label: "Timeout (ms)",
       type: "number",
@@ -87,6 +101,12 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       type: "string",
       hint: "Variable name to store the value under",
       example: "authToken",
+    },
+    {
+      key: "secret",
+      label: "Mask stored value",
+      type: "boolean",
+      hint: "Hide this value in later logs",
     },
   ],
   shell: [
@@ -124,11 +144,30 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       example: "C:\\my-project",
     },
     {
+      key: "env",
+      label: "Environment variables",
+      type: "object",
+      hint: "Environment variables for this command — supports interpolation; masking of {{env.*}} values follows the action's env-masking setting",
+      example: "JIRA_TOKEN: {{env.JIRA_TOKEN}}",
+    },
+    {
+      key: "forwardEnvToWsl",
+      label: "Forward env to WSL",
+      type: "boolean",
+      hint: "Also forward the env keys above to WSL commands (adds them to WSLENV); requires Environment variables",
+    },
+    {
       key: "storeAs",
       label: "Store as",
       type: "string",
       hint: "Variable name to store the result — shape: { stdout, stderr, exitCode }",
       example: "shellResult",
+    },
+    {
+      key: "secret",
+      label: "Mask stored value",
+      type: "boolean",
+      hint: "Hide this command's stdout in later logs",
     },
     {
       key: "timeout",
