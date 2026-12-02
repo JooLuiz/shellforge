@@ -90,6 +90,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     env: "Environment variables for the command — masking of {{env.*}} values follows the action's secretEnv setting",
     forwardEnvToWsl: "Also forward env keys to WSL via WSLENV (requires env)",
     secret: "Hide the stored value in later logs",
+    secretPaths: "apiRequest: mask only these response body paths (requires secret: true)",
     required: "Required argument names",
     optional: "Optional argument names",
     defaults: "Fallback values for optional args",

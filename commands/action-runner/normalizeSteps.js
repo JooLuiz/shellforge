@@ -30,6 +30,7 @@ const {
   validateShellStep,
   validateGetArgumentsStep,
   validateSecretFlag,
+  validateSecretPaths,
   validateSecretEnv,
 } = require("./stepFieldValidators");
 const {
@@ -98,6 +99,7 @@ function validateStep(step, actionName, stepIndex) {
   }
 
   validateSecretFlag(step, actionName, stepIndex);
+  validateSecretPaths(step, actionName, stepIndex);
 
   if (step.action === "setWebStorage") {
     validateSetWebStorageStep(step, actionName, stepIndex);

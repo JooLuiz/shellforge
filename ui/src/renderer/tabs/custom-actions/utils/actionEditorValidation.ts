@@ -12,6 +12,7 @@ import {
 import { collectStepsWithPaths } from "../../../../shared/stepTreeTraversal";
 import { getActionSteps, isRecord } from "./stepUtils";
 import { validateShellStepFields } from "./shellStepValidation";
+import { validateApiRequestStepFields } from "./apiRequestStepValidation";
 
 export interface ActionEditorValidationIssue {
   stepPath: StepPath;
@@ -211,6 +212,10 @@ export function validateActionEditorDraft(
     const isShellStep = step.action === "shell";
     if (isShellStep) {
       issues.push(...validateShellStepFields(step, path));
+    }
+
+    if (step.action === "apiRequest") {
+      issues.push(...validateApiRequestStepFields(step, path));
     }
 
     const fieldDefinitions = STEP_FIELD_DEFINITIONS[step.action] ?? [];

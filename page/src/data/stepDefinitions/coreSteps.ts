@@ -19,6 +19,7 @@ export const coreStepDefinitions: StepDocEntry[] = [
       { key: "body", type: "json", required: "no", interpolation: false, example: '{ "name": "Alice" }' },
       { key: "storeAs", type: "string", required: "no", interpolation: false, example: "apiResponse" },
       { key: "secret", type: "boolean", required: "no", interpolation: false },
+      { key: "secretPaths", type: "string[]", required: "no", interpolation: false, example: "data.refresh_token" },
       { key: "timeout", type: "number", required: "no", interpolation: false, example: "10000" },
       { key: "ignoreHttpErrors", type: "boolean", required: "no", interpolation: false },
     ],

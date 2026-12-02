@@ -97,6 +97,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     env: "Variáveis de ambiente do comando — o mascaramento de valores de {{env.*}} segue a configuração secretEnv da ação",
     forwardEnvToWsl: "Também encaminha as chaves de env ao WSL via WSLENV (requer env)",
     secret: "Oculta o valor armazenado nos logs seguintes",
+    secretPaths: "apiRequest: mascara apenas estes caminhos do corpo da resposta (requer secret: true)",
     required: "Nomes de argumentos obrigatórios",
     optional: "Nomes de argumentos opcionais",
     defaults: "Valores padrão para args opcionais",

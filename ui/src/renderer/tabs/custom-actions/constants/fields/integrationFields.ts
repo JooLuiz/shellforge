@@ -62,7 +62,15 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       key: "secret",
       label: "Mask stored value",
       type: "boolean",
-      hint: "Hide values from the response body in later logs (short fields under 8 characters are not masked)",
+      hint: "Hide values from the response body in later logs (short fields under 8 characters are not masked). List fields below to mask only those",
+    },
+    {
+      key: "secretPaths",
+      label: "Only mask these fields",
+      type: "stringArray",
+      hint: "Response body paths to mask, e.g. access_token or data.refresh_token. Leave empty to mask every value. Masking replaces the value everywhere in the logs, so a value shorter than 4 characters isn't masked (for a listed object, each value inside it needs 8+). Requires Mask stored value",
+      example: "data.refresh_token",
+      visibleWhen: (step: ActionStep) => step.secret === true || step.secretPaths !== undefined,
     },
     {
       key: "timeout",
