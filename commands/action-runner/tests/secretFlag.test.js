@@ -75,7 +75,7 @@ test("normalizeSteps rejects a non-boolean secret flag", () => {
 test("normalizeSteps rejects secret on unsupported actions", () => {
   assert.throws(
     () => normalizeSteps({ steps: [{ action: "wait", ms: 1, secret: true }] }, "secret-flag"),
-    /"secret" is only supported on shell, apiRequest, and setVariable steps/
+    /"secret" is only supported on shell, apiRequest, setVariable, and readFile steps/
   );
 });
 

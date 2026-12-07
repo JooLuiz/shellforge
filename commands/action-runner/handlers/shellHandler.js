@@ -23,7 +23,8 @@
  */
 
 const { exec } = require("node:child_process");
-const { registerSecret } = require("../secretRegistry");
+const { registerSecret, registerSecretValue } = require("../secretRegistry");
+const { parseOutput } = require("../parseOutput");
 const { hasStepEnv, buildProcessEnv } = require("./shellEnv");
 const { DEFAULT_MAX_BUFFER, buildFailureMessage, resolveExitCode } = require("./shellFailure");
 
@@ -111,6 +112,35 @@ function hasStoreAs(step) {
   return typeof step.storeAs === "string" && step.storeAs.length > 0;
 }
 
+function hasOutputFormat(step) {
+  return typeof step.outputFormat === "string" && step.outputFormat.length > 0;
+}
+
+// Adds `parsed` only when outputFormat is set, so the default shape stays { stdout, stderr, exitCode }.
+// lenient: on the ignoreExitCode path a parse error is logged and `parsed` is left out.
+function buildStoredResult(step, result, logInfo, { lenient }) {
+  if (!hasOutputFormat(step)) {
+    return result;
+  }
+
+  try {
+    const parsed = parseOutput(result.stdout ?? "", step.outputFormat, "shell");
+
+    if (step.secret === true) {
+      registerSecretValue(parsed);
+    }
+
+    return { ...result, parsed };
+  } catch (parseError) {
+    if (!lenient) {
+      throw parseError;
+    }
+
+    logInfo(`warning: ${parseError.message}; "parsed" was not stored`);
+    return result;
+  }
+}
+
 async function handleShell(_resources, step, logInfo, runtimeContext) {
   const resolvedCommand = resolveCommand(step);
   const { command: finalCommand, options: execOptions } = buildExecOptions(step, resolvedCommand);
@@ -122,29 +152,22 @@ async function handleShell(_resources, step, logInfo, runtimeContext) {
     logInfo(`with env: ${Object.keys(step.env).join(", ")}`);
   }
 
+  let shellResult;
+
   try {
-    const shellResult = await executeCommand(finalCommand, execOptions);
-
-    registerSecretOutput(step, shellResult.stdout);
-    logOutput(logInfo, shellResult.stdout, shellResult.stderr);
-
-    if (hasStoreAs(step)) {
-      runtimeContext[step.storeAs] = shellResult;
-      logInfo(`Stored shell output in context.${step.storeAs}`);
-    }
-
-    return null;
+    shellResult = await executeCommand(finalCommand, execOptions);
   } catch (executionError) {
     if (step.ignoreExitCode === true) {
       registerSecretOutput(step, executionError.stdout);
       logOutput(logInfo, executionError.stdout, executionError.stderr);
 
       if (hasStoreAs(step)) {
-        runtimeContext[step.storeAs] = {
+        const failureResult = {
           stdout: executionError.stdout,
           stderr: executionError.stderr,
           exitCode: resolveExitCode(executionError.error),
         };
+        runtimeContext[step.storeAs] = buildStoredResult(step, failureResult, logInfo, { lenient: true });
         logInfo(`Stored shell failure output in context.${step.storeAs}`);
       }
 
@@ -155,6 +178,17 @@ async function handleShell(_resources, step, logInfo, runtimeContext) {
       cause: executionError,
     });
   }
+
+  // Outside the try: a parse error must fail the step as itself, not as a shell failure.
+  registerSecretOutput(step, shellResult.stdout);
+  logOutput(logInfo, shellResult.stdout, shellResult.stderr);
+
+  if (hasStoreAs(step)) {
+    runtimeContext[step.storeAs] = buildStoredResult(step, shellResult, logInfo, { lenient: false });
+    logInfo(`Stored shell output in context.${step.storeAs}`);
+  }
+
+  return null;
 }
 
 module.exports = {

@@ -33,6 +33,19 @@ describe("shell step validation", () => {
     expect(issues.some((issue) => issue.fieldKey === "env")).toBe(true);
   });
 
+  it("rejects outputFormat without storeAs", () => {
+    for (const missingStoreAs of [{}, { storeAs: "" }]) {
+      const issues = validateShellStep({ outputFormat: "json", ...missingStoreAs });
+
+      expect(issues.some((issue) => issue.fieldKey === "outputFormat")).toBe(true);
+    }
+  });
+
+  it("accepts outputFormat with storeAs, and an empty outputFormat without it", () => {
+    expect(validateShellStep({ outputFormat: "json", storeAs: "result" })).toEqual([]);
+    expect(validateShellStep({ outputFormat: "" })).toEqual([]);
+  });
+
   it("accepts an empty env value", () => {
     const issues = validateShellStep({ env: { HTTP_PROXY: "" }, forwardEnvToWsl: true });
 

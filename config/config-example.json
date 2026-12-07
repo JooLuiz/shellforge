@@ -381,6 +381,29 @@
           ]
         }
       ]
+    },
+    "process-task-list": {
+      "steps": [
+        {
+          "action": "shell",
+          "command": "ConvertTo-Json -InputObject @('TASK-1', 'TASK-2') -Compress",
+          "outputFormat": "json",
+          "storeAs": "taskList"
+        },
+        {
+          "action": "forEach",
+          "list": "{{context.taskList.parsed}}",
+          "steps": [
+            {
+              "action": "readFile",
+              "path": "C:\\tasks\\task-{{context.item}}.json",
+              "format": "json",
+              "optional": true,
+              "storeAs": "taskDetails"
+            }
+          ]
+        }
+      ]
     }
   }
 }

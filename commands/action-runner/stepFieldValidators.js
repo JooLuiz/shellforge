@@ -21,6 +21,8 @@
  * See also: action-runner/normalizeSteps.js
  */
 
+const { OUTPUT_FORMATS } = require("./parseOutput");
+
 function formatStepError(actionName, stepIndex, message) {
   return `[Action Runner] Action "${actionName}" step ${stepIndex}: ${message}`;
 }
@@ -125,6 +127,50 @@ function validateShellStep(step, actionName, stepIndex) {
       formatStepError(actionName, stepIndex, 'shell "forwardEnvToWsl" requires "env"')
     );
   }
+
+  validateFormatField(step, "outputFormat", actionName, stepIndex);
+
+  const hasOutputFormat = typeof step.outputFormat === "string" && step.outputFormat.length > 0;
+  const hasStoreAs = typeof step.storeAs === "string" && step.storeAs.length > 0;
+
+  if (hasOutputFormat && !hasStoreAs) {
+    throw new Error(
+      formatStepError(actionName, stepIndex, 'shell "outputFormat" requires "storeAs"')
+    );
+  }
+}
+
+// An empty string counts as unset (the editor clears a select to "").
+function validateFormatField(step, fieldName, actionName, stepIndex) {
+  const formatValue = step[fieldName];
+
+  if (formatValue === undefined || formatValue === "") {
+    return;
+  }
+
+  if (!OUTPUT_FORMATS.includes(formatValue)) {
+    throw new Error(
+      formatStepError(
+        actionName,
+        stepIndex,
+        `${step.action} "${fieldName}" must be one of: ${OUTPUT_FORMATS.join(", ")}`
+      )
+    );
+  }
+}
+
+function validateReadFileStep(step, actionName, stepIndex) {
+  validateFormatField(step, "format", actionName, stepIndex);
+
+  if (step.optional !== undefined && typeof step.optional !== "boolean") {
+    throw new Error(formatStepError(actionName, stepIndex, 'readFile "optional" must be a boolean'));
+  }
+
+  if (step.encoding !== undefined && (typeof step.encoding !== "string" || !Buffer.isEncoding(step.encoding))) {
+    throw new Error(
+      formatStepError(actionName, stepIndex, 'readFile "encoding" must be a Node.js encoding (e.g. utf8, utf16le, latin1)')
+    );
+  }
 }
 
 function validateGetArgumentsStep(step, actionName, stepIndex) {
@@ -147,7 +193,7 @@ function validateGetArgumentsStep(step, actionName, stepIndex) {
   }
 }
 
-const SECRET_FLAG_ACTIONS = new Set(["shell", "apiRequest", "setVariable"]);
+const SECRET_FLAG_ACTIONS = new Set(["shell", "apiRequest", "setVariable", "readFile"]);
 
 function validateSecretFlag(step, actionName, stepIndex) {
   if (step.secret === undefined) {
@@ -160,7 +206,7 @@ function validateSecretFlag(step, actionName, stepIndex) {
 
   if (!SECRET_FLAG_ACTIONS.has(step.action)) {
     throw new Error(
-      formatStepError(actionName, stepIndex, '"secret" is only supported on shell, apiRequest, and setVariable steps')
+      formatStepError(actionName, stepIndex, '"secret" is only supported on shell, apiRequest, setVariable, and readFile steps')
     );
   }
 }
@@ -212,6 +258,7 @@ module.exports = {
   validateSetWebStorageStep,
   validateApiRequestStep,
   validateShellStep,
+  validateReadFileStep,
   validateGetArgumentsStep,
   validateSecretFlag,
   validateSecretPaths,

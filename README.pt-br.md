@@ -168,7 +168,8 @@ Valores suportados em `action` de cada passo:
 | `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | —                                                                                                                         |
 | `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`          |
 | `setVariable`     | `source`, `storeAs`                                             | `secret`                                                                                                                  |
-| `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `secret`      |
+| `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
+| `readFile`        | `path`, `storeAs`                                               | `format`, `encoding`, `optional`, `secret`                                                                                |
 | `getArguments`    | —                                                               | `required`, `optional`, `defaults`                                                                                        |
 | `invokeAction`    | `name`                                                          | `args`, `continueOnError`, `storeAs`                                                                                      |
 | `tryCatch`        | `try`                                                           | `catch`, `finally`                                                                                                        |
@@ -217,7 +218,7 @@ Exemplo:
 
 **`forEach`** itera sobre uma `list` (array, com suporte a interpolação) ou repete `count` vezes, executando `steps` a cada iteração. Quando `list` é informada, os sub-passos podem ler o item atual via `{{context.item}}`. O índice atual está sempre disponível como `{{context.index}}`. Valores externos de `item` e `index` são restaurados ao final do bloco, então `forEach` aninhados são seguros. Sub-passos podem ser qualquer ação registrada.
 
-**`shell`** executa comandos de shell (PowerShell por padrão) e também pode salvar a saída no contexto. Quando `storeAs` é definido, o valor armazenado tem sempre o formato `{ stdout, stderr, exitCode }`. Em caso de sucesso o `exitCode` é `0`; quando `ignoreExitCode: true` está definido e o comando falha, `exitCode` reflete o código de saída não-zero retornado pelo processo.
+**`shell`** executa comandos de shell (PowerShell por padrão) e também pode salvar a saída no contexto. Quando `storeAs` é definido, o valor armazenado tem o formato `{ stdout, stderr, exitCode }`, mais `parsed` quando `outputFormat` é definido (veja abaixo). Em caso de sucesso o `exitCode` é `0`; quando `ignoreExitCode: true` está definido e o comando falha, `exitCode` reflete o código de saída não-zero retornado pelo processo.
 
 Use `env` para passar variáveis de ambiente ao comando em vez de colar valores no texto do comando. Os valores suportam interpolação. Com `forwardEnvToWsl: true`, as chaves de `env` também são adicionadas ao `WSLENV`, então comandos iniciados com `wsl` as recebem:
 
@@ -230,7 +231,24 @@ Use `env` para passar variáveis de ambiente ao comando em vez de colar valores 
 }
 ```
 
-**Segredos nos logs:** valores resolvidos a partir de `{{env.*}}` são substituídos por `***` nos logs, mensagens de erro do action-runner e em `{{context.errorMessage}}`. Por padrão todo valor `{{env.*}}` é mascarado; defina `secretEnv` na ação para mascarar apenas os nomes listados (os nomes não diferenciam maiúsculas de minúsculas no Windows, então `SF_TOKEN` também cobre `{{env.sf_token}}`). Ações filhas chamadas com `invokeAction` mascaram os nomes da ação pai mais os seus próprios nomes de `secretEnv`; uma filha sem `secretEnv` mascara todo valor de env, como quando roda sozinha (uma filha nunca desliga o modo de mascarar tudo). Para mascarar valores gerados durante a execução, defina `secret: true` em `shell` (stdout), `apiRequest` (valores de texto e números do corpo da resposta) ou `setVariable` (source). Em `apiRequest`, adicione `secretPaths` (caminhos com ponto dentro do corpo da resposta, ex.: `access_token`, `data.refresh_token`, `items.0.token`) para mascarar apenas esses campos em vez de todos os valores: um valor listado com menos de 4 caracteres não é mascarado (8 para cada valor dentro de um objeto listado), caminhos não encontrados são ignorados e um corpo que não é JSON continua sendo mascarado inteiro. `secretPaths` requer `secret: true`. O mascaramento substitui toda ocorrência do texto, então valores curtos precisam de um tamanho mínimo para não esconder texto comum dos logs: valores marcados explicitamente (um valor inteiro guardado com `secret: true`, ou um nome listado em `secretEnv`) precisam de 4+ caracteres; valores mascarados implicitamente (valores de env mascarados pelo padrão, campos dentro de uma resposta ou objeto secreto e linhas individuais de um valor com várias linhas) precisam de 8+ caracteres. Para mascarar um valor curto, liste-o em `secretEnv` ou guarde-o sozinho com `setVariable` e `secret: true`. Um passo shell que falha informa o código de saída, timeout, sinal ou erro ao iniciar, mais o stderr, nunca a linha de comando.
+Defina `outputFormat` (junto com `storeAs`, que ele exige) para transformar o stdout em dados que os passos seguintes usam diretamente. O resultado armazenado mantém `stdout`, `stderr` e `exitCode` e ganha o campo `parsed`: `json` interpreta o stdout como JSON, `lines` gera um array de linhas não vazias e sem espaços nas pontas (funciona com CRLF), e `text` devolve o stdout como está. JSON inválido falha o passo; com `ignoreExitCode: true` e um comando que falha, o erro de interpretação vira um aviso no log e `parsed` fica de fora. Com `secret: true`, cada valor interpretado também é mascarado.
+
+```json
+[
+  { "action": "shell", "command": "Get-ChildItem C:\\reports -Name", "outputFormat": "lines", "storeAs": "reports" },
+  { "action": "forEach", "list": "{{context.reports.parsed}}", "steps": [
+    { "action": "shell", "command": "Write-Output 'report: {{context.item}}'" }
+  ] }
+]
+```
+
+**`readFile`** lê um arquivo para o contexto. `format` é `text` (padrão), `json` (valor interpretado) ou `lines` (array de linhas não vazias, sem espaços nas pontas). Um BOM UTF-8 é removido. Prefira caminhos absolutos: caminhos relativos partem do diretório de trabalho, que depende de como a ação é iniciada (UI, terminal, tarefa agendada). Um arquivo inexistente falha o passo, a menos que `optional: true` esteja definido; nesse caso `null` é armazenado; outros erros de leitura (acesso negado, um diretório, um arquivo bloqueado) sempre falham. `encoding` deve ser uma codificação do Node.js, como `utf8` (padrão), `utf16le` ou `latin1`. Use `secret: true` para mascarar o conteúdo nos logs seguintes; o conteúdo em si nunca é registrado no log.
+
+```json
+{ "action": "readFile", "path": "C:\\data\\tickets.json", "format": "json", "storeAs": "tickets" }
+```
+
+**Segredos nos logs:** valores resolvidos a partir de `{{env.*}}` são substituídos por `***` nos logs, mensagens de erro do action-runner e em `{{context.errorMessage}}`. Por padrão todo valor `{{env.*}}` é mascarado; defina `secretEnv` na ação para mascarar apenas os nomes listados (os nomes não diferenciam maiúsculas de minúsculas no Windows, então `SF_TOKEN` também cobre `{{env.sf_token}}`). Ações filhas chamadas com `invokeAction` mascaram os nomes da ação pai mais os seus próprios nomes de `secretEnv`; uma filha sem `secretEnv` mascara todo valor de env, como quando roda sozinha (uma filha nunca desliga o modo de mascarar tudo). Para mascarar valores gerados durante a execução, defina `secret: true` em `shell` (stdout e cada valor de `parsed`), `apiRequest` (valores de texto e números do corpo da resposta), `setVariable` (source) ou `readFile` (conteúdo do arquivo). Em `apiRequest`, adicione `secretPaths` (caminhos com ponto dentro do corpo da resposta, ex.: `access_token`, `data.refresh_token`, `items.0.token`) para mascarar apenas esses campos em vez de todos os valores: um valor listado com menos de 4 caracteres não é mascarado (8 para cada valor dentro de um objeto listado), caminhos não encontrados são ignorados e um corpo que não é JSON continua sendo mascarado inteiro. `secretPaths` requer `secret: true`. O mascaramento substitui toda ocorrência do texto, então valores curtos precisam de um tamanho mínimo para não esconder texto comum dos logs: valores marcados explicitamente (um valor inteiro guardado com `secret: true`, ou um nome listado em `secretEnv`) precisam de 4+ caracteres; valores mascarados implicitamente (valores de env mascarados pelo padrão, campos dentro de uma resposta ou objeto secreto e linhas individuais de um valor com várias linhas) precisam de 8+ caracteres. Para mascarar um valor curto, liste-o em `secretEnv` ou guarde-o sozinho com `setVariable` e `secret: true`. Um passo shell que falha informa o código de saída, timeout, sinal ou erro ao iniciar, mais o stderr, nunca a linha de comando.
 
 ```json
 {
@@ -491,6 +509,7 @@ O ShellForge é uma ferramenta de automação para usuários avançados. Vários
 
 - `as-admin`, `hidden` e passos `shell` do action-runner podem executar comandos arbitrários.
 - Passos `writeFile` podem criar ou sobrescrever arquivos em qualquer local onde sua conta tenha permissão de escrita.
+- Passos `readFile` podem ler qualquer arquivo que sua conta consiga ler e colocar o conteúdo no contexto da ação.
 - Ações personalizadas expostas na CLI via aliases no `$PROFILE` rodam da mesma forma que invocar o `action-runner` manualmente.
 - Perfis de navegador em `.shellforge-browser-profiles/` podem armazenar cookies e dados de sessão.
 

@@ -13,6 +13,8 @@ import { StringArrayFieldEditor } from "./StringArrayFieldEditor";
 import { XorModeSelector } from "./XorModeSelector";
 import { IfElseConditionEditor } from "./IfElseConditionEditor";
 import { InvokeActionArgsEditor } from "./InvokeActionArgsEditor";
+import { SelectFieldBlock } from "./SelectFieldBlock";
+import { BooleanFieldBlock } from "./BooleanFieldBlock";
 import { getFieldDefinitions } from "./stepFieldDefinitions";
 import type { FlowValidationSeverity } from "../../utils/flowValidationUtils";
 import { getFieldBlockClassName } from "../../utils/flowValidationUtils";
@@ -151,26 +153,13 @@ export function StepFieldsEditor({
 
         if (fieldDefinition.type === "boolean") {
           return (
-            <label key={fieldDefinition.key} className={fieldBlockClassName(fieldValidationByKey, fieldDefinition.key)}>
-              {fieldDefinition.label}
-              <FieldHint hint={fieldDefinition.hint} example={fieldDefinition.example} />
-              <FieldSelect
-                value={fieldValue === true ? "true" : "false"}
-                onChange={(event) =>
-                  updateSelectedStep((stepDraft) =>
-                    updateStepValue(
-                      stepDraft,
-                      fieldDefinition.key,
-                      fieldDefinition.type,
-                      event.target.value,
-                    ),
-                  )
-                }
-              >
-                <option value="false">false</option>
-                <option value="true">true</option>
-              </FieldSelect>
-            </label>
+            <BooleanFieldBlock
+              key={fieldDefinition.key}
+              className={fieldBlockClassName(fieldValidationByKey, fieldDefinition.key)}
+              fieldDefinition={fieldDefinition}
+              fieldValue={fieldValue}
+              updateSelectedStep={updateSelectedStep}
+            />
           );
         }
 
@@ -248,41 +237,16 @@ export function StepFieldsEditor({
           selectedStep.action === "invokeAction" && fieldDefinition.key === "name";
 
         if (fieldDefinition.type === "select" || isInvokeActionNameField) {
-          const selectOptions = isInvokeActionNameField
-            ? configuredActionNames
-            : fieldDefinition.options ?? [];
-          const currentValue = String(fieldValue ?? "");
-          const hasCurrentValueOption =
-            currentValue.length > 0 && !selectOptions.includes(currentValue);
-
           return (
-            <label key={fieldDefinition.key} className={fieldBlockClassName(fieldValidationByKey, fieldDefinition.key)}>
-              {fieldDefinition.label}
-              <FieldHint hint={fieldDefinition.hint} example={fieldDefinition.example} />
-              <FieldSelect
-                value={currentValue}
-                onChange={(event) =>
-                  updateSelectedStep((stepDraft) =>
-                    updateStepValue(
-                      stepDraft,
-                      fieldDefinition.key,
-                      isInvokeActionNameField ? "string" : fieldDefinition.type,
-                      event.target.value,
-                    ),
-                  )
-                }
-              >
-                {isInvokeActionNameField ? <option value="">Select action…</option> : null}
-                {hasCurrentValueOption ? (
-                  <option value={currentValue}>{currentValue}</option>
-                ) : null}
-                {selectOptions.map((optionValue) => (
-                  <option key={optionValue} value={optionValue}>
-                    {optionValue}
-                  </option>
-                ))}
-              </FieldSelect>
-            </label>
+            <SelectFieldBlock
+              key={fieldDefinition.key}
+              className={fieldBlockClassName(fieldValidationByKey, fieldDefinition.key)}
+              fieldDefinition={fieldDefinition}
+              fieldValue={fieldValue}
+              isInvokeActionNameField={isInvokeActionNameField}
+              configuredActionNames={configuredActionNames}
+              updateSelectedStep={updateSelectedStep}
+            />
           );
         }
 

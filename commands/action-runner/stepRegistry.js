@@ -30,6 +30,7 @@ const { handleInvokeAction } = require("./handlers/invokeActionHandler");
 const { handleTryCatch } = require("./handlers/tryCatchHandler");
 const { handleIfElse } = require("./handlers/ifElseHandler");
 const { handleWriteFile } = require("./handlers/writeFileHandler");
+const { handleReadFile } = require("./handlers/readFileHandler");
 const { handleForEach } = require("./handlers/forEachHandler");
 const { handleWait } = require("./handlers/waitHandler");
 
@@ -43,6 +44,7 @@ const stepHandlers = {
   tryCatch: handleTryCatch,
   ifElse: handleIfElse,
   writeFile: handleWriteFile,
+  readFile: handleReadFile,
   forEach: handleForEach,
   wait: handleWait,
 };
