@@ -21,6 +21,37 @@
  * See also: action-runner/interpolateContext.js, action-runner/runSteps.js
  */
 
+const { registerSecretValue, registerSecretPaths } = require("../secretRegistry");
+
+/**
+ * secret: true masks every value in the body; a non-empty secretPaths narrows it to those paths.
+ * A text body has no paths, so it is masked whole.
+ */
+function registerResponseSecrets(step, responseBody, logInfo) {
+  if (step.secret !== true) {
+    return;
+  }
+
+  const secretPaths = Array.isArray(step.secretPaths) ? step.secretPaths : [];
+  const hasObjectBody = responseBody !== null && typeof responseBody === "object";
+
+  if (secretPaths.length === 0) {
+    registerSecretValue(responseBody);
+    return;
+  }
+
+  if (!hasObjectBody) {
+    logInfo("secretPaths ignored: response body is not JSON, masking the whole body");
+    registerSecretValue(responseBody);
+    return;
+  }
+
+  const missingPaths = registerSecretPaths(responseBody, secretPaths);
+  if (missingPaths.length > 0) {
+    logInfo(`secretPaths not found or not maskable in response body: ${missingPaths.join(", ")}`);
+  }
+}
+
 function appendParamsToUrl(baseUrl, params = {}) {
   const parsedUrl = new URL(baseUrl);
 
@@ -107,6 +138,8 @@ async function handleApiRequest(_resources, step, logInfo, runtimeContext) {
 
   const response = await fetch(requestUrl, requestOptions);
   const responseBody = await parseResponseBody(response);
+
+  registerResponseSecrets(step, responseBody, logInfo);
 
   if (!response.ok && step.ignoreHttpErrors !== true) {
     const serializedResponseBody =

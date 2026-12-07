@@ -16,12 +16,17 @@
 
 /**
  * Role: Executes shell commands from action steps and exposes output to context.
- * Not in this file: Interactive terminal orchestration for long-running sessions.
+ * Not in this file: Interactive terminal orchestration for long-running sessions,
+ *   env building (shellEnv.js) and failure messages (shellFailure.js).
  * Key dependencies: Node.js child_process.exec and runtime context storage.
  * See also: action-runner/runSteps.js, README.md
  */
 
 const { exec } = require("node:child_process");
+const { registerSecret, registerSecretValue } = require("../secretRegistry");
+const { parseOutput } = require("../parseOutput");
+const { hasStepEnv, buildProcessEnv } = require("./shellEnv");
+const { DEFAULT_MAX_BUFFER, buildFailureMessage, resolveExitCode } = require("./shellFailure");
 
 function resolveCommand(step) {
   if (typeof step.command === "string" && step.command.length > 0) {
@@ -36,10 +41,12 @@ function resolveCommand(step) {
 }
 
 function executeCommand(command, options) {
+  const startedAt = Date.now();
+
   return new Promise((resolve, reject) => {
     exec(command, options, (error, stdout, stderr) => {
       if (error) {
-        reject({ error, stdout, stderr });
+        reject({ error, stdout, stderr, elapsedMs: Date.now() - startedAt });
         return;
       }
 
@@ -54,9 +61,14 @@ function buildExecOptions(step, resolvedCommand) {
   const baseOptions = {
     cwd: step.cwd,
     timeout: step.timeout ?? 0,
-    maxBuffer: step.maxBuffer ?? 10 * 1024 * 1024,
+    maxBuffer: step.maxBuffer ?? DEFAULT_MAX_BUFFER,
     windowsHide: true,
   };
+
+  const processEnv = buildProcessEnv(step);
+  if (processEnv) {
+    baseOptions.env = processEnv;
+  }
 
   if (shellArgs.length === 0) {
     return {
@@ -74,65 +86,112 @@ function buildExecOptions(step, resolvedCommand) {
   };
 }
 
+function registerSecretOutput(step, stdout) {
+  if (step.secret !== true || typeof stdout !== "string") {
+    return;
+  }
+
+  registerSecret(stdout);
+  registerSecret(stdout.trim());
+}
+
+function logOutput(logInfo, stdout, stderr) {
+  const trimmedStdout = stdout?.trim();
+  const trimmedStderr = stderr?.trim();
+
+  if (trimmedStdout) {
+    logInfo(`stdout:\n${trimmedStdout}`);
+  }
+
+  if (trimmedStderr) {
+    logInfo(`stderr:\n${trimmedStderr}`);
+  }
+}
+
+function hasStoreAs(step) {
+  return typeof step.storeAs === "string" && step.storeAs.length > 0;
+}
+
+function hasOutputFormat(step) {
+  return typeof step.outputFormat === "string" && step.outputFormat.length > 0;
+}
+
+// Adds `parsed` only when outputFormat is set, so the default shape stays { stdout, stderr, exitCode }.
+// lenient: on the ignoreExitCode path a parse error is logged and `parsed` is left out.
+function buildStoredResult(step, result, logInfo, { lenient }) {
+  if (!hasOutputFormat(step)) {
+    return result;
+  }
+
+  try {
+    const parsed = parseOutput(result.stdout ?? "", step.outputFormat, "shell");
+
+    if (step.secret === true) {
+      registerSecretValue(parsed);
+    }
+
+    return { ...result, parsed };
+  } catch (parseError) {
+    if (!lenient) {
+      throw parseError;
+    }
+
+    logInfo(`warning: ${parseError.message}; "parsed" was not stored`);
+    return result;
+  }
+}
+
 async function handleShell(_resources, step, logInfo, runtimeContext) {
   const resolvedCommand = resolveCommand(step);
   const { command: finalCommand, options: execOptions } = buildExecOptions(step, resolvedCommand);
 
+  // Log only the readable command (masked by the logger); never log finalCommand / -EncodedCommand.
   logInfo(`Running shell command: ${resolvedCommand}`);
 
+  if (hasStepEnv(step)) {
+    logInfo(`with env: ${Object.keys(step.env).join(", ")}`);
+  }
+
+  let shellResult;
+
   try {
-    const shellResult = await executeCommand(finalCommand, execOptions);
-
-    const trimmedStdout = shellResult.stdout?.trim();
-    const trimmedStderr = shellResult.stderr?.trim();
-
-    if (trimmedStdout) {
-      logInfo(`stdout:\n${trimmedStdout}`);
-    }
-
-    if (trimmedStderr) {
-      logInfo(`stderr:\n${trimmedStderr}`);
-    }
-
-    if (typeof step.storeAs === "string" && step.storeAs.length > 0) {
-      runtimeContext[step.storeAs] = shellResult;
-      logInfo(`Stored shell output in context.${step.storeAs}`);
-    }
-
-    return null;
+    shellResult = await executeCommand(finalCommand, execOptions);
   } catch (executionError) {
     if (step.ignoreExitCode === true) {
-      const trimmedErrorStdout = executionError.stdout?.trim();
-      const trimmedErrorStderr = executionError.stderr?.trim();
+      registerSecretOutput(step, executionError.stdout);
+      logOutput(logInfo, executionError.stdout, executionError.stderr);
 
-      if (trimmedErrorStdout) {
-        logInfo(`stdout:\n${trimmedErrorStdout}`);
-      }
-
-      if (trimmedErrorStderr) {
-        logInfo(`stderr:\n${trimmedErrorStderr}`);
-      }
-
-      if (typeof step.storeAs === "string" && step.storeAs.length > 0) {
-        runtimeContext[step.storeAs] = {
+      if (hasStoreAs(step)) {
+        const failureResult = {
           stdout: executionError.stdout,
           stderr: executionError.stderr,
-          exitCode: executionError.error?.code ?? 1,
+          exitCode: resolveExitCode(executionError.error),
         };
+        runtimeContext[step.storeAs] = buildStoredResult(step, failureResult, logInfo, { lenient: true });
         logInfo(`Stored shell failure output in context.${step.storeAs}`);
       }
 
       return null;
     }
 
-    const shellError = executionError.error;
-    const errorMessage = shellError?.message ?? "Unknown shell execution error";
-    throw new Error(`[Action Runner] Shell command failed: ${errorMessage}`, {
+    throw new Error(buildFailureMessage(executionError, step), {
       cause: executionError,
     });
   }
+
+  // Outside the try: a parse error must fail the step as itself, not as a shell failure.
+  registerSecretOutput(step, shellResult.stdout);
+  logOutput(logInfo, shellResult.stdout, shellResult.stderr);
+
+  if (hasStoreAs(step)) {
+    runtimeContext[step.storeAs] = buildStoredResult(step, shellResult, logInfo, { lenient: false });
+    logInfo(`Stored shell output in context.${step.storeAs}`);
+  }
+
+  return null;
 }
 
 module.exports = {
   handleShell,
+  buildProcessEnv,
 };

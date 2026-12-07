@@ -3,25 +3,23 @@ import ReactFlow, {
   Controls,
 } from "reactflow";
 import { useRef } from "react";
-import type { ActionEditorDraft } from "../types";
 import { ModalCloseButton } from "../../../components/ModalCloseButton";
 import { useModalDismiss } from "../../../hooks/useModalDismiss";
 import { useActionEditorContext } from "../context/ActionEditorContext";
+import { useActionSettingsView } from "../hooks/useActionSettingsView";
 import { useFlowEditorViewport } from "../hooks/useFlowEditorViewport";
+import { getActionSettingsState, readBrowserProfileValue } from "../utils/actionSettingsUtils";
+import { readSecretEnv } from "../utils/secretEnvUtils";
 import { getActionSteps } from "../utils/stepUtils";
 import { customActionFlowNodeTypes } from "./flow/CustomActionFlowNodes";
 import { FlowScopeBreadcrumb } from "./flow/FlowScopeBreadcrumb";
 import { FlowValidationBanner } from "./flow/FlowValidationBanner";
 import { ActionEditorToolbar } from "./editor/ActionEditorToolbar";
+import { ActionSettingsView } from "./editor/ActionSettingsView";
 import { StepDetailsPanel } from "./editor/StepDetailsPanel";
 
 const FLOW_MIN_ZOOM = 0.2;
 const FLOW_MAX_ZOOM = 2;
-
-function readBrowserProfileValue(editorDraft: ActionEditorDraft): string {
-  const browserProfile = editorDraft.actionConfig.browserProfile;
-  return typeof browserProfile === "string" ? browserProfile : "";
-}
 
 export function ActionEditorModal(): JSX.Element {
   const { editor } = useActionEditorContext();
@@ -42,10 +40,11 @@ export function ActionEditorModal(): JSX.Element {
     isSavingEditor,
     nodes,
     persistEditorDraft,
+    selectedStepPath,
     setFlowContainerPath,
     setSelectedStepPath,
     updateActionName,
-    updateBrowserProfile,
+    usedEnvNames,
   } = editor;
 
   if (!editorDraft || !editorMode) {
@@ -56,6 +55,18 @@ export function ActionEditorModal(): JSX.Element {
   const rootSteps = getActionSteps(editorDraft.actionConfig);
 
   const { backdropProps, panelProps } = useModalDismiss(closeEditorModal);
+
+  const { isSettingsOpen, toggleSettings } = useActionSettingsView({
+    selectedStepPath,
+    setSelectedStepPath,
+  });
+  const settingsState = getActionSettingsState({
+    browserProfile: readBrowserProfileValue(editorDraft),
+    draftFieldValidationState,
+    hasBrowserSteps,
+    secretEnv: readSecretEnv(editorDraft.actionConfig),
+    usedEnvNames,
+  });
 
   const {
     defaultViewport,
@@ -82,12 +93,13 @@ export function ActionEditorModal(): JSX.Element {
         <div className="modal-body">
           <ActionEditorToolbar
             actionName={editorDraft.actionName}
-            browserProfile={readBrowserProfileValue(editorDraft)}
             draftFieldValidationState={draftFieldValidationState}
             editorMode={editorMode}
-            hasBrowserSteps={hasBrowserSteps}
+            isSettingsOpen={isSettingsOpen}
+            settingsHasError={settingsState.hasError}
+            settingsSummary={settingsState.summary}
+            onToggleSettings={toggleSettings}
             updateActionName={updateActionName}
-            updateBrowserProfile={updateBrowserProfile}
           />
 
           <div className="canvas-and-details">
@@ -117,7 +129,11 @@ export function ActionEditorModal(): JSX.Element {
               <p className="flow-canvas-hint">Shift + scroll to pan vertically.</p>
             </div>
 
-            <StepDetailsPanel />
+            {isSettingsOpen ? (
+              <ActionSettingsView settingsState={settingsState} onClose={toggleSettings} />
+            ) : (
+              <StepDetailsPanel />
+            )}
           </div>
 
           <div className="modal-actions">

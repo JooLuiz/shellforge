@@ -113,6 +113,12 @@ describe("summarizeStep", () => {
     expect(summarizeStep({ action: "writeFile", path: "/tmp/out.txt" })).toBe(
       "path: /tmp/out.txt",
     );
+    expect(
+      summarizeStep({ action: "readFile", format: "json", path: "/tmp/in.json", storeAs: "data" }),
+    ).toBe("json: /tmp/in.json -> data");
+    expect(summarizeStep({ action: "readFile", path: "/tmp/in.txt", storeAs: "t" })).toBe(
+      "text: /tmp/in.txt -> t",
+    );
     expect(summarizeStep({ action: "customAction" })).toBe("customAction");
   });
 });
@@ -166,6 +172,12 @@ describe("step helpers", () => {
       else: [],
     });
     expect(createEmptyStep("writeFile")).toEqual({ action: "writeFile", path: "", content: "" });
+    expect(createEmptyStep("readFile")).toEqual({
+      action: "readFile",
+      path: "",
+      format: "text",
+      storeAs: "",
+    });
     expect(createEmptyStep("unknown")).toEqual({ action: "unknown" });
   });
 
@@ -197,6 +209,13 @@ describe("step helpers", () => {
       payload: { token: "abc" },
     });
     expect(updateStepValue(baseStep, "payload", "object", "[]")).toBe(baseStep);
+    expect(updateStepValue(baseStep, "outputFormat", "select", "json")).toEqual({
+      ...baseStep,
+      outputFormat: "json",
+    });
+    expect(
+      updateStepValue({ ...baseStep, outputFormat: "json" }, "outputFormat", "select", ""),
+    ).toEqual(baseStep);
     expect(updateStepValue(baseStep, "payload", "json", "not-json")).toBe(baseStep);
     expect(updateStepValue(baseStep, "payload", "json", '["a"]')).toEqual({
       ...baseStep,

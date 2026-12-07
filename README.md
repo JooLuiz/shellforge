@@ -166,9 +166,10 @@ Supported step `action` values:
 | `closeBrowser`    | —                                                              | —                                                                                                                          |
 | `forEachElement`  | `selector`, `steps`                                            | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                       |
 | `forEach`         | `steps` and exactly one of `list` or `count`                   | —                                                                                                                          |
-| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`                                    |
-| `setVariable`     | `source`, `storeAs`                                            | —                                                                                                                          |
-| `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`                                                        |
+| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`           |
+| `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
+| `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
+| `readFile`        | `path`, `storeAs`                                              | `format`, `encoding`, `optional`, `secret`                                                                                 |
 | `getArguments`    | —                                                              | `required`, `optional`, `defaults`                                                                                         |
 | `invokeAction`    | `name`                                                         | `args`, `continueOnError`, `storeAs`                                                                                       |
 | `tryCatch`        | `try`                                                          | `catch`, `finally`                                                                                                         |
@@ -217,7 +218,48 @@ Example:
 
 **`forEach`** iterates over a `list` (array, interpolation-friendly) or repeats a fixed `count` of times, running `steps` each iteration. When `list` is provided, sub-steps can read the current entry via `{{context.item}}`. The current iteration index is always available as `{{context.index}}`. Outer values of `item` and `index` are restored after the loop, so nested `forEach` blocks are safe. Sub-steps may be any registered action.
 
-**`shell`** executes shell commands (PowerShell by default) and can store command output in context. When `storeAs` is set, the stored value always has the shape `{ stdout, stderr, exitCode }`. On success `exitCode` is `0`; when `ignoreExitCode: true` is set and the command fails, `exitCode` reflects the non-zero exit code returned by the process.
+**`shell`** executes shell commands (PowerShell by default) and can store command output in context. When `storeAs` is set, the stored value has the shape `{ stdout, stderr, exitCode }`, plus `parsed` when `outputFormat` is set (see below). On success `exitCode` is `0`; when `ignoreExitCode: true` is set and the command fails, `exitCode` reflects the non-zero exit code returned by the process.
+
+Use `env` to pass environment variables to the command instead of pasting values into the command text. Values support interpolation. With `forwardEnvToWsl: true`, the `env` keys are also added to `WSLENV`, so commands started with `wsl` receive them:
+
+```json
+{
+  "action": "shell",
+  "env": { "JIRA_EMAIL": "me@example.com", "JIRA_TOKEN": "{{env.JIRA_TOKEN}}" },
+  "forwardEnvToWsl": true,
+  "commands": ["wsl -e bash /mnt/c/scripts/run.sh"]
+}
+```
+
+Set `outputFormat` (together with `storeAs`, which it requires) to turn stdout into data that later steps can use directly. The stored result keeps `stdout`, `stderr` and `exitCode`, and gains a `parsed` field: `json` parses stdout as JSON, `lines` gives an array of non-empty, trimmed lines (CRLF-safe), and `text` gives stdout as-is. Invalid JSON fails the step; with `ignoreExitCode: true` and a failing command, a parse error is logged as a warning and `parsed` is left out. With `secret: true`, each parsed value is masked too.
+
+```json
+[
+  { "action": "shell", "command": "Get-ChildItem C:\\reports -Name", "outputFormat": "lines", "storeAs": "reports" },
+  { "action": "forEach", "list": "{{context.reports.parsed}}", "steps": [
+    { "action": "shell", "command": "Write-Output 'report: {{context.item}}'" }
+  ] }
+]
+```
+
+**`readFile`** reads a file into context. `format` is `text` (default), `json` (parsed value) or `lines` (array of non-empty, trimmed lines). A UTF-8 BOM is removed. Prefer absolute paths: relative paths resolve from the working directory, which depends on how the action is started (UI, terminal, scheduled task). A missing file fails the step, unless `optional: true` is set, in which case `null` is stored; other read errors (access denied, a directory, a locked file) always fail. `encoding` must be a Node.js encoding such as `utf8` (default), `utf16le` or `latin1`. Use `secret: true` to mask the content in later logs; the content itself is never logged.
+
+```json
+{ "action": "readFile", "path": "C:\\data\\tickets.json", "format": "json", "storeAs": "tickets" }
+```
+
+**Secrets in logs:** values resolved from `{{env.*}}` are replaced with `***` in action-runner logs, error messages and `{{context.errorMessage}}`. By default every `{{env.*}}` value is masked; set `secretEnv` on the action to mask only the listed names (names are case-insensitive on Windows, so `SF_TOKEN` also covers `{{env.sf_token}}`). Child actions called with `invokeAction` mask the parent's names plus their own `secretEnv` names; a child without `secretEnv` masks every env value, as it does when run on its own (a child can never turn off mask-all mode). To mask values produced during the run, set `secret: true` on `shell` (stdout, and each `parsed` value), `apiRequest` (string and number values in the response body), `setVariable` (source) or `readFile` (file content). On `apiRequest`, add `secretPaths` (dot paths inside the response body, e.g. `access_token`, `data.refresh_token`, `items.0.token`) to mask only those fields instead of every value: a listed value shorter than 4 characters isn't masked (8 for each value inside a listed object), paths not found are skipped, and a non-JSON body is still masked whole. `secretPaths` requires `secret: true`. Masking replaces every occurrence of the text, so short values need a minimum length to avoid hiding ordinary log text: values you mark explicitly (a whole value stored with `secret: true`, or a name listed in `secretEnv`) need 4+ characters; values masked implicitly (env values masked by the default, fields inside a secret response or object, and single lines of a multi-line value) need 8+ characters. To mask a short value, list it in `secretEnv` or store it on its own with `setVariable` and `secret: true`. A failed shell step reports the exit code, timeout, signal or spawn error plus stderr, never the command line.
+
+```json
+{
+  "secretEnv": ["JIRA_TOKEN"],
+  "steps": [
+    { "action": "apiRequest", "url": "https://auth.example.com/token", "storeAs": "auth", "secret": true, "secretPaths": ["access_token", "refresh_token"] }
+  ]
+}
+```
+
+In the UI editor, `secretEnv` lives in **Action settings** (next to the browser profile): click the **Settings** button in the editor toolbar to show them in the right-hand panel; click a step or the button again to go back. The button shows a short summary and a `!` marker when a setting is invalid. In the settings, keep **Mask all env values** ticked for the default, or untick it and list the names to mask. Env names used in the action's steps are offered as quick-add suggestions.
 
 **`getArguments`** validates and maps CLI arguments (passed via `--arg.<name>=<value>`) or parent-action arguments (via `invokeAction`) into the runtime context. Use `required` to list mandatory arguments (throws if missing), `optional` to list arguments that are mapped only when present, and `defaults` to provide fallback values for missing ones.
 
@@ -464,6 +506,7 @@ ShellForge is a power-user automation tool. Several features run with your Windo
 
 - `as-admin`, `hidden`, and action-runner `shell` steps can execute arbitrary commands.
 - `writeFile` steps can create or overwrite files anywhere your account can write.
+- `readFile` steps can read any file your account can read and place its content in the action context.
 - Custom actions exposed on the CLI through `$PROFILE` aliases run the same way as invoking `action-runner` manually.
 - Browser profiles under `.shellforge-browser-profiles/` may store session cookies and site data.
 

@@ -18,6 +18,7 @@ import {
   type FlowValidationBannerItem,
   type FlowValidationSeverity,
 } from "../utils/flowValidationUtils";
+import { collectEnvNames } from "../utils/secretEnvUtils";
 import { getActionSteps } from "../utils/stepUtils";
 import { useEditorLifecycle, useStepMutations } from "./useEditorLifecycle";
 import { useEditorPersistence } from "./useEditorPersistence";
@@ -66,7 +67,10 @@ export interface UseActionEditorResult {
   setSelectedStepPath: (nextPath: StepPath | null) => void;
   updateActionName: (nextActionName: string) => void;
   updateBrowserProfile: (nextProfile: string) => void;
+  updateSecretEnv: (nextEnvNames: string[] | null) => void;
   updateSelectedStep: (updater: StepUpdater) => void;
+  /** Env names referenced as {{env.NAME}} anywhere in the action's steps. */
+  usedEnvNames: string[];
 }
 
 export function useActionEditor({
@@ -154,6 +158,7 @@ export function useActionEditor({
     deleteSelectedStep,
     updateActionName,
     updateBrowserProfile,
+    updateSecretEnv,
     updateSelectedStep,
   } = useStepMutations({
     editorDraft,
@@ -186,6 +191,11 @@ export function useActionEditor({
 
   const hasBrowserSteps = useMemo(
     () => actionUsesBrowserSteps(currentEditorActionSteps),
+    [currentEditorActionSteps],
+  );
+
+  const usedEnvNames = useMemo(
+    () => collectEnvNames(currentEditorActionSteps),
     [currentEditorActionSteps],
   );
 
@@ -229,6 +239,8 @@ export function useActionEditor({
     setSelectedStepPath,
     updateActionName,
     updateBrowserProfile,
+    updateSecretEnv,
     updateSelectedStep,
+    usedEnvNames,
   };
 }

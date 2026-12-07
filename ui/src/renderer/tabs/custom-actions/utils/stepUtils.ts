@@ -53,6 +53,8 @@ export function createEmptyStep(actionType: string): ActionStep {
       return { ...baseStep, left: "", operator: "eq", right: "", then: [], else: [] };
     case "writeFile":
       return { ...baseStep, path: "", content: "" };
+    case "readFile":
+      return { ...baseStep, path: "", format: "text", storeAs: "" };
     default:
       return baseStep;
   }
@@ -142,6 +144,8 @@ export function summarizeStep(step: ActionStep): string {
       return `${String(step.operator ?? "eq")}: ${String(step.left ?? "")}`;
     case "writeFile":
       return `path: ${String(step.path ?? "")}`;
+    case "readFile":
+      return `${String(step.format ?? "text")}: ${String(step.path ?? "")} -> ${String(step.storeAs ?? "")}`;
     default:
       return step.action;
   }
@@ -153,6 +157,13 @@ export function updateStepValue(
   fieldType: FieldType,
   rawValue: string,
 ): ActionStep {
+  if (fieldType === "select" && rawValue === "") {
+    // The blank option of an optional select means "unset": drop the key instead of storing "".
+    const stepWithoutKey = { ...step };
+    delete stepWithoutKey[key];
+    return stepWithoutKey;
+  }
+
   if (fieldType === "string" || fieldType === "select") {
     return { ...step, [key]: rawValue };
   }

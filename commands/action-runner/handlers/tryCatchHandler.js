@@ -21,6 +21,8 @@
  * See also: action-runner/runSteps.js, action-runner/handlers/invokeActionHandler.js
  */
 
+const { redactSecrets } = require("../secretRegistry");
+
 const ERROR_MESSAGE_KEY = "errorMessage";
 
 function restoreErrorMessage(runtimeContext, hadPrevious, previousValue) {
@@ -48,8 +50,10 @@ async function handleTryCatch(resources, step, logInfo, runtimeContext) {
     logInfo("try block completed successfully");
   } catch (error) {
     caughtError = error;
-    runtimeContext[ERROR_MESSAGE_KEY] = error.message;
-    logInfo(`try block failed: ${error.message}`);
+    // Mask secrets before the message reaches the context, where later steps could send it anywhere.
+    const safeErrorMessage = redactSecrets(error.message);
+    runtimeContext[ERROR_MESSAGE_KEY] = safeErrorMessage;
+    logInfo(`try block failed: ${safeErrorMessage}`);
 
     if (catchSteps.length > 0) {
       logInfo("Executing catch block");
