@@ -43,6 +43,32 @@ test("normalizeSteps rejects non-boolean forwardEnvToWsl", () => {
   );
 });
 
+test("normalizeSteps accepts every shell outputFormat and an empty one", () => {
+  for (const outputFormat of ["text", "json", "lines", ""]) {
+    assert.doesNotThrow(() => normalizeShellStep({ outputFormat, storeAs: "result" }));
+  }
+});
+
+test("normalizeSteps rejects an unknown shell outputFormat", () => {
+  assert.throws(
+    () => normalizeShellStep({ outputFormat: "csv" }),
+    /shell "outputFormat" must be one of: text, json, lines/
+  );
+});
+
+test("normalizeSteps rejects a shell outputFormat without storeAs", () => {
+  for (const missingStoreAs of [{}, { storeAs: "" }]) {
+    assert.throws(
+      () => normalizeShellStep({ ...missingStoreAs, outputFormat: "json" }),
+      /shell "outputFormat" requires "storeAs"/
+    );
+  }
+});
+
+test("normalizeSteps accepts an empty shell outputFormat without storeAs", () => {
+  assert.doesNotThrow(() => normalizeShellStep({ outputFormat: "" }));
+});
+
 test("normalizeSteps rejects forwardEnvToWsl without env", () => {
   for (const missingEnv of [{}, { env: {} }]) {
     assert.throws(

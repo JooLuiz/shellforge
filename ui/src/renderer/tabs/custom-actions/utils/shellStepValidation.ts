@@ -4,7 +4,7 @@ import { isRecord } from "./stepUtils";
 
 const SCALAR_ENV_VALUE_TYPES = new Set(["string", "number", "boolean"]);
 
-/** Mirrors the runner's validateShellStep checks for env and forwardEnvToWsl. */
+/** Mirrors the runner's validateShellStep checks for env, forwardEnvToWsl and outputFormat. */
 export function validateShellStepFields(
   step: ActionStep,
   stepPath: StepPath,
@@ -34,6 +34,16 @@ export function validateShellStepFields(
       stepPath,
       fieldKey: "forwardEnvToWsl",
       message: "Forward env to WSL requires at least one environment variable.",
+    });
+  }
+
+  const hasOutputFormat = typeof step.outputFormat === "string" && step.outputFormat.length > 0;
+  const hasStoreAs = typeof step.storeAs === "string" && step.storeAs.length > 0;
+  if (hasOutputFormat && !hasStoreAs) {
+    issues.push({
+      stepPath,
+      fieldKey: "outputFormat",
+      message: "Output format requires Store as.",
     });
   }
 

@@ -33,6 +33,8 @@ export interface StepFieldDefinition {
   visibleWhen?: (step: ActionStep) => boolean;
   /** Options for select fields. */
   options?: readonly string[];
+  /** For select fields: adds a blank first option with this label; choosing it removes the key. */
+  emptyOptionLabel?: string;
   /** When true, field supports {{context.*}} / {{env.*}} interpolation UX. */
   supportsInterpolation?: boolean;
 }

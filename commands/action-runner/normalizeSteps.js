@@ -28,6 +28,7 @@ const {
   validateSetWebStorageStep,
   validateApiRequestStep,
   validateShellStep,
+  validateReadFileStep,
   validateGetArgumentsStep,
   validateSecretFlag,
   validateSecretPaths,
@@ -67,6 +68,7 @@ const STEP_REQUIRED_FIELDS = {
   tryCatch: [],
   ifElse: ["left", "operator", "then"],
   writeFile: ["path", "content"],
+  readFile: ["path", "storeAs"],
 };
 
 function validateStep(step, actionName, stepIndex) {
@@ -85,7 +87,7 @@ function validateStep(step, actionName, stepIndex) {
       formatStepError(
         actionName,
         stepIndex,
-        `unknown action "${step.action}". Supported: navigate, type, click, wait, waitForPageState, setWebStorage, closeBrowser, forEachElement, forEach, apiRequest, setVariable, shell, getArguments, invokeAction, tryCatch, ifElse, writeFile`
+        `unknown action "${step.action}". Supported: navigate, type, click, wait, waitForPageState, setWebStorage, closeBrowser, forEachElement, forEach, apiRequest, setVariable, shell, getArguments, invokeAction, tryCatch, ifElse, writeFile, readFile`
       )
     );
   }
@@ -123,6 +125,10 @@ function validateStep(step, actionName, stepIndex) {
 
   if (step.action === "shell") {
     validateShellStep(step, actionName, stepIndex);
+  }
+
+  if (step.action === "readFile") {
+    validateReadFileStep(step, actionName, stepIndex);
   }
 
   if (step.action === "getArguments") {

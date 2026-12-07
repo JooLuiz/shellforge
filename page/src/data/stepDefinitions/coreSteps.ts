@@ -47,6 +47,7 @@ export const coreStepDefinitions: StepDocEntry[] = [
       { key: "env", type: "object", required: "no", interpolation: true, example: '{ "TOKEN": "{{env.TOKEN}}" }' },
       { key: "forwardEnvToWsl", type: "boolean", required: "no", interpolation: false },
       { key: "storeAs", type: "string", required: "no", interpolation: false, example: "shellResult" },
+      { key: "outputFormat", type: "string", required: "no", interpolation: false, example: "json" },
       { key: "secret", type: "boolean", required: "no", interpolation: false },
       { key: "timeout", type: "number", required: "no", interpolation: false, example: "30000" },
       { key: "ignoreExitCode", type: "boolean", required: "no", interpolation: false },
@@ -64,6 +65,19 @@ export const coreStepDefinitions: StepDocEntry[] = [
       { key: "storeAs", type: "string", required: "no", interpolation: false, example: "reportPath" },
     ],
     exampleJson: `{ "action": "writeFile", "path": "C:\\\\output\\\\task.json", "content": "{{context.taskDetails}}" }`,
+  },
+  {
+    action: "readFile",
+    category: "data",
+    fields: [
+      { key: "path", type: "string", required: "yes", interpolation: true, example: "C:\\\\output\\\\task.json" },
+      { key: "storeAs", type: "string", required: "yes", interpolation: false, example: "task" },
+      { key: "format", type: "string", required: "no", interpolation: false, example: "json" },
+      { key: "encoding", type: "string", required: "no", interpolation: false, example: "utf8" },
+      { key: "optional", type: "boolean", required: "no", interpolation: false },
+      { key: "secret", type: "boolean", required: "no", interpolation: false },
+    ],
+    exampleJson: `{ "action": "readFile", "path": "C:\\\\output\\\\task.json", "format": "json", "storeAs": "task" }`,
   },
   {
     action: "getArguments",
