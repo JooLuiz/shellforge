@@ -13,6 +13,7 @@ import { collectStepsWithPaths } from "../../../../shared/stepTreeTraversal";
 import { getActionSteps, isRecord } from "./stepUtils";
 import { validateShellStepFields } from "./shellStepValidation";
 import { validateApiRequestStepFields } from "./apiRequestStepValidation";
+import { validateTransformStepFields } from "./transformStepValidation";
 
 export interface ActionEditorValidationIssue {
   stepPath: StepPath;
@@ -216,6 +217,10 @@ export function validateActionEditorDraft(
 
     if (step.action === "apiRequest") {
       issues.push(...validateApiRequestStepFields(step, path));
+    }
+
+    if (step.action === "transform") {
+      issues.push(...validateTransformStepFields(step, path));
     }
 
     const fieldDefinitions = STEP_FIELD_DEFINITIONS[step.action] ?? [];

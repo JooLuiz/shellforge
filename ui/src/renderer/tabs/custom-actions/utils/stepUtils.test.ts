@@ -119,6 +119,16 @@ describe("summarizeStep", () => {
     expect(summarizeStep({ action: "readFile", path: "/tmp/in.txt", storeAs: "t" })).toBe(
       "text: /tmp/in.txt -> t",
     );
+    expect(
+      summarizeStep({ action: "transform", expression: "context.items\n  .length", storeAs: "count" }),
+    ).toBe("context.items .length -> count");
+    expect(
+      summarizeStep({
+        action: "transform",
+        expression: "context.issues.filter((issue) => issue.key).map((issue) => issue.key)",
+        storeAs: "keys",
+      }),
+    ).toBe("context.issues.filter((issue) => issue.… -> keys");
     expect(summarizeStep({ action: "customAction" })).toBe("customAction");
   });
 });
@@ -178,7 +188,24 @@ describe("step helpers", () => {
       format: "text",
       storeAs: "",
     });
+    expect(createEmptyStep("transform")).toEqual({ action: "transform", expression: "", storeAs: "" });
     expect(createEmptyStep("unknown")).toEqual({ action: "unknown" });
+  });
+
+  it("removes an emptied optional field only when removeWhenEmpty is set", () => {
+    const transformStep: ActionStep = { action: "transform", expression: "1", storeAs: "x", timeoutMs: 5 };
+    const { timeoutMs: _removed, ...withoutTimeout } = transformStep;
+
+    expect(updateStepValue(transformStep, "timeoutMs", "number", "", true)).toEqual(withoutTimeout);
+    expect(updateStepValue(transformStep, "timeoutMs", "number", "  ", true)).toEqual(withoutTimeout);
+    expect(updateStepValue(transformStep, "timeoutMs", "number", "500", true)).toEqual({
+      ...transformStep,
+      timeoutMs: 500,
+    });
+    expect(updateStepValue(transformStep, "timeoutMs", "number", "")).toEqual({
+      ...transformStep,
+      timeoutMs: 0,
+    });
   });
 
   it("updates step values by field type", () => {

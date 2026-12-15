@@ -55,6 +55,8 @@ export function createEmptyStep(actionType: string): ActionStep {
       return { ...baseStep, path: "", content: "" };
     case "readFile":
       return { ...baseStep, path: "", format: "text", storeAs: "" };
+    case "transform":
+      return { ...baseStep, expression: "", storeAs: "" };
     default:
       return baseStep;
   }
@@ -96,6 +98,16 @@ export function formatSetWebStorageSummary(step: ActionStep): string {
   }
 
   return `${storageTargets.slice(0, -1).join(", ")} and ${storageTargets[storageTargets.length - 1]}`;
+}
+
+const EXPRESSION_SUMMARY_MAX_LENGTH = 40;
+
+/** One-line, shortened form of a transform expression for flow node summaries. */
+function summarizeExpression(expression: unknown): string {
+  const singleLine = String(expression ?? "").replace(/\s+/g, " ").trim();
+  return singleLine.length > EXPRESSION_SUMMARY_MAX_LENGTH
+    ? `${singleLine.slice(0, EXPRESSION_SUMMARY_MAX_LENGTH - 1)}…`
+    : singleLine;
 }
 
 export function summarizeStep(step: ActionStep): string {
@@ -146,6 +158,8 @@ export function summarizeStep(step: ActionStep): string {
       return `path: ${String(step.path ?? "")}`;
     case "readFile":
       return `${String(step.format ?? "text")}: ${String(step.path ?? "")} -> ${String(step.storeAs ?? "")}`;
+    case "transform":
+      return `${summarizeExpression(step.expression)} -> ${String(step.storeAs ?? "")}`;
     default:
       return step.action;
   }
@@ -156,9 +170,12 @@ export function updateStepValue(
   key: string,
   fieldType: FieldType,
   rawValue: string,
+  removeWhenEmpty = false,
 ): ActionStep {
-  if (fieldType === "select" && rawValue === "") {
-    // The blank option of an optional select means "unset": drop the key instead of storing "".
+  // The blank option of an optional select, or an emptied optional field, means "unset":
+  // drop the key instead of storing "" (or 0 for numbers).
+  const isUnset = (fieldType === "select" && rawValue === "") || (removeWhenEmpty && rawValue.trim() === "");
+  if (isUnset) {
     const stepWithoutKey = { ...step };
     delete stepWithoutKey[key];
     return stepWithoutKey;

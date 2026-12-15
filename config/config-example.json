@@ -404,6 +404,26 @@
           ]
         }
       ]
+    },
+    "list-open-tickets": {
+      "steps": [
+        {
+          "action": "readFile",
+          "path": "C:\\tasks\\tickets.json",
+          "format": "json",
+          "storeAs": "tickets"
+        },
+        {
+          "action": "transform",
+          "expression": "context.tickets.filter((ticket) => ticket.status !== 'Done').map((ticket) => ticket.key)",
+          "storeAs": "openKeys"
+        },
+        {
+          "action": "writeFile",
+          "path": "C:\\tasks\\open-tickets.json",
+          "content": "{{context.openKeys}}"
+        }
+      ]
     }
   }
 }
