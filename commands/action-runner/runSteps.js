@@ -33,23 +33,41 @@ const BLOCK_STEPS_WITH_NESTED_INTERPOLATION = new Set([
 
 const NESTED_STEP_ARRAY_KEYS = ["steps", "try", "catch", "finally", "then", "else"];
 
-function interpolateBlockStep(step, runtimeContext) {
-  const preservedNestedEntries = NESTED_STEP_ARRAY_KEYS
-    .filter((nestedKey) => step[nestedKey] !== undefined)
-    .map((nestedKey) => [nestedKey, step[nestedKey]]);
+// Fields passed to the handler as written. A transform expression is code: interpolating it
+// would paste values (possibly secrets) into the source.
+const RAW_FIELDS_BY_ACTION = {
+  transform: ["expression"],
+};
 
-  const stepWithoutNested = { ...step };
-  preservedNestedEntries.forEach(([nestedKey]) => {
-    delete stepWithoutNested[nestedKey];
+/** Interpolates every field except `preservedKeys`, which keep their original values. */
+function interpolateExcept(step, runtimeContext, preservedKeys) {
+  const preservedEntries = preservedKeys
+    .filter((preservedKey) => step[preservedKey] !== undefined)
+    .map((preservedKey) => [preservedKey, step[preservedKey]]);
+
+  const stepWithoutPreserved = { ...step };
+  preservedEntries.forEach(([preservedKey]) => {
+    delete stepWithoutPreserved[preservedKey];
   });
 
-  const interpolatedTopLevel = interpolateStep(stepWithoutNested, runtimeContext);
+  const interpolatedStep = interpolateStep(stepWithoutPreserved, runtimeContext);
 
-  preservedNestedEntries.forEach(([nestedKey, originalValue]) => {
-    interpolatedTopLevel[nestedKey] = originalValue;
+  preservedEntries.forEach(([preservedKey, originalValue]) => {
+    interpolatedStep[preservedKey] = originalValue;
   });
 
-  return interpolatedTopLevel;
+  return interpolatedStep;
+}
+
+function interpolateForHandler(step, runtimeContext) {
+  if (BLOCK_STEPS_WITH_NESTED_INTERPOLATION.has(step.action)) {
+    return interpolateExcept(step, runtimeContext, NESTED_STEP_ARRAY_KEYS);
+  }
+
+  const rawFields = RAW_FIELDS_BY_ACTION[step.action];
+  return rawFields
+    ? interpolateExcept(step, runtimeContext, rawFields)
+    : interpolateStep(step, runtimeContext);
 }
 
 async function runSteps(resources, steps, logInfo, runtimeContext) {
@@ -62,10 +80,7 @@ async function runSteps(resources, steps, logInfo, runtimeContext) {
       throw new Error(`[Action Runner] No handler configured for action "${step.action}"`);
     }
 
-    const isBlockStep = BLOCK_STEPS_WITH_NESTED_INTERPOLATION.has(step.action);
-    const interpolatedStep = isBlockStep
-      ? interpolateBlockStep(step, runtimeContext)
-      : interpolateStep(step, runtimeContext);
+    const interpolatedStep = interpolateForHandler(step, runtimeContext);
 
     logInfo(`Running step ${stepNumber}: ${step.action}`);
 

@@ -87,3 +87,21 @@ test("runSteps resolves forEach list from context template reference", async () 
   assert.equal("item" in runtimeContext, false);
   assert.equal("index" in runtimeContext, false);
 });
+
+test("runSteps passes a transform expression to the handler without interpolation", async () => {
+  // Scenario: interpolating code would paste values into the source. The expression must arrive
+  // as written, while the step's other fields are still interpolated.
+  const resources = createIntegrationResources();
+  const runtimeContext = { name: "keys" };
+
+  const transformStep = {
+    action: "transform",
+    expression: "'{{context.name}}'.length",
+    storeAs: "{{context.name}}",
+  };
+
+  await runSteps(resources, [transformStep], () => {}, runtimeContext);
+
+  assert.equal(runtimeContext.keys, "{{context.name}}".length);
+  assert.equal(transformStep.expression, "'{{context.name}}'.length");
+});

@@ -2,12 +2,10 @@ import type { Dispatch, SetStateAction } from "react";
 import { SUPPORTED_ACTION_TYPES } from "../../constants";
 import type { ActionConfig, ActionStep } from "../../../../../shared/types";
 import type { StepUpdater } from "../../types";
-import { updateStepValue } from "../../utils/stepUtils";
 import { formatActionTypeLabel } from "../../utils/formatActionTypeLabel";
-import { FieldHint } from "./FieldHint";
 import { FieldSelect } from "./FieldSelect";
-import { InterpolatedStringField } from "./InterpolatedStringField";
 import { JsonFieldEditor } from "./JsonFieldEditor";
+import { StringFieldBlock } from "./StringFieldBlock";
 import { ObjectFieldEditor } from "./ObjectFieldEditor";
 import { StringArrayFieldEditor } from "./StringArrayFieldEditor";
 import { XorModeSelector } from "./XorModeSelector";
@@ -250,42 +248,15 @@ export function StepFieldsEditor({
           );
         }
 
-        if (fieldDefinition.supportsInterpolation && fieldDefinition.type === "string") {
-          return (
-            <label key={fieldDefinition.key} className={fieldBlockClassName(fieldValidationByKey, fieldDefinition.key)}>
-              {fieldDefinition.label}
-              <FieldHint hint={fieldDefinition.hint} example={fieldDefinition.example} />
-              <InterpolatedStringField
-                value={String(fieldValue ?? "")}
-                availableVariables={contextVariables}
-                onChange={(nextValue) =>
-                  updateSelectedStep((stepDraft) =>
-                    updateStepValue(stepDraft, fieldDefinition.key, fieldDefinition.type, nextValue),
-                  )
-                }
-              />
-            </label>
-          );
-        }
-
         return (
-          <label key={fieldDefinition.key} className={fieldBlockClassName(fieldValidationByKey, fieldDefinition.key)}>
-            {fieldDefinition.label}
-            <FieldHint hint={fieldDefinition.hint} example={fieldDefinition.example} />
-            <input
-              value={String(fieldValue ?? "")}
-              onChange={(event) =>
-                updateSelectedStep((stepDraft) =>
-                  updateStepValue(
-                    stepDraft,
-                    fieldDefinition.key,
-                    fieldDefinition.type,
-                    event.target.value,
-                  ),
-                )
-              }
-            />
-          </label>
+          <StringFieldBlock
+            key={fieldDefinition.key}
+            availableVariables={contextVariables}
+            className={fieldBlockClassName(fieldValidationByKey, fieldDefinition.key)}
+            fieldDefinition={fieldDefinition}
+            fieldValue={fieldValue}
+            updateSelectedStep={updateSelectedStep}
+          />
         );
       })}
     </>

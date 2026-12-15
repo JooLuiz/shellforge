@@ -80,6 +80,17 @@ export const coreStepDefinitions: StepDocEntry[] = [
     exampleJson: `{ "action": "readFile", "path": "C:\\\\output\\\\task.json", "format": "json", "storeAs": "task" }`,
   },
   {
+    action: "transform",
+    category: "data",
+    fields: [
+      { key: "expression", type: "string", required: "yes", interpolation: false, example: "context.issues.map((issue) => issue.key)" },
+      { key: "storeAs", type: "string", required: "yes", interpolation: false, example: "issueKeys" },
+      { key: "timeoutMs", type: "number", required: "no", interpolation: false, example: "1000" },
+      { key: "secret", type: "boolean", required: "no", interpolation: false },
+    ],
+    exampleJson: `{ "action": "transform", "expression": "context.issues.filter((issue) => issue.key).map((issue) => issue.key)", "storeAs": "issueKeys" }`,
+  },
+  {
     action: "getArguments",
     category: "data",
     fields: [

@@ -64,6 +64,10 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
       summary: "Lê um arquivo para o contexto como texto, JSON interpretado ou lista de linhas não vazias.",
       notes: "Arquivo inexistente falha o passo, a menos que optional seja true (aí armazena null). Outros erros de leitura (acesso negado, um diretório) sempre falham.",
     },
+    transform: {
+      summary: "Avalia uma expressão JavaScript sobre uma cópia do contexto e armazena o resultado (contar, mapear, filtrar, combinar).",
+      notes: "Não é interpolada: escreva context.issues, não {{context.issues}}. Sem acesso a process, env, arquivos ou rede. Deve ser síncrona e terminar dentro de timeoutMs. O resultado é armazenado como dado JSON; undefined, funções, Promises, Map e Set falham o passo. Use secret: true para mascarar valores derivados de segredos.",
+    },
   },
   fieldHints: {
     url: "URL completa para navegar",
@@ -104,6 +108,8 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     env: "Variáveis de ambiente do comando — o mascaramento de valores de {{env.*}} segue a configuração secretEnv da ação",
     forwardEnvToWsl: "Também encaminha as chaves de env ao WSL via WSLENV (requer env)",
     secret: "Oculta o valor armazenado nos logs seguintes",
+    expression: "transform: uma expressão JavaScript que lê context (não é interpolada)",
+    timeoutMs: "transform: interrompe a expressão após estes milissegundos (1–10000, padrão 1000)",
     secretPaths: "apiRequest: mascara apenas estes caminhos do corpo da resposta (requer secret: true)",
     required: "Nomes de argumentos obrigatórios",
     optional: "getArguments: nomes de argumentos opcionais; readFile: armazena null em vez de falhar quando o arquivo não existe",

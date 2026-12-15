@@ -57,6 +57,10 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
       summary: "Read a file into context as text, parsed JSON, or a list of non-empty lines.",
       notes: "A missing file fails the step unless optional is true (then null is stored). Other read errors (access denied, a directory) always fail.",
     },
+    transform: {
+      summary: "Evaluate one JavaScript expression over a copy of context and store the result (count, map, filter, combine).",
+      notes: "Not interpolated: write context.issues, not {{context.issues}}. No access to process, env, files or network. Must be synchronous and finish within timeoutMs. The result is stored as JSON data; undefined, functions, Promises, Map and Set fail the step. Use secret: true to mask values derived from secrets.",
+    },
   },
   fieldHints: {
     url: "Full URL to navigate to",
@@ -97,6 +101,8 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     env: "Environment variables for the command — masking of {{env.*}} values follows the action's secretEnv setting",
     forwardEnvToWsl: "Also forward env keys to WSL via WSLENV (requires env)",
     secret: "Hide the stored value in later logs",
+    expression: "transform: one JavaScript expression that reads context (not interpolated)",
+    timeoutMs: "transform: stop the expression after this many milliseconds (1–10000, default 1000)",
     secretPaths: "apiRequest: mask only these response body paths (requires secret: true)",
     required: "Required argument names",
     optional: "getArguments: optional argument names; readFile: store null instead of failing when the file is missing",

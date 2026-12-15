@@ -33,6 +33,7 @@ const { handleWriteFile } = require("./handlers/writeFileHandler");
 const { handleReadFile } = require("./handlers/readFileHandler");
 const { handleForEach } = require("./handlers/forEachHandler");
 const { handleWait } = require("./handlers/waitHandler");
+const { handleTransform } = require("./handlers/transformHandler");
 
 const stepHandlers = {
   ...browserStepHandlers,
@@ -47,6 +48,7 @@ const stepHandlers = {
   readFile: handleReadFile,
   forEach: handleForEach,
   wait: handleWait,
+  transform: handleTransform,
 };
 
 module.exports = {

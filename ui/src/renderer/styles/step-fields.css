@@ -4,3 +4,11 @@
   padding-top: 16px;
   border-top: 1px dashed var(--color-border-subtle);
 }
+
+/* Multi-line code fields (e.g. a transform expression). */
+.field-block textarea.code-field {
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: 18px;
+  white-space: pre;
+  tab-size: 2;
+}

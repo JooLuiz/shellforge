@@ -96,4 +96,5 @@ async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
 
 module.exports = {
   handleInvokeAction,
+  INTERNAL_CONTEXT_KEY,
 };

@@ -193,7 +193,7 @@ function validateGetArgumentsStep(step, actionName, stepIndex) {
   }
 }
 
-const SECRET_FLAG_ACTIONS = new Set(["shell", "apiRequest", "setVariable", "readFile"]);
+const SECRET_FLAG_ACTIONS = new Set(["shell", "apiRequest", "setVariable", "readFile", "transform"]);
 
 function validateSecretFlag(step, actionName, stepIndex) {
   if (step.secret === undefined) {
@@ -206,7 +206,7 @@ function validateSecretFlag(step, actionName, stepIndex) {
 
   if (!SECRET_FLAG_ACTIONS.has(step.action)) {
     throw new Error(
-      formatStepError(actionName, stepIndex, '"secret" is only supported on shell, apiRequest, setVariable, and readFile steps')
+      formatStepError(actionName, stepIndex, '"secret" is only supported on shell, apiRequest, setVariable, readFile, and transform steps')
     );
   }
 }

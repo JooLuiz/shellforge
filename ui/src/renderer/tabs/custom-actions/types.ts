@@ -37,6 +37,10 @@ export interface StepFieldDefinition {
   emptyOptionLabel?: string;
   /** When true, field supports {{context.*}} / {{env.*}} interpolation UX. */
   supportsInterpolation?: boolean;
+  /** For string fields: render a multi-line, monospace text area (e.g. code). */
+  multiline?: boolean;
+  /** Empty input removes the key instead of storing "" or 0 (for optional fields). */
+  removeWhenEmpty?: boolean;
 }
 
 export interface ActionEditorDraft {
