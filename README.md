@@ -165,7 +165,7 @@ Supported step `action` values:
 | `setWebStorage`   | at least one of `localStorage`, `sessionStorage`, or `cookies` | —                                                                                                                          |
 | `closeBrowser`    | —                                                              | —                                                                                                                          |
 | `forEachElement`  | `selector`, `steps`                                            | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                       |
-| `forEach`         | `steps` and exactly one of `list` or `count`                   | —                                                                                                                          |
+| `forEach`         | `steps` and exactly one of `list` or `count`                   | `as`                                                                                                                       |
 | `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`           |
 | `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
 | `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
@@ -218,6 +218,16 @@ Example:
 **`setVariable`** stores a resolved value into context. Useful to assign short names such as the first task id, or to materialize an environment variable into a friendlier key.
 
 **`forEach`** iterates over a `list` (array, interpolation-friendly) or repeats a fixed `count` of times, running `steps` each iteration. When `list` is provided, sub-steps can read the current entry via `{{context.item}}`. The current iteration index is always available as `{{context.index}}`. Outer values of `item` and `index` are restored after the loop, so nested `forEach` blocks are safe. Sub-steps may be any registered action.
+
+Set `as` to name the loop variables: with `"as": "ticket"`, sub-steps read `{{context.ticket}}` and `{{context.ticketIndex}}` instead of `item` and `index` (which are left untouched). Use it in nested loops so the inner loop can still read the outer entry. `as` must be a plain name (letters, digits and `_`, not starting with a digit). With `count`, only `<as>Index` is set.
+
+```json
+{ "action": "forEach", "list": "{{context.tickets}}", "as": "ticket", "steps": [
+  { "action": "forEach", "list": "{{context.ticket.comments}}", "steps": [
+    { "action": "shell", "command": "Write-Output '{{context.ticket.key}}: {{context.item.id}}'" }
+  ] }
+] }
+```
 
 **`shell`** executes shell commands (PowerShell by default) and can store command output in context. When `storeAs` is set, the stored value has the shape `{ stdout, stderr, exitCode }`, plus `parsed` when `outputFormat` is set (see below). On success `exitCode` is `0`; when `ignoreExitCode: true` is set and the command fails, `exitCode` reflects the non-zero exit code returned by the process.
 
@@ -368,6 +378,8 @@ All string fields in steps support interpolation:
 
 - `{{context.some.path}}` reads values produced by earlier steps.
 - `{{env.VARIABLE_NAME}}` reads environment variables from your machine.
+
+A placeholder whose value is missing (`undefined` or `null`) fails the step. Add `??` and a default to use instead: `{{context.name ?? 'guest'}}`, `{{env.PORT ?? 8080}}`. The default is one literal: a quoted string (`'text'` or `"text"`), a number, `true`, `false` or `[]`. It is used only when the value is missing, not when it is `""`, `0` or `false`. When the placeholder is the whole field, the default keeps its type (`{{context.retries ?? 3}}` is the number `3`); inside a longer string it is inserted as text. An invalid default is reported when the config is validated. A default is not registered as a secret (only a real env value is). Useful cases: `"list": "{{context.items ?? []}}"` runs a `forEach` zero times when `items` was never set (a `list` default must be `[]`), and `"left": "{{context.ticket ?? ''}}"` with `exists` makes `ifElse` take the `else` branch instead of failing.
 
 Example:
 

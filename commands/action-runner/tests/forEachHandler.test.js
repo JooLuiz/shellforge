@@ -121,3 +121,50 @@ test("forEach throws when list does not resolve to an array", async () => {
     /forEach "list" must resolve to an array/
   );
 });
+
+test("forEach with as exposes <as> and <as>Index instead of item/index", async () => {
+  const seenSnapshots = [];
+  const resources = createMockResources(async (_resources, _steps, _logInfo, runtimeContext) => {
+    seenSnapshots.push({ ...runtimeContext });
+  });
+  const runtimeContext = { item: "outerItem", index: 7 };
+
+  const step = {
+    action: "forEach",
+    list: ["ELOR-1", "ELOR-2"],
+    as: "ticket",
+    steps: [{ action: "shell", command: "echo {{context.ticket}}" }],
+  };
+
+  await handleForEach(resources, step, noopLogInfo, runtimeContext);
+
+  assert.deepEqual(seenSnapshots, [
+    { item: "outerItem", index: 7, ticket: "ELOR-1", ticketIndex: 0 },
+    { item: "outerItem", index: 7, ticket: "ELOR-2", ticketIndex: 1 },
+  ]);
+  assert.deepEqual(runtimeContext, { item: "outerItem", index: 7 });
+});
+
+test("forEach with as restores an outer value with the same name", async () => {
+  const resources = createMockResources(async () => {});
+  const runtimeContext = { ticket: "outer", ticketIndex: 3 };
+
+  const step = { action: "forEach", list: ["inner"], as: "ticket", steps: [{ action: "shell" }] };
+
+  await handleForEach(resources, step, noopLogInfo, runtimeContext);
+
+  assert.deepEqual(runtimeContext, { ticket: "outer", ticketIndex: 3 });
+});
+
+test("forEach with count and as exposes only <as>Index", async () => {
+  const seenSnapshots = [];
+  const resources = createMockResources(async (_resources, _steps, _logInfo, runtimeContext) => {
+    seenSnapshots.push({ ...runtimeContext });
+  });
+
+  const step = { action: "forEach", count: 2, as: "attempt", steps: [{ action: "shell" }] };
+
+  await handleForEach(resources, step, noopLogInfo, {});
+
+  assert.deepEqual(seenSnapshots, [{ attemptIndex: 0 }, { attemptIndex: 1 }]);
+});

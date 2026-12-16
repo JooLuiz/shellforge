@@ -41,6 +41,7 @@ const {
   validateForEachElementStep,
 } = require("./controlFlowValidators");
 const { validateTransformStep } = require("./transformStepValidator");
+const { validateTemplateDefaults } = require("./templateDefaultValidator");
 
 const LEGACY_FIELDS = [
   "url",
@@ -103,6 +104,7 @@ function validateStep(step, actionName, stepIndex) {
   }
 
   validateSecretFlag(step, actionName, stepIndex);
+  validateTemplateDefaults(step, actionName, stepIndex);
   validateSecretPaths(step, actionName, stepIndex);
 
   if (step.action === "setWebStorage") {

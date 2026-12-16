@@ -4,7 +4,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
   title: "Action Steps",
   subtitle: "Complete reference for every step type and parameter.",
   introInterpolation:
-    "String fields support {{context.path}} (values from earlier steps) and {{env.VARIABLE_NAME}} (environment variables).",
+    "String fields support {{context.path}} (values from earlier steps) and {{env.VARIABLE_NAME}} (environment variables). Add ?? and a default for missing values: {{context.name ?? 'guest'}} (a quoted string, a number, true, false or []).",
   introNested:
     "Nested step arrays: steps (forEach, forEachElement), try/catch/finally (tryCatch), then/else (ifElse).",
   introBrowserProfile:
@@ -30,7 +30,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     },
     forEach: {
       summary: "Iterate a JSON list or repeat a fixed count.",
-      notes: "Use {{context.item}} and {{context.index}} inside sub-steps.",
+      notes: "Use {{context.item}} and {{context.index}} inside sub-steps, or set as (e.g. ticket) to use {{context.ticket}} and {{context.ticketIndex}} in nested loops.",
     },
     apiRequest: {
       summary: "HTTP request with optional response stored as { status, headers, body }.",
@@ -80,6 +80,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     cookies: "Puppeteer cookie object array",
     list: "JSON array to iterate — {{context.item}} per entry",
     count: "Number of repetitions",
+    as: "Name for the loop variables: {{context.<as>}} and {{context.<as>Index}} instead of item/index",
     method: "HTTP verb",
     params: "Query-string parameters",
     headers: "HTTP request headers",

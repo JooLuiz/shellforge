@@ -14,6 +14,7 @@ import { getActionSteps, isRecord } from "./stepUtils";
 import { validateShellStepFields } from "./shellStepValidation";
 import { validateApiRequestStepFields } from "./apiRequestStepValidation";
 import { validateTransformStepFields } from "./transformStepValidation";
+import { validateForEachStepFields } from "./forEachStepValidation";
 
 export interface ActionEditorValidationIssue {
   stepPath: StepPath;
@@ -221,6 +222,10 @@ export function validateActionEditorDraft(
 
     if (step.action === "transform") {
       issues.push(...validateTransformStepFields(step, path));
+    }
+
+    if (step.action === "forEach") {
+      issues.push(...validateForEachStepFields(step, path));
     }
 
     const fieldDefinitions = STEP_FIELD_DEFINITIONS[step.action] ?? [];

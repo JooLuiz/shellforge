@@ -1,13 +1,20 @@
 import type { ActionStep, StepPath } from "./types";
+import { getLoopVariableNames } from "./loopVariables";
 
 interface BlockScope {
-  includeItemIndex: boolean;
+  /** Loop variables the enclosing forEach/forEachElement exposes (e.g. item/index or ticket/ticketIndex). */
+  loopVariables: string[];
   includeErrorMessage: boolean;
 }
 
 const EMPTY_BLOCK_SCOPE: BlockScope = {
-  includeItemIndex: false,
+  loopVariables: [],
   includeErrorMessage: false,
+};
+
+const ERROR_MESSAGE_SCOPE: BlockScope = {
+  loopVariables: [],
+  includeErrorMessage: true,
 };
 
 function stepPathToKey(path: StepPath): string {
@@ -62,10 +69,7 @@ function collectVariablesProducedByStepBase(step: ActionStep): string[] {
 }
 
 function applyBlockScopeVariables(variables: Set<string>, scope: BlockScope): void {
-  if (scope.includeItemIndex) {
-    variables.add("item");
-    variables.add("index");
-  }
+  scope.loopVariables.forEach((variableName) => variables.add(variableName));
 
   if (scope.includeErrorMessage) {
     variables.add("errorMessage");
@@ -134,26 +138,17 @@ function walkTryCatchBlock(
 
   if (nestedLaneKey === "catch") {
     walkSequentialSteps(trySteps, blockPath, "try", targetPath, variables, EMPTY_BLOCK_SCOPE);
-    return walkSequentialSteps(catchSteps, blockPath, "catch", targetPath, variables, {
-      includeItemIndex: false,
-      includeErrorMessage: true,
-    });
+    return walkSequentialSteps(catchSteps, blockPath, "catch", targetPath, variables, ERROR_MESSAGE_SCOPE);
   }
 
   if (nestedLaneKey === "finally") {
     walkSequentialSteps(trySteps, blockPath, "try", targetPath, variables, EMPTY_BLOCK_SCOPE);
 
     if (catchSteps.length > 0) {
-      walkSequentialSteps(catchSteps, blockPath, "catch", targetPath, variables, {
-        includeItemIndex: false,
-        includeErrorMessage: true,
-      });
+      walkSequentialSteps(catchSteps, blockPath, "catch", targetPath, variables, ERROR_MESSAGE_SCOPE);
     }
 
-    return walkSequentialSteps(finallySteps, blockPath, "finally", targetPath, variables, {
-      includeItemIndex: false,
-      includeErrorMessage: true,
-    });
+    return walkSequentialSteps(finallySteps, blockPath, "finally", targetPath, variables, ERROR_MESSAGE_SCOPE);
   }
 
   return false;
@@ -193,7 +188,7 @@ function walkIntoBlockStep(
       "steps",
       targetPath,
       variables,
-      { includeItemIndex: true, includeErrorMessage: false },
+      { loopVariables: getLoopVariableNames(blockStep), includeErrorMessage: false },
     );
   }
 

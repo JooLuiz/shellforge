@@ -16,15 +16,30 @@
 
 /**
  * Role: Iterates over a list or repeats N times, running sub-steps each iteration.
- * Not in this file: DOM-driven iteration (see forEachElement in stepHandlers.js).
+ * Exposes the current entry and index as context.item / context.index, or as context.<as> /
+ * context.<as>Index when the step sets "as" (so nested loops can still read the outer entry).
+ * Not in this file: DOM-driven iteration (see browserHandlers/forEachElementHandler.js).
  * Key dependencies: resources.runSteps for executing child step arrays.
- * See also: action-runner/runSteps.js, action-runner/normalizeSteps.js
+ * See also: action-runner/runSteps.js, action-runner/controlFlowValidators.js
  */
 
-const ITEM_CONTEXT_KEY = "item";
-const INDEX_CONTEXT_KEY = "index";
+const DEFAULT_ITEM_CONTEXT_KEY = "item";
+const DEFAULT_INDEX_CONTEXT_KEY = "index";
+const NAMED_INDEX_SUFFIX = "Index";
 
-function restoreContextKey(runtimeContext, key, hadPrevious, previousValue) {
+function resolveLoopKeys(step) {
+  if (typeof step.as === "string" && step.as.length > 0) {
+    return { itemKey: step.as, indexKey: `${step.as}${NAMED_INDEX_SUFFIX}` };
+  }
+
+  return { itemKey: DEFAULT_ITEM_CONTEXT_KEY, indexKey: DEFAULT_INDEX_CONTEXT_KEY };
+}
+
+function saveContextKey(runtimeContext, key) {
+  return { key, hadPrevious: key in runtimeContext, previousValue: runtimeContext[key] };
+}
+
+function restoreContextKey(runtimeContext, { key, hadPrevious, previousValue }) {
   if (hadPrevious) {
     runtimeContext[key] = previousValue;
     return;
@@ -34,10 +49,9 @@ function restoreContextKey(runtimeContext, key, hadPrevious, previousValue) {
 }
 
 async function handleForEach(resources, step, logInfo, runtimeContext) {
-  const hadPreviousItem = ITEM_CONTEXT_KEY in runtimeContext;
-  const hadPreviousIndex = INDEX_CONTEXT_KEY in runtimeContext;
-  const previousItem = runtimeContext[ITEM_CONTEXT_KEY];
-  const previousIndex = runtimeContext[INDEX_CONTEXT_KEY];
+  const { itemKey, indexKey } = resolveLoopKeys(step);
+  const savedItem = saveContextKey(runtimeContext, itemKey);
+  const savedIndex = saveContextKey(runtimeContext, indexKey);
 
   const hasList = step.list !== undefined;
   if (hasList && !Array.isArray(step.list)) {
@@ -55,10 +69,10 @@ async function handleForEach(resources, step, logInfo, runtimeContext) {
 
   try {
     for (let iterationIndex = 0; iterationIndex < totalIterations; iterationIndex++) {
-      runtimeContext[INDEX_CONTEXT_KEY] = iterationIndex;
+      runtimeContext[indexKey] = iterationIndex;
 
       if (isListMode) {
-        runtimeContext[ITEM_CONTEXT_KEY] = step.list[iterationIndex];
+        runtimeContext[itemKey] = step.list[iterationIndex];
       }
 
       logInfo(`forEach iteration ${iterationIndex + 1}/${totalIterations}`);
@@ -71,8 +85,8 @@ async function handleForEach(resources, step, logInfo, runtimeContext) {
       );
     }
   } finally {
-    restoreContextKey(runtimeContext, ITEM_CONTEXT_KEY, hadPreviousItem, previousItem);
-    restoreContextKey(runtimeContext, INDEX_CONTEXT_KEY, hadPreviousIndex, previousIndex);
+    restoreContextKey(runtimeContext, savedItem);
+    restoreContextKey(runtimeContext, savedIndex);
   }
 
   return null;

@@ -1,7 +1,8 @@
 import type { ActionConfig, ActionStep } from "../../../../shared/types";
 
-// Mirrors commands/action-runner/interpolateContext.js TEMPLATE_REGEX (env scope only).
-const ENV_TOKEN_REGEX = /\{\{\s*env\.([^}]+?)\s*\}\}/g;
+// Mirrors commands/action-runner/templateDefault.js TEMPLATE_REGEX (env scope only); an optional
+// "?? default" ({{env.PORT ?? 8080}}) is not part of the name.
+const ENV_TOKEN_REGEX = /\{\{\s*env\.([^}?]+?)\s*(?:\?\?[^}]*)?\}\}/g;
 
 /**
  * Comparison key for env names. Windows env names are case-insensitive and the runner matches

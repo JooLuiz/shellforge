@@ -165,7 +165,7 @@ Valores suportados em `action` de cada passo:
 | `setWebStorage`   | ao menos um entre `localStorage`, `sessionStorage` ou `cookies` | —                                                                                                                         |
 | `closeBrowser`    | —                                                               | —                                                                                                                         |
 | `forEachElement`  | `selector`, `steps`                                             | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                      |
-| `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | —                                                                                                                         |
+| `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | `as`                                                                                                                      |
 | `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`          |
 | `setVariable`     | `source`, `storeAs`                                             | `secret`                                                                                                                  |
 | `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
@@ -218,6 +218,16 @@ Exemplo:
 **`setVariable`** salva um valor resolvido no contexto para reutilização em passos seguintes. Útil para criar atalhos para valores aninhados ou para materializar variáveis de ambiente em chaves mais convenientes.
 
 **`forEach`** itera sobre uma `list` (array, com suporte a interpolação) ou repete `count` vezes, executando `steps` a cada iteração. Quando `list` é informada, os sub-passos podem ler o item atual via `{{context.item}}`. O índice atual está sempre disponível como `{{context.index}}`. Valores externos de `item` e `index` são restaurados ao final do bloco, então `forEach` aninhados são seguros. Sub-passos podem ser qualquer ação registrada.
+
+Defina `as` para dar nome às variáveis do loop: com `"as": "ticket"`, os sub-passos leem `{{context.ticket}}` e `{{context.ticketIndex}}` em vez de `item` e `index` (que não são alterados). Use em loops aninhados para que o loop interno ainda consiga ler o item do externo. `as` precisa ser um nome simples (letras, dígitos e `_`, sem começar com dígito). Com `count`, apenas `<as>Index` é definido.
+
+```json
+{ "action": "forEach", "list": "{{context.tickets}}", "as": "ticket", "steps": [
+  { "action": "forEach", "list": "{{context.ticket.comments}}", "steps": [
+    { "action": "shell", "command": "Write-Output '{{context.ticket.key}}: {{context.item.id}}'" }
+  ] }
+] }
+```
 
 **`shell`** executa comandos de shell (PowerShell por padrão) e também pode salvar a saída no contexto. Quando `storeAs` é definido, o valor armazenado tem o formato `{ stdout, stderr, exitCode }`, mais `parsed` quando `outputFormat` é definido (veja abaixo). Em caso de sucesso o `exitCode` é `0`; quando `ignoreExitCode: true` está definido e o comando falha, `exitCode` reflete o código de saída não-zero retornado pelo processo.
 
@@ -368,6 +378,8 @@ Todos os campos string dos passos aceitam interpolação:
 
 - `{{context.algum.campo}}` para ler valores produzidos por passos anteriores.
 - `{{env.VARIAVEL}}` para ler variáveis de ambiente da máquina.
+
+Um placeholder sem valor (`undefined` ou `null`) faz o passo falhar. Adicione `??` e um valor padrão para usar no lugar: `{{context.nome ?? 'visitante'}}`, `{{env.PORT ?? 8080}}`. O padrão é um único literal: uma string entre aspas (`'texto'` ou `"texto"`), um número, `true`, `false` ou `[]`. Ele só é usado quando o valor está ausente, não quando é `""`, `0` ou `false`. Quando o placeholder ocupa o campo inteiro, o padrão mantém o tipo (`{{context.retries ?? 3}}` é o número `3`); dentro de um texto maior ele é inserido como texto. Um padrão inválido é informado quando a configuração é validada. Um padrão não é registrado como segredo (apenas um valor real de env é). Casos úteis: `"list": "{{context.items ?? []}}"` faz o `forEach` rodar zero vezes quando `items` nunca foi definido (o padrão de `list` precisa ser `[]`), e `"left": "{{context.ticket ?? ''}}"` com `exists` faz o `ifElse` seguir pelo `else` em vez de falhar.
 
 Exemplo:
 

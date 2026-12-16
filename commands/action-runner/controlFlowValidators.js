@@ -22,9 +22,14 @@
  */
 
 const { isContextTemplateReference } = require("./interpolateContext");
+const { parseWholeTemplate } = require("./templateDefault");
 const { formatStepError } = require("./stepFieldValidators");
 
 const IF_ELSE_OPERATORS = new Set(["eq", "gt", "gte", "lt", "lte", "exists"]);
+
+// forEach "as" becomes a context key (and "<as>Index"); paths split on ".", so no dots.
+const FOR_EACH_AS_NAME_REGEX = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const RESERVED_CONTEXT_NAMES = new Set(["errorMessage"]);
 
 const FOR_EACH_ELEMENT_ALLOWED_SUB_ACTIONS = new Set([
   "navigate",
@@ -37,6 +42,28 @@ const FOR_EACH_ELEMENT_ALLOWED_SUB_ACTIONS = new Set([
   "wait",
   "apiRequest",
 ]);
+
+function validateForEachAs(step, actionName, stepIndex) {
+  if (step.as === undefined) {
+    return;
+  }
+
+  if (typeof step.as !== "string" || !FOR_EACH_AS_NAME_REGEX.test(step.as)) {
+    throw new Error(
+      formatStepError(
+        actionName,
+        stepIndex,
+        'forEach "as" must be a variable name (letters, digits and _, not starting with a digit)'
+      )
+    );
+  }
+
+  if (RESERVED_CONTEXT_NAMES.has(step.as)) {
+    throw new Error(
+      formatStepError(actionName, stepIndex, `forEach "as" cannot be "${step.as}" (reserved by the runner)`)
+    );
+  }
+}
 
 function validateForEachStep(step, actionName, stepIndex, validateNestedStep) {
   const hasList = step.list !== undefined;
@@ -58,6 +85,14 @@ function validateForEachStep(step, actionName, stepIndex, validateNestedStep) {
     );
   }
 
+  // The handler needs an array, so a "list" fallback can only be [].
+  const listTemplate = parseWholeTemplate(step.list);
+  if (listTemplate?.hasDefault && listTemplate.defaultSource !== "[]") {
+    throw new Error(
+      formatStepError(actionName, stepIndex, 'forEach "list" default must be [] (e.g. {{context.items ?? []}})')
+    );
+  }
+
   if (hasCount) {
     const isPositiveInteger =
       typeof step.count === "number" &&
@@ -71,6 +106,8 @@ function validateForEachStep(step, actionName, stepIndex, validateNestedStep) {
       );
     }
   }
+
+  validateForEachAs(step, actionName, stepIndex);
 
   if (!Array.isArray(step.steps) || step.steps.length === 0) {
     throw new Error(

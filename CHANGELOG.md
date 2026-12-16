@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `secret: true` step option on `shell` (stdout), `apiRequest` (string and number values in the response body) and `setVariable` (source): masks values produced during the run.
 - `apiRequest` `secretPaths` option (requires `secret: true`): masks only the listed response body paths (e.g. `access_token`, `data.refresh_token`, `items.0.token`) instead of every value, so ordinary fields stay readable in logs. Custom action editor shows it as **Only mask these fields** under **Mask stored value**.
 - Custom action editor: **Settings** toolbar button that shows **Action settings** in the right-hand panel (in place of Step Details), holding the browser profile (moved from the toolbar) and a `secretEnv` editor (mask-all toggle, name list, suggestions from `{{env.*}}` used in the steps). The button shows a summary and a `!` marker on invalid settings; selecting a step or clicking the button again goes back.
+- Template defaults: `{{context.x ?? 'default'}}` and `{{env.X ?? 'default'}}` use the default (a quoted string, a number, `true`, `false` or `[]`) when the value is `undefined` or `null`, instead of failing the step. A whole-field placeholder keeps the default's type; invalid defaults are reported when the config is validated. The custom action editor no longer warns about unknown variables that have a default.
+- `forEach` `as` option: names the loop variables (`"as": "ticket"` exposes `{{context.ticket}}` and `{{context.ticketIndex}}` instead of `item`/`index`), so nested loops can read the outer entry. Custom action editor shows it as **Item name** and includes the names in variable suggestions and checks.
 
 ### Changed
 

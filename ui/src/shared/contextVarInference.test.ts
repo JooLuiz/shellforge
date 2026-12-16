@@ -112,4 +112,35 @@ describe("contextVarInference", () => {
       expect.arrayContaining(["tryVar", "catchVar", "errorMessage"]),
     );
   });
+
+  it("exposes forEach as names, plus the inner loop's item, inside nested loops", () => {
+    const steps: ActionStep[] = [
+      {
+        action: "forEach",
+        list: ["A"],
+        as: "ticket",
+        steps: [
+          {
+            action: "forEach",
+            list: ["x"],
+            steps: [{ action: "shell", command: "echo" }],
+          },
+        ],
+      },
+    ];
+
+    const outerLoopPath: StepPath = [
+      { arrayKey: "steps", stepIndex: 0 },
+      { arrayKey: "steps", stepIndex: 0 },
+    ];
+    const innerLoopPath: StepPath = [...outerLoopPath, { arrayKey: "steps", stepIndex: 0 }];
+
+    const outerVariables = inferContextVariablesBeforeStep(steps, outerLoopPath);
+    expect(outerVariables).toEqual(expect.arrayContaining(["ticket", "ticketIndex"]));
+    expect(outerVariables).not.toContain("item");
+
+    expect(inferContextVariablesBeforeStep(steps, innerLoopPath)).toEqual(
+      expect.arrayContaining(["ticket", "ticketIndex", "item", "index"]),
+    );
+  });
 });
