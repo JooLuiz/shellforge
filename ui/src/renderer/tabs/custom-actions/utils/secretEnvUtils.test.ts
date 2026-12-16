@@ -35,6 +35,14 @@ describe("collectEnvNames", () => {
 
     expect(collectEnvNames(steps)).toEqual(["SF_X"]);
   });
+
+  it("ignores a ?? default when reading the env name", () => {
+    const steps: ActionStep[] = [
+      { action: "shell", command: "echo {{env.PORT ?? 8080}} {{ env.HOST??'localhost' }}" },
+    ];
+
+    expect(collectEnvNames(steps)).toEqual(["PORT", "HOST"]);
+  });
 });
 
 describe("filterUnlistedEnvNames", () => {

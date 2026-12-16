@@ -31,6 +31,7 @@ const BLOCK_STEPS_WITH_NESTED_INTERPOLATION = new Set([
   "forEach",
 ]);
 
+// Keep in sync with templateDefaultValidator.js (it repeats this list and RAW_FIELDS_BY_ACTION).
 const NESTED_STEP_ARRAY_KEYS = ["steps", "try", "catch", "finally", "then", "else"];
 
 // Fields passed to the handler as written. A transform expression is code: interpolating it

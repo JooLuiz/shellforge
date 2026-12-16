@@ -4,7 +4,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
   title: "Passos de ação",
   subtitle: "Referência completa de cada tipo de passo e parâmetro.",
   introInterpolation:
-    "Campos string suportam {{context.caminho}} (valores de passos anteriores) e {{env.NOME_VARIAVEL}} (variáveis de ambiente).",
+    "Campos string suportam {{context.caminho}} (valores de passos anteriores) e {{env.NOME_VARIAVEL}} (variáveis de ambiente). Adicione ?? e um padrão para valores ausentes: {{context.nome ?? 'visitante'}} (uma string entre aspas, um número, true, false ou []).",
   introNested:
     "Arrays aninhados: steps (forEach, forEachElement), try/catch/finally (tryCatch), then/else (ifElse).",
   introBrowserProfile:
@@ -35,7 +35,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     },
     forEach: {
       summary: "Itera uma lista JSON ou repete um número fixo de vezes.",
-      notes: "Use {{context.item}} e {{context.index}} nos sub-passos.",
+      notes: "Use {{context.item}} e {{context.index}} nos sub-passos, ou defina as (ex.: ticket) para usar {{context.ticket}} e {{context.ticketIndex}} em loops aninhados.",
     },
     apiRequest: {
       summary: "Requisição HTTP com resposta opcional em { status, headers, body }.",
@@ -87,6 +87,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     cookies: "Array de objetos cookie do Puppeteer",
     list: "Array JSON — {{context.item}} por entrada",
     count: "Número de repetições",
+    as: "Nome das variáveis do loop: {{context.<as>}} e {{context.<as>Index}} em vez de item/index",
     method: "Verbo HTTP",
     params: "Parâmetros de query string",
     headers: "Cabeçalhos HTTP",

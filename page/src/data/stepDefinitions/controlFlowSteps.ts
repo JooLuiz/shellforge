@@ -8,6 +8,7 @@ export const controlFlowStepDefinitions: StepDocEntry[] = [
     fields: [
       { key: "list", type: "json", required: "oneOf", interpolation: true, example: '["apple", "banana"]' },
       { key: "count", type: "number", required: "oneOf", interpolation: false, example: "5" },
+      { key: "as", type: "string", required: "no", interpolation: false, example: "ticket" },
       { key: "steps", type: "step[]", required: "yes", interpolation: false },
     ],
     exampleJson: `{ "action": "forEach", "list": "{{context.userIds}}", "steps": [{ "action": "wait", "ms": 500 }] }`,

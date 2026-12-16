@@ -194,7 +194,7 @@ describe("step helpers", () => {
 
   it("removes an emptied optional field only when removeWhenEmpty is set", () => {
     const transformStep: ActionStep = { action: "transform", expression: "1", storeAs: "x", timeoutMs: 5 };
-    const { timeoutMs: _removed, ...withoutTimeout } = transformStep;
+    const withoutTimeout: ActionStep = { action: "transform", expression: "1", storeAs: "x" };
 
     expect(updateStepValue(transformStep, "timeoutMs", "number", "", true)).toEqual(withoutTimeout);
     expect(updateStepValue(transformStep, "timeoutMs", "number", "  ", true)).toEqual(withoutTimeout);

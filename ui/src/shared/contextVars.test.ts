@@ -156,4 +156,36 @@ describe("contextVars", () => {
 
     expect(inferContextVariablesBeforeStep(steps, null)).toEqual([]);
   });
+
+  it("does not warn for an unknown variable that has a default", () => {
+    const steps: ActionStep[] = [
+      { action: "shell", command: "echo {{context.missing ?? 'guest'}} {{context.other??0}}" },
+    ];
+
+    expect(validateContextReferences(steps)).toEqual([]);
+  });
+
+  it("still warns for an unknown variable without a default in the same field", () => {
+    const steps: ActionStep[] = [
+      { action: "shell", command: "echo {{context.missing ?? 'guest'}} {{context.unknown}}" },
+    ];
+
+    const warnings = validateContextReferences(steps);
+    expect(warnings.map((warning) => warning.variableName)).toEqual(["unknown"]);
+  });
+
+  it("infers forEach as names and validates references to them", () => {
+    const steps: ActionStep[] = [
+      {
+        action: "forEach",
+        list: ["A"],
+        as: "ticket",
+        steps: [{ action: "shell", command: "echo {{context.ticket}} {{context.ticketIndex}} {{context.item}}" }],
+      },
+    ];
+
+    expect(inferContextVariables(steps)).toEqual(expect.arrayContaining(["ticket", "ticketIndex"]));
+    expect(inferContextVariables(steps)).not.toContain("item");
+    expect(validateContextReferences(steps).map((warning) => warning.variableName)).toEqual(["item"]);
+  });
 });
