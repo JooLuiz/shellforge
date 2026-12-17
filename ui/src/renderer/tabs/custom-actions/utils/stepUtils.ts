@@ -153,7 +153,7 @@ export function summarizeStep(step: ActionStep): string {
     case "tryCatch":
       return "try/catch block";
     case "ifElse":
-      return `${String(step.operator ?? "eq")}: ${String(step.left ?? "")}`;
+      return formatIfElseSummary(step);
     case "writeFile":
       return `path: ${String(step.path ?? "")}`;
     case "readFile":
@@ -163,6 +163,20 @@ export function summarizeStep(step: ActionStep): string {
     default:
       return step.action;
   }
+}
+
+function formatIfElseSummary(step: ActionStep): string {
+  if (step.condition === undefined) {
+    return `${String(step.operator ?? "eq")}: ${String(step.left ?? "")}`;
+  }
+
+  const condition = isRecord(step.condition) ? step.condition : {};
+  const groupKey = ["and", "or"].find((key) => Array.isArray(condition[key]));
+  if (groupKey) {
+    return `${groupKey} (${(condition[groupKey] as unknown[]).length} rules)`;
+  }
+
+  return condition.not !== undefined ? "not (combined)" : "combined condition";
 }
 
 export function updateStepValue(

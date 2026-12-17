@@ -174,7 +174,7 @@ Supported step `action` values:
 | `getArguments`    | —                                                              | `required`, `optional`, `defaults`                                                                                         |
 | `invokeAction`    | `name`                                                         | `args`, `continueOnError`, `storeAs`                                                                                       |
 | `tryCatch`        | `try`                                                          | `catch`, `finally`                                                                                                         |
-| `ifElse`          | `left`, `operator`, `then`                                     | `right` (required unless `operator` is `exists`), `else`                                                                   |
+| `ifElse`          | `then`, and `left` + `operator` or `condition`                 | `right` (required unless `operator` is `exists`, `fileExists` or `dirExists`), `flags` (`matches` only), `else`             |
 
 `forEachElement` sub-steps support all browser actions plus an explicit non-browser allowlist: `wait` and `apiRequest`.
 
@@ -324,7 +324,33 @@ Example of a composable action:
 }
 ```
 
-**`ifElse`** evaluates a comparison at runtime and runs either the `then` or `else` step array. The left operand must resolve from a single `{{context.*}}` or `{{env.*}}` placeholder. Supported operators: `eq`, `gt`, `gte`, `lt`, `lte`, and `exists` (checks that the left value is defined and non-empty). When both operands parse as finite numbers, numeric comparison is used; otherwise values are compared as strings. The `else` array is optional.
+**`ifElse`** evaluates a condition at runtime and runs either the `then` or `else` step array. The `else` array is optional. A single condition uses `left`, `operator` and `right`:
+
+| Operator | True when | `right` |
+| --- | --- | --- |
+| `eq`, `neq`, `gt`, `gte`, `lt`, `lte` | The comparison holds. When both values parse as finite numbers they are compared as numbers, otherwise as strings. | required |
+| `exists` | `left` is defined and not empty. A whole-field placeholder with no value counts as not existing (the step does not fail). | — |
+| `contains` | `left` is a list with an item equal to `right`, or text that contains `right`. List items compare as numbers when both sides are numbers or numeric text, otherwise as text (`null` and booleans never equal `0` or `1`). | required |
+| `in` | `right` is a list with an item equal to `left` (a list in the JSON or a `{{context.*}}` list), or text that contains `left`. List items compare as in `contains`. | required |
+| `matches` | `left` matches the JavaScript regex in `right`. Optional `flags`: `i`, `m`, `s`, `u`. | required |
+| `fileExists`, `dirExists` | `left` is the path of an existing file / folder. Relative paths resolve from the runner's working directory. A whole-field placeholder with no value, or a path that can't be read (no access, invalid path), counts as not existing. | — |
+
+In the UI editor, `left` must be a single `{{context.*}}` or `{{env.*}}` placeholder, except for `fileExists` and `dirExists`, where it is a path that can contain placeholders.
+
+To combine conditions, use `condition` instead of `left`/`operator`/`right`. Each node is `{ "and": [...] }`, `{ "or": [...] }`, `{ "not": {...} }` or a single condition. `and` stops at the first false condition and `or` at the first true one, so later conditions are not resolved (a missing variable there does not fail the step).
+
+```json
+{
+  "action": "ifElse",
+  "condition": {
+    "and": [
+      { "left": "C:\\workspaces\\{{context.ticket}}", "operator": "dirExists" },
+      { "not": { "left": "{{context.fileName}}", "operator": "matches", "right": "plan", "flags": "i" } }
+    ]
+  },
+  "then": [{ "action": "shell", "command": "echo workspace ready" }]
+}
+```
 
 Example:
 
@@ -379,7 +405,7 @@ All string fields in steps support interpolation:
 - `{{context.some.path}}` reads values produced by earlier steps.
 - `{{env.VARIABLE_NAME}}` reads environment variables from your machine.
 
-A placeholder whose value is missing (`undefined` or `null`) fails the step. Add `??` and a default to use instead: `{{context.name ?? 'guest'}}`, `{{env.PORT ?? 8080}}`. The default is one literal: a quoted string (`'text'` or `"text"`), a number, `true`, `false` or `[]`. It is used only when the value is missing, not when it is `""`, `0` or `false`. When the placeholder is the whole field, the default keeps its type (`{{context.retries ?? 3}}` is the number `3`); inside a longer string it is inserted as text. An invalid default is reported when the config is validated. A default is not registered as a secret (only a real env value is). Useful cases: `"list": "{{context.items ?? []}}"` runs a `forEach` zero times when `items` was never set (a `list` default must be `[]`), and `"left": "{{context.ticket ?? ''}}"` with `exists` makes `ifElse` take the `else` branch instead of failing.
+A placeholder whose value is missing (`undefined` or `null`) fails the step. Add `??` and a default to use instead: `{{context.name ?? 'guest'}}`, `{{env.PORT ?? 8080}}`. The default is one literal: a quoted string (`'text'` or `"text"`), a number, `true`, `false` or `[]`. It is used only when the value is missing, not when it is `""`, `0` or `false`. When the placeholder is the whole field, the default keeps its type (`{{context.retries ?? 3}}` is the number `3`); inside a longer string it is inserted as text. An invalid default is reported when the config is validated. A default is not registered as a secret (only a real env value is). Useful cases: `"list": "{{context.items ?? []}}"` runs a `forEach` zero times when `items` was never set (a `list` default must be `[]`), and `"left": "{{context.ticket ?? ''}}"` with `contains` or `matches` makes `ifElse` take the `else` branch instead of failing (`exists`, `fileExists` and `dirExists` already treat a missing value as false).
 
 Example:
 

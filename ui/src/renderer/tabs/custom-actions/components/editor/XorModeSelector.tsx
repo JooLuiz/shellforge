@@ -5,7 +5,7 @@ interface XorOption {
 
 interface XorModeSelectorProps {
   label: string;
-  options: XorOption[];
+  options: readonly XorOption[];
   activeKey: string;
   onSelect: (selectedKey: string) => void;
 }

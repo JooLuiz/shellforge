@@ -8,7 +8,8 @@ import type { ActionStep } from "../../../../../shared/types";
  * They are never shown as editable fields in the detail panel.
  */
 const VISUAL_FLOW_ONLY_KEYS = NESTED_STEP_ARRAY_KEY_SET;
-const IF_ELSE_CONDITION_KEYS = new Set(["left", "operator", "right"]);
+// Shown by IfElseConditionEditor (single-condition mode), not as generic fields.
+const IF_ELSE_CONDITION_KEYS = new Set(["left", "operator", "right", "flags"]);
 
 function isHiddenStepKey(step: ActionStep, fieldKey: string): boolean {
   if (VISUAL_FLOW_ONLY_KEYS.has(fieldKey)) {

@@ -2,8 +2,6 @@ import type { ActionConfig, ActionStep, AppConfig, StepPath } from "../../../../
 import { STEP_FIELD_DEFINITIONS } from "../constants";
 import type { ActionEditorDraft } from "../types";
 import { collectRequiredArgs } from "./actionConfigUtils";
-import { isValidIfElseLeftOperand } from "./ifElseConditionUtils";
-import { IF_ELSE_OPERATORS, isIfElseOperator } from "./ifElseOperators";
 import { getStepAtPath } from "./stepPath";
 import {
   buildSelfInvocationTokens,
@@ -15,6 +13,7 @@ import { validateShellStepFields } from "./shellStepValidation";
 import { validateApiRequestStepFields } from "./apiRequestStepValidation";
 import { validateTransformStepFields } from "./transformStepValidation";
 import { validateForEachStepFields } from "./forEachStepValidation";
+import { validateIfElseStepFields } from "./ifElseStepValidation";
 
 export interface ActionEditorValidationIssue {
   stepPath: StepPath;
@@ -42,40 +41,6 @@ export function isInsideIfElseBranch(stepPath: StepPath, rootSteps: ActionStep[]
 
 function resolveShellFieldKey(step: ActionStep): string {
   return step.commands !== undefined ? "commands" : "command";
-}
-
-function validateIfElseStep(step: ActionStep, stepPath: StepPath): ActionEditorValidationIssue[] {
-  const issues: ActionEditorValidationIssue[] = [];
-  const leftOperand = typeof step.left === "string" ? step.left : "";
-
-  if (!isValidIfElseLeftOperand(leftOperand)) {
-    issues.push({
-      stepPath,
-      fieldKey: "left",
-      message:
-        'ifElse "Compare value" must be a single {{context.*}} or {{env.*}} placeholder.',
-    });
-  }
-
-  const operator = typeof step.operator === "string" ? step.operator : "";
-  if (!isIfElseOperator(operator)) {
-    issues.push({
-      stepPath,
-      fieldKey: "operator",
-      message: `ifElse operator must be one of: ${IF_ELSE_OPERATORS.join(", ")}.`,
-    });
-  } else if (operator !== "exists") {
-    const rightOperand = typeof step.right === "string" ? step.right.trim() : "";
-    if (rightOperand.length === 0) {
-      issues.push({
-        stepPath,
-        fieldKey: "right",
-        message: 'ifElse requires a value in "Compare against" unless operator is "Exists".',
-      });
-    }
-  }
-
-  return issues;
 }
 
 function validateObjectFieldEntries(
@@ -202,7 +167,7 @@ export function validateActionEditorDraft(
 
   stepsWithPaths.forEach(({ step, path }) => {
     if (step.action === "ifElse") {
-      issues.push(...validateIfElseStep(step, path));
+      issues.push(...validateIfElseStepFields(step, path));
     }
 
     issues.push(...validateSelfInvocation(step, path, draft, config, rootSteps));

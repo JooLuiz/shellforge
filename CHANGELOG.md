@@ -17,9 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Custom action editor: **Settings** toolbar button that shows **Action settings** in the right-hand panel (in place of Step Details), holding the browser profile (moved from the toolbar) and a `secretEnv` editor (mask-all toggle, name list, suggestions from `{{env.*}}` used in the steps). The button shows a summary and a `!` marker on invalid settings; selecting a step or clicking the button again goes back.
 - Template defaults: `{{context.x ?? 'default'}}` and `{{env.X ?? 'default'}}` use the default (a quoted string, a number, `true`, `false` or `[]`) when the value is `undefined` or `null`, instead of failing the step. A whole-field placeholder keeps the default's type; invalid defaults are reported when the config is validated. The custom action editor no longer warns about unknown variables that have a default.
 - `forEach` `as` option: names the loop variables (`"as": "ticket"` exposes `{{context.ticket}}` and `{{context.ticketIndex}}` instead of `item`/`index`), so nested loops can read the outer entry. Custom action editor shows it as **Item name** and includes the names in variable suggestions and checks.
+- `ifElse` operators `neq`, `contains` (list item or substring), `in` (the reverse of `contains`; `right` may be a JSON list), `matches` (JavaScript regex, optional `flags` `i`/`m`/`s`/`u`), `fileExists` and `dirExists` (`left` is a path).
+- `ifElse` `condition` option: combine conditions with `and`, `or` and `not` (nested), used instead of `left`/`operator`/`right`. `and`/`or` stop at the first deciding condition, so later conditions are not resolved. Custom action editor shows a **Condition mode** toggle (**Single condition** / **Combined (JSON)**); invalid trees are reported with the node path (e.g. `condition.and.2`). Switching back to **Single condition** asks first when it would drop rules.
 
 ### Changed
 
+- `ifElse` `exists`, `fileExists` and `dirExists` return false when their whole-field placeholder has no value, instead of failing the step (`{{context.x ?? ''}}` is no longer needed). Other operators still fail on a missing value. `fileExists`/`dirExists` also return false for a path that can't be read (no access, invalid path).
+- Custom action editor: `ifElse` with `fileExists`/`dirExists` accepts any path (placeholders allowed) as the compared value; other operators still require a single `{{context.*}}`/`{{env.*}}` placeholder.
 - Custom action editor: step fields in the details panel are separated by spacing and a divider, so each input/button clearly belongs to its field.
 
 ### Security

@@ -54,8 +54,9 @@ function resolveTemplateValue(scopeName, expressionPath, runtimeContext) {
 /**
  * Resolves one {{scope.path ?? default}} template. The default is used only when the value is
  * undefined or null, and is never registered as a secret (only the real env value is).
+ * With allowMissing, a missing value without a default returns undefined instead of throwing.
  */
-function resolveTemplate(templateText, scopeName, rawExpression, runtimeContext) {
+function resolveTemplate(templateText, scopeName, rawExpression, runtimeContext, allowMissing = false) {
   const { path, hasDefault, defaultSource } = splitTemplateExpression(rawExpression);
 
   if (hasDefault && path.length === 0) {
@@ -69,6 +70,9 @@ function resolveTemplate(templateText, scopeName, rawExpression, runtimeContext)
   }
 
   if (!hasDefault) {
+    if (allowMissing) {
+      return undefined;
+    }
     throw new Error(`[Action Runner] variable "{{${scopeName}.${path}}}" has no value`);
   }
 
@@ -80,7 +84,11 @@ function resolveTemplate(templateText, scopeName, rawExpression, runtimeContext)
   return parsedDefault.value;
 }
 
-function interpolateString(value, runtimeContext) {
+/**
+ * options.allowMissing: a whole-field placeholder with no value and no default resolves to
+ * undefined. A placeholder inside a longer string still throws (the text would be meaningless).
+ */
+function interpolateString(value, runtimeContext, options = {}) {
   const templateMatches = Array.from(value.matchAll(TEMPLATE_REGEX));
 
   if (templateMatches.length === 0) {
@@ -89,7 +97,7 @@ function interpolateString(value, runtimeContext) {
 
   if (templateMatches.length === 1 && templateMatches[0][0] === value) {
     const [templateText, scopeName, rawExpression] = templateMatches[0];
-    return resolveTemplate(templateText, scopeName, rawExpression, runtimeContext);
+    return resolveTemplate(templateText, scopeName, rawExpression, runtimeContext, options.allowMissing === true);
   }
 
   return value.replace(TEMPLATE_REGEX, (templateText, scopeName, rawExpression) => {
@@ -103,18 +111,18 @@ function interpolateString(value, runtimeContext) {
   });
 }
 
-function interpolateValue(value, runtimeContext) {
+function interpolateValue(value, runtimeContext, options = {}) {
   if (typeof value === "string") {
-    return interpolateString(value, runtimeContext);
+    return interpolateString(value, runtimeContext, options);
   }
 
   if (Array.isArray(value)) {
-    return value.map((arrayItem) => interpolateValue(arrayItem, runtimeContext));
+    return value.map((arrayItem) => interpolateValue(arrayItem, runtimeContext, options));
   }
 
   if (isObject(value)) {
     return Object.entries(value).reduce((accumulator, [key, objectValue]) => {
-      accumulator[key] = interpolateValue(objectValue, runtimeContext);
+      accumulator[key] = interpolateValue(objectValue, runtimeContext, options);
       return accumulator;
     }, {});
   }
@@ -122,8 +130,8 @@ function interpolateValue(value, runtimeContext) {
   return value;
 }
 
-function interpolateStep(step, runtimeContext) {
-  return interpolateValue(step, runtimeContext);
+function interpolateStep(step, runtimeContext, options = {}) {
+  return interpolateValue(step, runtimeContext, options);
 }
 
 module.exports = {

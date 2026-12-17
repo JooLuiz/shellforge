@@ -39,5 +39,15 @@ export const controlFlowStepFields: Record<string, StepFieldDefinition[]> = {
     },
   ],
   tryCatch: [],
-  ifElse: [],
+  ifElse: [
+    {
+      key: "condition",
+      label: "Combined condition (JSON)",
+      type: "json",
+      hint: 'Rules joined with "and", "or" or "not". Each rule has left, operator and right (no right for exists, fileExists, dirExists; optional flags for matches)',
+      example:
+        '{ "and": [{ "left": "{{context.ws}}", "operator": "dirExists" }, { "not": { "left": "{{context.name}}", "operator": "matches", "right": "plan", "flags": "i" } }] }',
+      visibleWhen: (step: ActionStep) => step.condition !== undefined,
+    },
+  ],
 };
