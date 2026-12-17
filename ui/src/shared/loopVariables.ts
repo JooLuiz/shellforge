@@ -26,3 +26,16 @@ export function getLoopVariableNames(step: ActionStep): string[] {
 
   return [];
 }
+
+/**
+ * The context variable a forEach with "continueOnError" stores its failure list in
+ * ("storeFailuresAs"), or null. Mirrors commands/action-runner/controlFlowValidators.js.
+ */
+export function getForEachFailureVariableName(step: ActionStep): string | null {
+  if (step.action !== "forEach" || step.continueOnError !== true) {
+    return null;
+  }
+
+  const name = step.storeFailuresAs;
+  return isValidForEachAsName(name) && !getLoopVariableNames(step).includes(name) ? name : null;
+}

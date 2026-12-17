@@ -130,7 +130,7 @@ test("condition log lines mask a secret that crosses the truncation limit", asyn
 
 test("condition log lines mask a secret inside a logged object (JSON-escaped form)", async (t) => {
   t.after(() => clearSecrets());
-  const secret = 'p@ss\word"1';
+  const secret = 'p@ss\\word"1';
   registerSecret(secret);
 
   const { logLines } = await runIfElse(

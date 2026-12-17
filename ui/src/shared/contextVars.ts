@@ -1,6 +1,6 @@
 import type { ActionStep, ContextValidationWarning, StepPath } from "./types";
 import { inferContextVariablesBeforeStep } from "./contextVarInference";
-import { getLoopVariableNames } from "./loopVariables";
+import { getForEachFailureVariableName, getLoopVariableNames } from "./loopVariables";
 import {
   collectStepsWithPaths,
   NESTED_STEP_ARRAY_KEY_SET,
@@ -50,6 +50,11 @@ function collectVariablesProducedByStep(step: ActionStep): string[] {
   }
 
   producedVariables.push(...getLoopVariableNames(step));
+
+  const failureVariableName = getForEachFailureVariableName(step);
+  if (failureVariableName) {
+    producedVariables.push(failureVariableName);
+  }
 
   if (step.action === "getArguments") {
     if (Array.isArray(step.required)) {

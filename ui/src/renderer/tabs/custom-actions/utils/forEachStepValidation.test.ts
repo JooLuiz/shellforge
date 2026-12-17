@@ -35,6 +35,36 @@ describe("forEach step validation", () => {
     });
   });
 
+  it("accepts continueOnError with or without a valid storeFailuresAs", () => {
+    expect(forEachIssueKeys({ continueOnError: true })).toEqual([]);
+    expect(forEachIssueKeys({ continueOnError: true, storeFailuresAs: "failures" })).toEqual([]);
+  });
+
+  it("flags an invalid or reserved storeFailuresAs", () => {
+    ["2nd", "a.b", "my-list", "", "errorMessage"].forEach((storeFailuresAs) => {
+      expect(forEachIssueKeys({ continueOnError: true, storeFailuresAs })).toEqual(["storeFailuresAs"]);
+    });
+  });
+
+  it("flags storeFailuresAs equal to this loop's item or index name", () => {
+    ["item", "index"].forEach((storeFailuresAs) => {
+      expect(forEachIssueKeys({ continueOnError: true, storeFailuresAs })).toEqual(["storeFailuresAs"]);
+    });
+    ["ticket", "ticketIndex"].forEach((storeFailuresAs) => {
+      expect(forEachIssueKeys({ as: "ticket", continueOnError: true, storeFailuresAs })).toEqual([
+        "storeFailuresAs",
+      ]);
+    });
+    expect(forEachIssueKeys({ as: "ticket", continueOnError: true, storeFailuresAs: "item" })).toEqual([]);
+  });
+
+  it("flags storeFailuresAs when continueOnError is off", () => {
+    expect(forEachIssueKeys({ storeFailuresAs: "failures" })).toEqual(["storeFailuresAs"]);
+    expect(forEachIssueKeys({ continueOnError: false, storeFailuresAs: "failures" })).toEqual([
+      "storeFailuresAs",
+    ]);
+  });
+
   it("accepts a list with a [] default, without a default, or as a JSON array", () => {
     ["{{context.items ?? []}}", " {{ context.items??[] }} ", "{{context.items}}"].forEach((list) => {
       expect(forEachIssueKeys({ list })).toEqual([]);

@@ -165,7 +165,7 @@ Valores suportados em `action` de cada passo:
 | `setWebStorage`   | ao menos um entre `localStorage`, `sessionStorage` ou `cookies` | —                                                                                                                         |
 | `closeBrowser`    | —                                                               | —                                                                                                                         |
 | `forEachElement`  | `selector`, `steps`                                             | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                      |
-| `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | `as`                                                                                                                      |
+| `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | `as`, `continueOnError`, `storeFailuresAs`                                                                                |
 | `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`          |
 | `setVariable`     | `source`, `storeAs`                                             | `secret`                                                                                                                  |
 | `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
@@ -174,6 +174,7 @@ Valores suportados em `action` de cada passo:
 | `getArguments`    | —                                                               | `required`, `optional`, `defaults`                                                                                        |
 | `invokeAction`    | `name`                                                          | `args`, `continueOnError`, `storeAs`                                                                                      |
 | `tryCatch`        | `try`                                                           | `catch`, `finally`                                                                                                        |
+| `fail`            | —                                                               | `message`                                                                                                                 |
 | `ifElse`          | `then`, e `left` + `operator` ou `condition`                    | `right` (obrigatório exceto quando `operator` é `exists`, `fileExists` ou `dirExists`), `flags` (só `matches`), `else`       |
 
 Os sub-passos de `forEachElement` suportam todas as ações de browser mais uma allowlist explícita de ações não-browser: `wait` e `apiRequest`.
@@ -228,6 +229,25 @@ Defina `as` para dar nome às variáveis do loop: com `"as": "ticket"`, os sub-p
   ] }
 ] }
 ```
+
+Defina `continueOnError: true` para seguir em frente quando uma iteração falhar (como um script em lote que conta os tickets com falha e passa para o próximo). Cada falha é registrada no log e guardada como `{ index, item, error }` (`item` só com `list`; `error` com segredos mascarados). Ao final do loop, o passo falha se alguma iteração falhou, com uma mensagem que lista cada uma:
+
+```text
+[Action Runner] forEach: 1 of 3 iteration(s) failed:
+- iteration 2 (ABC-12): [Action Runner] fail: ABC-12 has no workspace
+```
+
+Assim a ação termina com código 1, como um script que termina com `exit 1`. Defina `storeFailuresAs` (exige `continueOnError: true`) para também guardar a lista de falhas no contexto (`[]` quando nenhuma falhou, e também quando o loop falha antes de começar, ex.: `list` não é um array). Não pode ser o nome do item/índice deste loop (`item`/`index`, ou `<as>`/`<as>Index`). Para terminar com sucesso mesmo assim, ou para reportar as falhas, envolva o loop em `tryCatch` e leia `{{context.errorMessage}}` ou a lista guardada no `catch`. Um loop aninhado que falha conta como uma falha do loop externo. `continueOnError` precisa ser `true` ou `false`.
+
+```json
+{ "action": "forEach", "list": "{{context.ticketKeys}}", "as": "ticket", "continueOnError": true, "storeFailuresAs": "failures", "steps": [
+  { "action": "ifElse", "left": "{{context.workspaces.parsed}}", "operator": "contains", "right": "{{context.ticket}}",
+    "then": [{ "action": "invokeAction", "name": "review-ticket", "args": { "ticket": "{{context.ticket}}" } }],
+    "else": [{ "action": "fail", "message": "{{context.ticket}} has no workspace" }] }
+] }
+```
+
+**`fail`** interrompe a ação com um erro: `[Action Runner] fail: <message>` (mensagem padrão `Action stopped by fail step`). `message` suporta interpolação; um placeholder que ocupa a mensagem inteira e contém um número ou objeto é mostrado como texto (objetos como JSON). Como qualquer passo que falha, é capturado por `tryCatch` (como `{{context.errorMessage}}`), e dentro de um `forEach` com `continueOnError` marca como falha apenas a iteração atual. Use com `ifElse` para parar a partir de uma condição.
 
 **`shell`** executa comandos de shell (PowerShell por padrão) e também pode salvar a saída no contexto. Quando `storeAs` é definido, o valor armazenado tem o formato `{ stdout, stderr, exitCode }`, mais `parsed` quando `outputFormat` é definido (veja abaixo). Em caso de sucesso o `exitCode` é `0`; quando `ignoreExitCode: true` está definido e o comando falha, `exitCode` reflete o código de saída não-zero retornado pelo processo.
 
@@ -286,7 +306,7 @@ No editor da UI, o `secretEnv` fica em **Action settings** (junto do perfil de n
 
 **`getArguments`** valida e mapeia argumentos da CLI (passados via `--arg.<nome>=<valor>`) ou argumentos de uma ação pai (via `invokeAction`) para o contexto de execução. Use `required` para listar argumentos obrigatórios (lança erro se ausente), `optional` para argumentos mapeados somente quando presentes, e `defaults` para fornecer valores padrão para argumentos ausentes.
 
-**`invokeAction`** chama outra ação definida no config `actionRunner` pelo nome. A ação filha executa com um contexto isolado alimentado por `args`. Use `storeAs` para copiar o contexto final da ação filha de volta para o contexto pai. `continueOnError: true` impede que falhas na ação filha abortem a ação pai. A recursão é limitada a 5 níveis. No editor da UI, uma ação não pode invocar a si mesma fora de um bloco `ifElse`; coloque auto-invocações protegidas dentro de `then` ou `else` (por exemplo, loops de retry com contador).
+**`invokeAction`** chama outra ação definida no config `actionRunner` pelo nome. A ação filha executa com um contexto isolado alimentado por `args`. Use `storeAs` para copiar o contexto final da ação filha de volta para o contexto pai. `continueOnError: true` impede que falhas na ação filha abortem a ação pai (precisa ser `true` ou `false`). A recursão é limitada a 5 níveis. No editor da UI, uma ação não pode invocar a si mesma fora de um bloco `ifElse`; coloque auto-invocações protegidas dentro de `then` ou `else` (por exemplo, loops de retry com contador).
 
 Exemplo de ação composável:
 

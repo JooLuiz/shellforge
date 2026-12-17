@@ -9,9 +9,19 @@ export const controlFlowStepDefinitions: StepDocEntry[] = [
       { key: "list", type: "json", required: "oneOf", interpolation: true, example: '["apple", "banana"]' },
       { key: "count", type: "number", required: "oneOf", interpolation: false, example: "5" },
       { key: "as", type: "string", required: "no", interpolation: false, example: "ticket" },
+      { key: "continueOnError", type: "boolean", required: "no", interpolation: false },
+      { key: "storeFailuresAs", type: "string", required: "no", interpolation: false, example: "failures" },
       { key: "steps", type: "step[]", required: "yes", interpolation: false },
     ],
     exampleJson: `{ "action": "forEach", "list": "{{context.userIds}}", "steps": [{ "action": "wait", "ms": 500 }] }`,
+  },
+  {
+    action: "fail",
+    category: "controlFlow",
+    fields: [
+      { key: "message", type: "string", required: "no", interpolation: true, example: "{{context.ticket}} has no workspace" },
+    ],
+    exampleJson: `{ "action": "fail", "message": "{{context.ticket}} has no workspace" }`,
   },
   {
     action: "invokeAction",

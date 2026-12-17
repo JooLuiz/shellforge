@@ -30,7 +30,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     },
     forEach: {
       summary: "Iterate a JSON list or repeat a fixed count.",
-      notes: "Use {{context.item}} and {{context.index}} inside sub-steps, or set as (e.g. ticket) to use {{context.ticket}} and {{context.ticketIndex}} in nested loops.",
+      notes: "Use {{context.item}} and {{context.index}} inside sub-steps, or set as (e.g. ticket) to use {{context.ticket}} and {{context.ticketIndex}} in nested loops. With continueOnError, failed items don't stop the loop; the step then fails with a list of them (wrap it in tryCatch to go on).",
     },
     apiRequest: {
       summary: "HTTP request with optional response stored as { status, headers, body }.",
@@ -47,6 +47,10 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     },
     tryCatch: {
       summary: "Run try steps; on failure set context.errorMessage and run catch/finally.",
+    },
+    fail: {
+      summary: "Stop the action with an error message.",
+      notes: "Caught by tryCatch (as context.errorMessage). Inside a forEach with continueOnError it marks only that item as failed.",
     },
     ifElse: {
       summary: "Check a condition (or an and/or/not combination) and run then or else branches.",
@@ -110,7 +114,9 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     defaults: "Fallback values for optional args",
     name: "Action name to invoke",
     args: "Arguments passed to child action",
-    continueOnError: "Keep parent running if child fails",
+    continueOnError: "invokeAction: keep the parent running if the child fails; forEach: run every item even when one fails",
+    storeFailuresAs: "forEach: store the failed items as [{ index, item, error }] (requires continueOnError)",
+    message: "fail: error message — supports interpolation",
     path: "File path — prefer absolute paths; relative paths resolve from the runner's working directory, which depends on how the action is started",
     content: "File content — supports interpolation",
     backupIfExists: "Rename existing file with timestamp before overwrite",

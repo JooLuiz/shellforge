@@ -18,10 +18,15 @@
  * Role: Iterates over a list or repeats N times, running sub-steps each iteration.
  * Exposes the current entry and index as context.item / context.index, or as context.<as> /
  * context.<as>Index when the step sets "as" (so nested loops can still read the outer entry).
- * Not in this file: DOM-driven iteration (see browserHandlers/forEachElementHandler.js).
+ * With "continueOnError", a failed iteration is recorded and the loop goes on; the step then fails
+ * with a summary of every failed iteration (optionally stored as context.<storeFailuresAs>).
+ * Not in this file: DOM-driven iteration (see browserHandlers/forEachElementHandler.js), failure
+ * records and summary text (forEachFailures.js).
  * Key dependencies: resources.runSteps for executing child step arrays.
  * See also: action-runner/runSteps.js, action-runner/controlFlowValidators.js
  */
+
+const { createFailureRecord, formatFailureSummary } = require("./forEachFailures");
 
 const DEFAULT_ITEM_CONTEXT_KEY = "item";
 const DEFAULT_INDEX_CONTEXT_KEY = "index";
@@ -53,6 +58,17 @@ async function handleForEach(resources, step, logInfo, runtimeContext) {
   const savedItem = saveContextKey(runtimeContext, itemKey);
   const savedIndex = saveContextKey(runtimeContext, indexKey);
 
+  const continueOnError = step.continueOnError === true;
+  const failures = [];
+  const failuresKey = getFailuresKey(step);
+
+  // Stored up front (the live list) so a catch reading it still finds a list when the loop fails
+  // before it starts, e.g. a "list" that is not an array. The validator keeps this key apart from
+  // this loop's item/index keys, which the finally below restores.
+  if (failuresKey) {
+    runtimeContext[failuresKey] = failures;
+  }
+
   const hasList = step.list !== undefined;
   if (hasList && !Array.isArray(step.list)) {
     throw new Error('[Action Runner] forEach "list" must resolve to an array');
@@ -71,25 +87,60 @@ async function handleForEach(resources, step, logInfo, runtimeContext) {
     for (let iterationIndex = 0; iterationIndex < totalIterations; iterationIndex++) {
       runtimeContext[indexKey] = iterationIndex;
 
+      const item = isListMode ? step.list[iterationIndex] : undefined;
       if (isListMode) {
-        runtimeContext[itemKey] = step.list[iterationIndex];
+        runtimeContext[itemKey] = item;
       }
 
       logInfo(`forEach iteration ${iterationIndex + 1}/${totalIterations}`);
 
-      await resources.runSteps(
-        resources,
-        step.steps,
-        (message) => logInfo(`forEach[${iterationIndex}] ${message}`),
-        runtimeContext
-      );
+      const iterationLogInfo = (message) => logInfo(`forEach[${iterationIndex}] ${message}`);
+
+      if (!continueOnError) {
+        await resources.runSteps(resources, step.steps, iterationLogInfo, runtimeContext);
+        continue;
+      }
+
+      try {
+        await resources.runSteps(resources, step.steps, iterationLogInfo, runtimeContext);
+      } catch (error) {
+        const failure = createFailureRecord(iterationIndex, item, isListMode, error);
+        failures.push(failure);
+        iterationLogInfo(`failed: ${failure.error}`);
+      }
     }
   } finally {
     restoreContextKey(runtimeContext, savedItem);
     restoreContextKey(runtimeContext, savedIndex);
   }
 
+  if (continueOnError) {
+    finishContinueOnError(failuresKey, logInfo, runtimeContext, failures, totalIterations);
+  }
+
   return null;
+}
+
+/** The "storeFailuresAs" context key, or null when failures are not stored. */
+function getFailuresKey(step) {
+  const isStored =
+    step.continueOnError === true &&
+    typeof step.storeFailuresAs === "string" &&
+    step.storeFailuresAs.length > 0;
+  return isStored ? step.storeFailuresAs : null;
+}
+
+/** Stores the final failure list and fails the step when any iteration failed. */
+function finishContinueOnError(failuresKey, logInfo, runtimeContext, failures, totalIterations) {
+  // Assigned again: a nested loop reusing the same name may have replaced the list stored up front.
+  if (failuresKey) {
+    runtimeContext[failuresKey] = failures;
+    logInfo(`Stored ${failures.length} failure(s) in context.${failuresKey}`);
+  }
+
+  if (failures.length > 0) {
+    throw new Error(formatFailureSummary(failures, totalIterations));
+  }
 }
 
 module.exports = {
