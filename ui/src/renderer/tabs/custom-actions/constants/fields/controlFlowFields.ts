@@ -37,6 +37,21 @@ export const controlFlowStepFields: Record<string, StepFieldDefinition[]> = {
       hint: "Optional. Exposes {{context.<name>}} and {{context.<name>Index}} instead of item and index, so nested loops can still read this loop's item",
       example: "ticket",
     },
+    {
+      key: "continueOnError",
+      label: "Continue on error",
+      type: "boolean",
+      hint: "Run every item even when one fails. The step still fails at the end with a list of the failed items; wrap it in tryCatch to go on",
+    },
+    {
+      key: "storeFailuresAs",
+      label: "Store failures as",
+      type: "string",
+      removeWhenEmpty: true,
+      hint: "Optional. Saves the failed items as a list of { index, item, error } after the loop (empty list when none failed)",
+      example: "failures",
+      visibleWhen: (step: ActionStep) => step.continueOnError === true || step.storeFailuresAs !== undefined,
+    },
   ],
   tryCatch: [],
   ifElse: [
@@ -48,6 +63,17 @@ export const controlFlowStepFields: Record<string, StepFieldDefinition[]> = {
       example:
         '{ "and": [{ "left": "{{context.ws}}", "operator": "dirExists" }, { "not": { "left": "{{context.name}}", "operator": "matches", "right": "plan", "flags": "i" } }] }',
       visibleWhen: (step: ActionStep) => step.condition !== undefined,
+    },
+  ],
+  fail: [
+    {
+      key: "message",
+      label: "Message",
+      type: "string",
+      supportsInterpolation: true,
+      removeWhenEmpty: true,
+      hint: "Optional. Stops the action with this error (caught by tryCatch, or counted as a failed item by forEach Continue on error)",
+      example: "{{context.ticket}} has no workspace",
     },
   ],
 };

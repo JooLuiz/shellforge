@@ -424,6 +424,59 @@
           "content": "{{context.openKeys}}"
         }
       ]
+    },
+    "process-all-tickets": {
+      "steps": [
+        {
+          "action": "readFile",
+          "path": "C:\\tasks\\ticket-keys.txt",
+          "format": "lines",
+          "storeAs": "ticketKeys"
+        },
+        {
+          "action": "tryCatch",
+          "try": [
+            {
+              "action": "forEach",
+              "list": "{{context.ticketKeys}}",
+              "as": "ticket",
+              "continueOnError": true,
+              "storeFailuresAs": "failures",
+              "steps": [
+                {
+                  "action": "ifElse",
+                  "left": "C:\\workspaces\\{{context.ticket}}",
+                  "operator": "dirExists",
+                  "then": [
+                    {
+                      "action": "shell",
+                      "cwd": "C:\\workspaces\\{{context.ticket}}",
+                      "command": "git pull"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "action": "fail",
+                      "message": "{{context.ticket}} has no workspace"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "catch": [
+            {
+              "action": "writeFile",
+              "path": "C:\\tasks\\failed-tickets.json",
+              "content": "{{context.failures}}"
+            },
+            {
+              "action": "fail",
+              "message": "{{context.failures.length}} ticket(s) failed, see C:\\tasks\\failed-tickets.json"
+            }
+          ]
+        }
+      ]
     }
   }
 }

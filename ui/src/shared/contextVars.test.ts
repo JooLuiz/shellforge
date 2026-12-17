@@ -188,4 +188,41 @@ describe("contextVars", () => {
     expect(inferContextVariables(steps)).not.toContain("item");
     expect(validateContextReferences(steps).map((warning) => warning.variableName)).toEqual(["item"]);
   });
+
+  it("exposes storeFailuresAs after the loop and in a wrapping tryCatch catch lane, not inside the loop", () => {
+    const loop: ActionStep = {
+      action: "forEach",
+      list: ["A"],
+      continueOnError: true,
+      storeFailuresAs: "failures",
+      steps: [{ action: "shell", command: "echo {{context.failures}}" }],
+    };
+    const steps: ActionStep[] = [
+      loop,
+      { action: "shell", command: "echo {{context.failures}}" },
+      {
+        action: "tryCatch",
+        try: [{ ...loop, steps: [{ action: "wait", ms: 1 }] }],
+        catch: [{ action: "shell", command: "echo {{context.failures}}" }],
+      },
+    ];
+
+    expect(inferContextVariables(steps)).toContain("failures");
+    // Only the use inside the loop's own sub-steps comes before the list is stored.
+    const warnings = validateContextReferences(steps);
+    expect(warnings.map((warning) => warning.stepPath)).toEqual([
+      [
+        { arrayKey: "steps", stepIndex: 0 },
+        { arrayKey: "steps", stepIndex: 0 },
+      ],
+    ]);
+  });
+
+  it("ignores storeFailuresAs without continueOnError", () => {
+    const steps: ActionStep[] = [
+      { action: "forEach", list: ["A"], storeFailuresAs: "failures", steps: [{ action: "wait", ms: 1 }] },
+    ];
+
+    expect(inferContextVariables(steps)).not.toContain("failures");
+  });
 });

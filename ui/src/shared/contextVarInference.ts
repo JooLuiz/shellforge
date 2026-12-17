@@ -1,5 +1,5 @@
 import type { ActionStep, StepPath } from "./types";
-import { getLoopVariableNames } from "./loopVariables";
+import { getForEachFailureVariableName, getLoopVariableNames } from "./loopVariables";
 
 interface BlockScope {
   /** Loop variables the enclosing forEach/forEachElement exposes (e.g. item/index or ticket/ticketIndex). */
@@ -43,6 +43,12 @@ function collectVariablesProducedByStepBase(step: ActionStep): string[] {
 
   if (typeof step.storeAs === "string" && step.storeAs.trim().length > 0) {
     producedVariables.push(step.storeAs.trim());
+  }
+
+  // Set after the loop ends, so it is visible to later steps (not to the loop's own sub-steps).
+  const failureVariableName = getForEachFailureVariableName(step);
+  if (failureVariableName) {
+    producedVariables.push(failureVariableName);
   }
 
   if (step.action === "getArguments") {
@@ -108,14 +114,16 @@ function walkSequentialSteps(
       return true;
     }
 
-    addStepVariables(variables, step);
-
+    // A block step's own outputs (e.g. forEach storeFailuresAs) exist only after it ends, so they
+    // are not visible to its sub-steps.
     if (isStrictPrefixPath(currentPath, targetPath)) {
       const reachedTarget = walkIntoBlockStep(step, currentPath, targetPath, variables);
       if (reachedTarget) {
         return true;
       }
     }
+
+    addStepVariables(variables, step);
   }
 
   return false;

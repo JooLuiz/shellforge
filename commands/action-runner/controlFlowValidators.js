@@ -63,6 +63,45 @@ function validateForEachAs(step, actionName, stepIndex) {
   }
 }
 
+/** "continueOnError" (forEach, invokeAction) must be a boolean when present. */
+function validateContinueOnError(step, actionName, stepIndex) {
+  if (step.continueOnError !== undefined && typeof step.continueOnError !== "boolean") {
+    throw new Error(
+      formatStepError(actionName, stepIndex, `${step.action} "continueOnError" must be true or false`)
+    );
+  }
+}
+
+// "storeFailuresAs" becomes a context key, so it follows the same naming rules as "as".
+function validateForEachStoreFailuresAs(step, actionName, stepIndex) {
+  if (step.storeFailuresAs === undefined) {
+    return;
+  }
+
+  const fail = (message) => {
+    throw new Error(formatStepError(actionName, stepIndex, message));
+  };
+
+  if (typeof step.storeFailuresAs !== "string" || !FOR_EACH_AS_NAME_REGEX.test(step.storeFailuresAs)) {
+    fail('forEach "storeFailuresAs" must be a variable name (letters, digits and _, not starting with a digit)');
+  }
+
+  if (RESERVED_CONTEXT_NAMES.has(step.storeFailuresAs)) {
+    fail(`forEach "storeFailuresAs" cannot be "${step.storeFailuresAs}" (reserved by the runner)`);
+  }
+
+  // The list is stored while this loop's item/index keys are saved for restoring, so sharing a
+  // name would overwrite the list (or the restored outer value). "as" is validated before this.
+  const loopKeys = step.as === undefined ? ["item", "index"] : [step.as, `${step.as}Index`];
+  if (loopKeys.includes(step.storeFailuresAs)) {
+    fail(`forEach "storeFailuresAs" cannot be "${step.storeFailuresAs}" (this loop's item/index variable)`);
+  }
+
+  if (step.continueOnError !== true) {
+    fail('forEach "storeFailuresAs" requires "continueOnError": true');
+  }
+}
+
 function validateForEachStep(step, actionName, stepIndex, validateNestedStep) {
   const hasList = step.list !== undefined;
   const hasCount = step.count !== undefined;
@@ -106,6 +145,8 @@ function validateForEachStep(step, actionName, stepIndex, validateNestedStep) {
   }
 
   validateForEachAs(step, actionName, stepIndex);
+  validateContinueOnError(step, actionName, stepIndex);
+  validateForEachStoreFailuresAs(step, actionName, stepIndex);
 
   if (!Array.isArray(step.steps) || step.steps.length === 0) {
     throw new Error(
@@ -197,4 +238,5 @@ module.exports = {
   validateForEachStep,
   validateTryCatchStep,
   validateForEachElementStep,
+  validateContinueOnError,
 };

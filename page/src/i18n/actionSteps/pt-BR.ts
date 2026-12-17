@@ -35,7 +35,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     },
     forEach: {
       summary: "Itera uma lista JSON ou repete um número fixo de vezes.",
-      notes: "Use {{context.item}} e {{context.index}} nos sub-passos, ou defina as (ex.: ticket) para usar {{context.ticket}} e {{context.ticketIndex}} em loops aninhados.",
+      notes: "Use {{context.item}} e {{context.index}} nos sub-passos, ou defina as (ex.: ticket) para usar {{context.ticket}} e {{context.ticketIndex}} em loops aninhados. Com continueOnError, itens com falha não param o loop; no fim o passo falha com a lista deles (envolva em tryCatch para seguir).",
     },
     apiRequest: {
       summary: "Requisição HTTP com resposta opcional em { status, headers, body }.",
@@ -54,6 +54,10 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     },
     tryCatch: {
       summary: "Executa try; em falha define context.errorMessage e executa catch/finally.",
+    },
+    fail: {
+      summary: "Interrompe a ação com uma mensagem de erro.",
+      notes: "Capturado por tryCatch (como context.errorMessage). Dentro de um forEach com continueOnError, marca só aquele item como falho.",
     },
     ifElse: {
       summary: "Verifica uma condição (ou uma combinação and/or/not) e executa ramos then ou else.",
@@ -117,7 +121,9 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     defaults: "Valores padrão para args opcionais",
     name: "Nome da ação a invocar",
     args: "Argumentos passados à ação filha",
-    continueOnError: "Manter pai executando se filha falhar",
+    continueOnError: "invokeAction: manter a ação pai executando se a filha falhar; forEach: executar todos os itens mesmo se um falhar",
+    storeFailuresAs: "forEach: armazena os itens com falha como [{ index, item, error }] (exige continueOnError)",
+    message: "fail: mensagem de erro — suporta interpolação",
     path: "Caminho do arquivo — prefira caminhos absolutos; caminhos relativos partem do diretório de trabalho do runner, que depende de como a ação é iniciada",
     content: "Conteúdo do arquivo — suporta interpolação",
     backupIfExists: "Renomear arquivo existente com timestamp antes de sobrescrever",

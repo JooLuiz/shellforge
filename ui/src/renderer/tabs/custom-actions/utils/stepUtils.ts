@@ -146,10 +146,16 @@ export function summarizeStep(step: ActionStep): string {
       return `action: ${String(step.name ?? "")}`;
     case "forEachElement":
       return `selector: ${String(step.selector ?? "")}`;
-    case "forEach":
-      return Array.isArray(step.list)
+    case "forEach": {
+      const iterationSummary = Array.isArray(step.list)
         ? `list: ${step.list.length} item(s)`
         : `count: ${String(step.count ?? "")}`;
+      return step.continueOnError === true ? `${iterationSummary}, continue on error` : iterationSummary;
+    }
+    case "fail":
+      return typeof step.message === "string" && step.message.length > 0
+        ? `message: ${step.message}`
+        : "fail";
     case "tryCatch":
       return "try/catch block";
     case "ifElse":

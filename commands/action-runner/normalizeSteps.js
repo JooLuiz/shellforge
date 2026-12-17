@@ -38,7 +38,9 @@ const {
   validateForEachStep,
   validateTryCatchStep,
   validateForEachElementStep,
+  validateContinueOnError,
 } = require("./controlFlowValidators");
+const { validateFailStep } = require("./failStepValidator");
 const { validateIfElseStep } = require("./ifElseValidator");
 const { validateTransformStep } = require("./transformStepValidator");
 const { validateTemplateDefaults } = require("./templateDefaultValidator");
@@ -73,6 +75,7 @@ const STEP_REQUIRED_FIELDS = {
   writeFile: ["path", "content"],
   readFile: ["path", "storeAs"],
   transform: ["expression", "storeAs"],
+  fail: [],
 };
 
 function validateStep(step, actionName, stepIndex) {
@@ -91,7 +94,7 @@ function validateStep(step, actionName, stepIndex) {
       formatStepError(
         actionName,
         stepIndex,
-        `unknown action "${step.action}". Supported: navigate, type, click, wait, waitForPageState, setWebStorage, closeBrowser, forEachElement, forEach, apiRequest, setVariable, shell, getArguments, invokeAction, tryCatch, ifElse, writeFile, readFile, transform`
+        `unknown action "${step.action}". Supported: navigate, type, click, wait, waitForPageState, setWebStorage, closeBrowser, forEachElement, forEach, apiRequest, setVariable, shell, getArguments, invokeAction, tryCatch, ifElse, writeFile, readFile, transform, fail`
       )
     );
   }
@@ -154,6 +157,14 @@ function validateStep(step, actionName, stepIndex) {
 
   if (step.action === "forEach") {
     validateForEachStep(step, actionName, stepIndex, validateStep);
+  }
+
+  if (step.action === "invokeAction") {
+    validateContinueOnError(step, actionName, stepIndex);
+  }
+
+  if (step.action === "fail") {
+    validateFailStep(step, actionName, stepIndex);
   }
 }
 

@@ -165,7 +165,7 @@ Supported step `action` values:
 | `setWebStorage`   | at least one of `localStorage`, `sessionStorage`, or `cookies` | —                                                                                                                          |
 | `closeBrowser`    | —                                                              | —                                                                                                                          |
 | `forEachElement`  | `selector`, `steps`                                            | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                       |
-| `forEach`         | `steps` and exactly one of `list` or `count`                   | `as`                                                                                                                       |
+| `forEach`         | `steps` and exactly one of `list` or `count`                   | `as`, `continueOnError`, `storeFailuresAs`                                                                                 |
 | `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`           |
 | `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
 | `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
@@ -174,6 +174,7 @@ Supported step `action` values:
 | `getArguments`    | —                                                              | `required`, `optional`, `defaults`                                                                                         |
 | `invokeAction`    | `name`                                                         | `args`, `continueOnError`, `storeAs`                                                                                       |
 | `tryCatch`        | `try`                                                          | `catch`, `finally`                                                                                                         |
+| `fail`            | —                                                              | `message`                                                                                                                  |
 | `ifElse`          | `then`, and `left` + `operator` or `condition`                 | `right` (required unless `operator` is `exists`, `fileExists` or `dirExists`), `flags` (`matches` only), `else`             |
 
 `forEachElement` sub-steps support all browser actions plus an explicit non-browser allowlist: `wait` and `apiRequest`.
@@ -228,6 +229,25 @@ Set `as` to name the loop variables: with `"as": "ticket"`, sub-steps read `{{co
   ] }
 ] }
 ```
+
+Set `continueOnError: true` to keep going when an iteration fails (the way a batch script counts failed tickets and moves on). Each failure is logged and recorded as `{ index, item, error }` (`item` only with `list`; `error` has secrets masked). When the loop ends, the step fails if any iteration failed, with a message listing them:
+
+```text
+[Action Runner] forEach: 1 of 3 iteration(s) failed:
+- iteration 2 (ABC-12): [Action Runner] fail: ABC-12 has no workspace
+```
+
+So the action exits with code 1, as a script ending in `exit 1` would. Set `storeFailuresAs` (requires `continueOnError: true`) to also store the failure list in context (`[]` when none failed, and also when the loop fails before it starts, e.g. `list` is not an array). It can't be this loop's own item/index names (`item`/`index`, or `<as>`/`<as>Index`). To finish successfully anyway, or to report the failures, wrap the loop in `tryCatch` and read `{{context.errorMessage}}` or the stored list in `catch`. A failing nested loop counts as one failure of the outer loop. `continueOnError` must be `true` or `false`.
+
+```json
+{ "action": "forEach", "list": "{{context.ticketKeys}}", "as": "ticket", "continueOnError": true, "storeFailuresAs": "failures", "steps": [
+  { "action": "ifElse", "left": "{{context.workspaces.parsed}}", "operator": "contains", "right": "{{context.ticket}}",
+    "then": [{ "action": "invokeAction", "name": "review-ticket", "args": { "ticket": "{{context.ticket}}" } }],
+    "else": [{ "action": "fail", "message": "{{context.ticket}} has no workspace" }] }
+] }
+```
+
+**`fail`** stops the action with an error: `[Action Runner] fail: <message>` (default message `Action stopped by fail step`). `message` supports interpolation; a placeholder that is the whole message and holds a number or object is shown as text (objects as JSON). Like any failing step it is caught by `tryCatch` (as `{{context.errorMessage}}`), and inside a `forEach` with `continueOnError` it marks only the current iteration as failed. Use it with `ifElse` to stop on a condition.
 
 **`shell`** executes shell commands (PowerShell by default) and can store command output in context. When `storeAs` is set, the stored value has the shape `{ stdout, stderr, exitCode }`, plus `parsed` when `outputFormat` is set (see below). On success `exitCode` is `0`; when `ignoreExitCode: true` is set and the command fails, `exitCode` reflects the non-zero exit code returned by the process.
 
@@ -286,7 +306,7 @@ In the UI editor, `secretEnv` lives in **Action settings** (next to the browser 
 
 **`getArguments`** validates and maps CLI arguments (passed via `--arg.<name>=<value>`) or parent-action arguments (via `invokeAction`) into the runtime context. Use `required` to list mandatory arguments (throws if missing), `optional` to list arguments that are mapped only when present, and `defaults` to provide fallback values for missing ones.
 
-**`invokeAction`** calls another action defined in `actionRunner` config by name. The child action runs with an isolated context seeded from `args`. Use `storeAs` to copy the child's final context back into the parent. `continueOnError: true` prevents child failures from aborting the parent action. Recursion is capped at 5 levels. In the UI editor, an action cannot invoke itself outside an `ifElse` block; place guarded self-calls inside `then` or `else` (for example, retry loops with a counter).
+**`invokeAction`** calls another action defined in `actionRunner` config by name. The child action runs with an isolated context seeded from `args`. Use `storeAs` to copy the child's final context back into the parent. `continueOnError: true` prevents child failures from aborting the parent action (it must be `true` or `false`). Recursion is capped at 5 levels. In the UI editor, an action cannot invoke itself outside an `ifElse` block; place guarded self-calls inside `then` or `else` (for example, retry loops with a counter).
 
 Example of a composable action:
 

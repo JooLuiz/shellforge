@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getLoopVariableNames, isValidForEachAsName } from "./loopVariables";
+import { getForEachFailureVariableName, getLoopVariableNames, isValidForEachAsName } from "./loopVariables";
 
 describe("loopVariables", () => {
   it("returns item and index for forEach and forEachElement without as", () => {
@@ -18,6 +18,18 @@ describe("loopVariables", () => {
 
   it("returns nothing for other steps", () => {
     expect(getLoopVariableNames({ action: "shell", as: "ticket" })).toEqual([]);
+  });
+
+  it("returns the failure variable only for forEach with continueOnError and a valid name", () => {
+    const loop = { action: "forEach", list: [], continueOnError: true, storeFailuresAs: "failures" };
+    expect(getForEachFailureVariableName(loop)).toBe("failures");
+    expect(getForEachFailureVariableName({ ...loop, continueOnError: false })).toBeNull();
+    expect(getForEachFailureVariableName({ ...loop, storeFailuresAs: "bad-name" })).toBeNull();
+    expect(getForEachFailureVariableName({ ...loop, storeFailuresAs: undefined })).toBeNull();
+    expect(getForEachFailureVariableName({ ...loop, action: "invokeAction" })).toBeNull();
+    expect(getForEachFailureVariableName({ ...loop, storeFailuresAs: "item" })).toBeNull();
+    expect(getForEachFailureVariableName({ ...loop, as: "ticket", storeFailuresAs: "ticketIndex" })).toBeNull();
+    expect(getForEachFailureVariableName({ ...loop, as: "ticket", storeFailuresAs: "item" })).toBe("item");
   });
 
   it("validates as names like the runner", () => {
