@@ -23,10 +23,10 @@
 
 const { stepHandlers } = require("./stepRegistry");
 const { interpolateStep } = require("./interpolateContext");
+const { IF_ELSE_CONDITION_FIELDS } = require("./conditionOperators");
 
 const BLOCK_STEPS_WITH_NESTED_INTERPOLATION = new Set([
   "tryCatch",
-  "ifElse",
   "forEachElement",
   "forEach",
 ]);
@@ -60,7 +60,16 @@ function interpolateExcept(step, runtimeContext, preservedKeys) {
   return interpolatedStep;
 }
 
+// ifElse resolves its condition fields itself, one leaf at a time, so and/or can stop early and
+// "exists" can treat a missing value as false. They are still templates: templateDefaultValidator.js
+// checks their ?? defaults like any other field.
+const IF_ELSE_HANDLER_RESOLVED_KEYS = [...NESTED_STEP_ARRAY_KEYS, ...IF_ELSE_CONDITION_FIELDS];
+
 function interpolateForHandler(step, runtimeContext) {
+  if (step.action === "ifElse") {
+    return interpolateExcept(step, runtimeContext, IF_ELSE_HANDLER_RESOLVED_KEYS);
+  }
+
   if (BLOCK_STEPS_WITH_NESTED_INTERPOLATION.has(step.action)) {
     return interpolateExcept(step, runtimeContext, NESTED_STEP_ARRAY_KEYS);
   }

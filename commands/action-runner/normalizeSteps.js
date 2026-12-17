@@ -36,10 +36,10 @@ const {
 } = require("./stepFieldValidators");
 const {
   validateForEachStep,
-  validateIfElseStep,
   validateTryCatchStep,
   validateForEachElementStep,
 } = require("./controlFlowValidators");
+const { validateIfElseStep } = require("./ifElseValidator");
 const { validateTransformStep } = require("./transformStepValidator");
 const { validateTemplateDefaults } = require("./templateDefaultValidator");
 
@@ -68,7 +68,8 @@ const STEP_REQUIRED_FIELDS = {
   getArguments: [],
   invokeAction: ["name"],
   tryCatch: [],
-  ifElse: ["left", "operator", "then"],
+  // left/operator (or condition) are checked by ifElseValidator.js.
+  ifElse: ["then"],
   writeFile: ["path", "content"],
   readFile: ["path", "storeAs"],
   transform: ["expression", "storeAs"],

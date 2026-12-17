@@ -423,7 +423,7 @@ test("normalizeSteps rejects ifElse with unsupported operator", () => {
             {
               action: "ifElse",
               left: "1",
-              operator: "contains",
+              operator: "between",
               right: "2",
               then: [],
             },

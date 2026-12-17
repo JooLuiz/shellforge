@@ -15,17 +15,15 @@
 "use strict";
 
 /**
- * Role: Validation for steps that contain nested step arrays (forEach, ifElse, tryCatch, forEachElement).
+ * Role: Validation for steps that contain nested step arrays (forEach, tryCatch, forEachElement).
  * Not in this file: Leaf field validation (stepFieldValidators.js) and dispatch (normalizeSteps.js).
  * Key dependencies: isContextTemplateReference; nested steps are validated through the injected validateNestedStep callback.
- * See also: action-runner/normalizeSteps.js
+ * See also: action-runner/normalizeSteps.js, action-runner/ifElseValidator.js (ifElse)
  */
 
 const { isContextTemplateReference } = require("./interpolateContext");
 const { parseWholeTemplate } = require("./templateDefault");
 const { formatStepError } = require("./stepFieldValidators");
-
-const IF_ELSE_OPERATORS = new Set(["eq", "gt", "gte", "lt", "lte", "exists"]);
 
 // forEach "as" becomes a context key (and "<as>Index"); paths split on ".", so no dots.
 const FOR_EACH_AS_NAME_REGEX = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -120,58 +118,6 @@ function validateForEachStep(step, actionName, stepIndex, validateNestedStep) {
   );
 }
 
-function validateIfElseStep(step, actionName, stepIndex, validateNestedStep) {
-  if (typeof step.left !== "string" || step.left.length === 0) {
-    throw new Error(
-      formatStepError(actionName, stepIndex, 'ifElse requires a non-empty "left" operand')
-    );
-  }
-
-  if (!IF_ELSE_OPERATORS.has(step.operator)) {
-    throw new Error(
-      formatStepError(
-        actionName,
-        stepIndex,
-        'ifElse "operator" must be one of: eq, gt, gte, lt, lte, exists'
-      )
-    );
-  }
-
-  if (step.operator !== "exists") {
-    if (typeof step.right !== "string" || step.right.length === 0) {
-      throw new Error(
-        formatStepError(
-          actionName,
-          stepIndex,
-          'ifElse requires a non-empty "right" operand unless operator is "exists"'
-        )
-      );
-    }
-  }
-
-  if (!Array.isArray(step.then)) {
-    throw new Error(
-      formatStepError(actionName, stepIndex, 'ifElse "then" must be an array')
-    );
-  }
-
-  step.then.forEach((subStep, subIndex) =>
-    validateNestedStep(subStep, actionName, `${stepIndex}.then.${subIndex + 1}`)
-  );
-
-  if (step.else !== undefined) {
-    if (!Array.isArray(step.else)) {
-      throw new Error(
-        formatStepError(actionName, stepIndex, 'ifElse "else" must be an array')
-      );
-    }
-
-    step.else.forEach((subStep, subIndex) =>
-      validateNestedStep(subStep, actionName, `${stepIndex}.else.${subIndex + 1}`)
-    );
-  }
-}
-
 function validateTryCatchStep(step, actionName, stepIndex, validateNestedStep) {
   if (!Array.isArray(step.try) || step.try.length === 0) {
     throw new Error(
@@ -249,7 +195,6 @@ function validateForEachElementStep(step, actionName, stepIndex, validateNestedS
 
 module.exports = {
   validateForEachStep,
-  validateIfElseStep,
   validateTryCatchStep,
   validateForEachElementStep,
 };

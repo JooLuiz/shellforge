@@ -10,12 +10,24 @@ import { ObjectFieldEditor } from "./ObjectFieldEditor";
 import { StringArrayFieldEditor } from "./StringArrayFieldEditor";
 import { XorModeSelector } from "./XorModeSelector";
 import { IfElseConditionEditor } from "./IfElseConditionEditor";
+import { IfElseStrayFieldsNotice } from "./IfElseStrayFieldsNotice";
 import { InvokeActionArgsEditor } from "./InvokeActionArgsEditor";
 import { SelectFieldBlock } from "./SelectFieldBlock";
 import { BooleanFieldBlock } from "./BooleanFieldBlock";
 import { getFieldDefinitions } from "./stepFieldDefinitions";
 import type { FlowValidationSeverity } from "../../utils/flowValidationUtils";
 import { getFieldBlockClassName } from "../../utils/flowValidationUtils";
+import {
+  FOR_EACH_MODES,
+  IF_ELSE_MODES,
+  SHELL_MODES,
+  applyForEachMode,
+  applyIfElseMode,
+  applyShellMode,
+  getIfElseFlatFields,
+  getIfElseMode,
+  isLosslessSingleConversion,
+} from "../../utils/stepModeUpdates";
 
 function fieldBlockClassName(
   fieldValidationByKey: Map<string, FlowValidationSeverity>,
@@ -23,16 +35,6 @@ function fieldBlockClassName(
 ): string {
   return getFieldBlockClassName("field-block", fieldValidationByKey.get(fieldKey));
 }
-
-const FOR_EACH_MODES = [
-  { key: "list", label: "Iterate over list" },
-  { key: "count", label: "Repeat N times" },
-] as const;
-
-const SHELL_MODES = [
-  { key: "command", label: "Single command" },
-  { key: "commands", label: "Multiple commands" },
-] as const;
 
 interface StepFieldsEditorProps {
   actionRunner: Record<string, ActionConfig>;
@@ -67,39 +69,34 @@ export function StepFieldsEditor({
   const allFieldDefinitions = getFieldDefinitions(selectedStep);
 
   const handleForEachModeSelect = (selectedKey: string): void => {
-    updateSelectedStep((draft) => {
-      const next = { ...draft };
-      if (selectedKey === "count") {
-        delete next.list;
-        if (next.count === undefined) {
-          next.count = 1;
-        }
-      } else {
-        delete next.count;
-        if (!Array.isArray(next.list)) {
-          next.list = [];
-        }
-      }
-      return next;
-    });
+    updateSelectedStep((draft) => applyForEachMode(draft, selectedKey));
   };
 
   const handleShellModeSelect = (selectedKey: string): void => {
-    updateSelectedStep((draft) => {
-      const next = { ...draft };
-      if (selectedKey === "commands") {
-        delete next.command;
-        if (!Array.isArray(next.commands)) {
-          next.commands = [];
-        }
-      } else {
-        delete next.commands;
-        if (typeof next.command !== "string") {
-          next.command = "";
-        }
-      }
+    updateSelectedStep((draft) => applyShellMode(draft, selectedKey));
+  };
+
+  const handleIfElseModeSelect = (selectedKey: string): void => {
+    const dropsRules = selectedKey === "single" && !isLosslessSingleConversion(selectedStep.condition);
+    if (
+      dropsRules &&
+      !window.confirm(
+        'Switching to Single condition keeps only the first rule that isn\'t inside a "not" and removes the others. Continue?',
+      )
+    ) {
+      return;
+    }
+
+    // Drop a stale JSON draft so the condition field shows the converted value.
+    const conditionFieldId = `${selectedStepPathKey}:condition`;
+    const withoutConditionField = (byFieldId: Record<string, string>): Record<string, string> => {
+      const next = { ...byFieldId };
+      delete next[conditionFieldId];
       return next;
-    });
+    };
+    setJsonDraftByFieldId(withoutConditionField);
+    setJsonErrorByFieldId(withoutConditionField);
+    updateSelectedStep((draft) => applyIfElseMode(draft, selectedKey));
   };
 
   return (
@@ -137,7 +134,24 @@ export function StepFieldsEditor({
       )}
 
       {selectedStep.action === "ifElse" && (
+        <XorModeSelector
+          label="Condition mode"
+          options={IF_ELSE_MODES}
+          activeKey={getIfElseMode(selectedStep)}
+          onSelect={handleIfElseModeSelect}
+        />
+      )}
+
+      {selectedStep.action === "ifElse" && getIfElseMode(selectedStep) === "combined" && (
+        <IfElseStrayFieldsNotice
+          strayFields={getIfElseFlatFields(selectedStep)}
+          updateSelectedStep={updateSelectedStep}
+        />
+      )}
+
+      {selectedStep.action === "ifElse" && getIfElseMode(selectedStep) === "single" && (
         <IfElseConditionEditor
+          key={selectedStepPathKey}
           availableVariables={contextVariables}
           fieldValidationByKey={fieldValidationByKey}
           selectedStep={selectedStep}

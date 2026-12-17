@@ -174,7 +174,7 @@ Valores suportados em `action` de cada passo:
 | `getArguments`    | —                                                               | `required`, `optional`, `defaults`                                                                                        |
 | `invokeAction`    | `name`                                                          | `args`, `continueOnError`, `storeAs`                                                                                      |
 | `tryCatch`        | `try`                                                           | `catch`, `finally`                                                                                                        |
-| `ifElse`          | `left`, `operator`, `then`                                      | `right` (obrigatório exceto quando `operator` é `exists`), `else`                                                         |
+| `ifElse`          | `then`, e `left` + `operator` ou `condition`                    | `right` (obrigatório exceto quando `operator` é `exists`, `fileExists` ou `dirExists`), `flags` (só `matches`), `else`       |
 
 Os sub-passos de `forEachElement` suportam todas as ações de browser mais uma allowlist explícita de ações não-browser: `wait` e `apiRequest`.
 
@@ -324,7 +324,33 @@ Exemplo de ação composável:
 }
 ```
 
-**`ifElse`** avalia uma comparação em runtime e executa o array de passos `then` ou `else`. O operando esquerdo deve resolver a partir de um único placeholder `{{context.*}}` ou `{{env.*}}`. Operadores suportados: `eq`, `gt`, `gte`, `lt`, `lte` e `exists` (verifica se o valor esquerdo está definido e não vazio). Quando ambos os operandos são números finitos, a comparação é numérica; caso contrário, os valores são comparados como strings. O array `else` é opcional.
+**`ifElse`** avalia uma condição em runtime e executa o array de passos `then` ou `else`. O array `else` é opcional. Uma condição simples usa `left`, `operator` e `right`:
+
+| Operador | Verdadeiro quando | `right` |
+| --- | --- | --- |
+| `eq`, `neq`, `gt`, `gte`, `lt`, `lte` | A comparação é verdadeira. Quando os dois valores são números finitos, a comparação é numérica; caso contrário, como strings. | obrigatório |
+| `exists` | `left` está definido e não vazio. Um placeholder que ocupa o campo inteiro e não tem valor conta como inexistente (o passo não falha). | — |
+| `contains` | `left` é uma lista com um item igual a `right`, ou um texto que contém `right`. Itens da lista são comparados como números quando os dois lados são números ou texto numérico, senão como texto (`null` e booleanos nunca são iguais a `0` ou `1`). | obrigatório |
+| `in` | `right` é uma lista com um item igual a `left` (uma lista no JSON ou uma lista `{{context.*}}`), ou um texto que contém `left`. Itens da lista são comparados como em `contains`. | obrigatório |
+| `matches` | `left` corresponde à regex JavaScript em `right`. `flags` opcional: `i`, `m`, `s`, `u`. | obrigatório |
+| `fileExists`, `dirExists` | `left` é o caminho de um arquivo / pasta existente. Caminhos relativos partem do diretório de trabalho do runner. Um placeholder que ocupa o campo inteiro sem valor, ou um caminho que não pode ser lido (sem acesso, caminho inválido), conta como inexistente. | — |
+
+No editor da UI, `left` deve ser um único placeholder `{{context.*}}` ou `{{env.*}}`, exceto em `fileExists` e `dirExists`, onde é um caminho que pode conter placeholders.
+
+Para combinar condições, use `condition` no lugar de `left`/`operator`/`right`. Cada nó é `{ "and": [...] }`, `{ "or": [...] }`, `{ "not": {...} }` ou uma condição simples. `and` para na primeira condição falsa e `or` na primeira verdadeira, então as condições seguintes não são resolvidas (uma variável ausente nelas não faz o passo falhar).
+
+```json
+{
+  "action": "ifElse",
+  "condition": {
+    "and": [
+      { "left": "C:\\workspaces\\{{context.ticket}}", "operator": "dirExists" },
+      { "not": { "left": "{{context.fileName}}", "operator": "matches", "right": "plan", "flags": "i" } }
+    ]
+  },
+  "then": [{ "action": "shell", "command": "echo workspace pronto" }]
+}
+```
 
 Exemplo:
 
@@ -379,7 +405,7 @@ Todos os campos string dos passos aceitam interpolação:
 - `{{context.algum.campo}}` para ler valores produzidos por passos anteriores.
 - `{{env.VARIAVEL}}` para ler variáveis de ambiente da máquina.
 
-Um placeholder sem valor (`undefined` ou `null`) faz o passo falhar. Adicione `??` e um valor padrão para usar no lugar: `{{context.nome ?? 'visitante'}}`, `{{env.PORT ?? 8080}}`. O padrão é um único literal: uma string entre aspas (`'texto'` ou `"texto"`), um número, `true`, `false` ou `[]`. Ele só é usado quando o valor está ausente, não quando é `""`, `0` ou `false`. Quando o placeholder ocupa o campo inteiro, o padrão mantém o tipo (`{{context.retries ?? 3}}` é o número `3`); dentro de um texto maior ele é inserido como texto. Um padrão inválido é informado quando a configuração é validada. Um padrão não é registrado como segredo (apenas um valor real de env é). Casos úteis: `"list": "{{context.items ?? []}}"` faz o `forEach` rodar zero vezes quando `items` nunca foi definido (o padrão de `list` precisa ser `[]`), e `"left": "{{context.ticket ?? ''}}"` com `exists` faz o `ifElse` seguir pelo `else` em vez de falhar.
+Um placeholder sem valor (`undefined` ou `null`) faz o passo falhar. Adicione `??` e um valor padrão para usar no lugar: `{{context.nome ?? 'visitante'}}`, `{{env.PORT ?? 8080}}`. O padrão é um único literal: uma string entre aspas (`'texto'` ou `"texto"`), um número, `true`, `false` ou `[]`. Ele só é usado quando o valor está ausente, não quando é `""`, `0` ou `false`. Quando o placeholder ocupa o campo inteiro, o padrão mantém o tipo (`{{context.retries ?? 3}}` é o número `3`); dentro de um texto maior ele é inserido como texto. Um padrão inválido é informado quando a configuração é validada. Um padrão não é registrado como segredo (apenas um valor real de env é). Casos úteis: `"list": "{{context.items ?? []}}"` faz o `forEach` rodar zero vezes quando `items` nunca foi definido (o padrão de `list` precisa ser `[]`), e `"left": "{{context.ticket ?? ''}}"` com `contains` ou `matches` faz o `ifElse` seguir pelo `else` em vez de falhar (`exists`, `fileExists` e `dirExists` já tratam um valor ausente como falso).
 
 Exemplo:
 

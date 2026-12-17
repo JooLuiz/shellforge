@@ -15,81 +15,83 @@
 "use strict";
 
 /**
- * Role: Evaluates a comparison condition and runs then/else step branches.
- * Not in this file: Step validation and interpolation orchestration.
- * Key dependencies: resources.runSteps for executing child step arrays.
- * See also: action-runner/runSteps.js, action-runner/interpolateContext.js
+ * Role: Resolves and evaluates an ifElse condition (one leaf or an and/or/not tree) and runs then/else.
+ * Not in this file: Operator logic (conditionEvaluator.js) and step validation (ifElseValidator.js).
+ * Key dependencies: interpolateContext (condition fields arrive raw), resources.runSteps for branches.
+ * See also: action-runner/conditionEvaluator.js, action-runner/runSteps.js
  */
 
-const VALID_OPERATORS = new Set(["eq", "gt", "gte", "lt", "lte", "exists"]);
+const { interpolateStep } = require("../interpolateContext");
+const { evaluateCondition, evaluateConditionTree } = require("../conditionEvaluator");
+const { operatorNeedsRight } = require("../conditionOperators");
+const { redactSecrets } = require("../secretRegistry");
 
-function coerceComparablePair(leftValue, rightValue) {
-  const leftAsNumber = Number(leftValue);
-  const rightAsNumber = Number(rightValue);
+const MAX_LOGGED_VALUE_LENGTH = 200;
 
-  if (
-    Number.isFinite(leftAsNumber) &&
-    Number.isFinite(rightAsNumber) &&
-    String(leftValue).trim().length > 0 &&
-    String(rightValue).trim().length > 0
-  ) {
-    return { left: leftAsNumber, right: rightAsNumber };
-  }
-
-  return { left: String(leftValue), right: String(rightValue) };
+// Masks secrets before truncating: a secret cut at the limit would no longer match the logger's mask.
+function formatLoggedValue(value) {
+  const rawText = typeof value === "string" ? value : JSON.stringify(value) ?? String(value);
+  const text = redactSecrets(rawText);
+  return text.length > MAX_LOGGED_VALUE_LENGTH ? `${text.slice(0, MAX_LOGGED_VALUE_LENGTH)}…` : text;
 }
 
-function evaluateCondition(leftValue, operator, rightValue) {
-  if (!VALID_OPERATORS.has(operator)) {
-    throw new Error(`[Action Runner] ifElse: unsupported operator "${operator}"`);
+function buildRootCondition(step) {
+  if (step.condition !== undefined) {
+    return step.condition;
   }
 
-  if (operator === "exists") {
-    return leftValue !== undefined && leftValue !== null && leftValue !== "";
+  return { left: step.left, operator: step.operator, right: step.right, flags: step.flags };
+}
+
+/**
+ * Resolves one leaf's templates, then evaluates it. Operators without "right" (exists, fileExists,
+ * dirExists) tolerate a missing whole-field placeholder (it resolves to undefined, so the leaf is
+ * false); other operators still fail.
+ */
+function createLeafEvaluator(runtimeContext, logInfo) {
+  return (leaf) => {
+    const operator = leaf.operator;
+    const resolvedLeaf = interpolateStep(
+      { left: leaf.left, right: leaf.right, flags: leaf.flags },
+      runtimeContext,
+      { allowMissing: !operatorNeedsRight(operator) }
+    );
+    const result = evaluateCondition(resolvedLeaf.left, operator, resolvedLeaf.right, resolvedLeaf.flags);
+    const rightText = operatorNeedsRight(operator) ? ` ${formatLoggedValue(resolvedLeaf.right)}` : "";
+
+    logInfo(`Condition "${formatLoggedValue(resolvedLeaf.left)}" ${operator}${rightText} → ${result}`);
+    return result;
+  };
+}
+
+async function runBranch(resources, branchName, branchSteps, logInfo, runtimeContext) {
+  if (branchSteps.length === 0) {
+    return;
   }
 
-  const comparable = coerceComparablePair(leftValue, rightValue);
-
-  switch (operator) {
-    case "eq":
-      return comparable.left === comparable.right;
-    case "gt":
-      return comparable.left > comparable.right;
-    case "gte":
-      return comparable.left >= comparable.right;
-    case "lt":
-      return comparable.left < comparable.right;
-    case "lte":
-      return comparable.left <= comparable.right;
-    default:
-      return false;
-  }
+  logInfo(`Executing ${branchName} block`);
+  await resources.runSteps(resources, branchSteps, logInfo, runtimeContext);
+  logInfo(`${branchName} block completed`);
 }
 
 async function handleIfElse(resources, step, logInfo, runtimeContext) {
   const thenSteps = Array.isArray(step.then) ? step.then : [];
   const elseSteps = Array.isArray(step.else) ? step.else : [];
-  const operator = step.operator;
+  const isCombined = step.condition !== undefined;
 
-  const conditionResult = evaluateCondition(step.left, operator, step.right);
-
-  logInfo(
-    `Condition "${step.left}" ${operator} ${operator === "exists" ? "" : String(step.right)} → ${conditionResult}`
+  const conditionResult = evaluateConditionTree(
+    buildRootCondition(step),
+    createLeafEvaluator(runtimeContext ?? {}, logInfo)
   );
 
-  if (conditionResult) {
-    if (thenSteps.length > 0) {
-      logInfo("Executing then block");
-      await resources.runSteps(resources, thenSteps, logInfo, runtimeContext);
-      logInfo("then block completed");
-    }
-    return null;
+  if (isCombined) {
+    logInfo(`Combined condition → ${conditionResult}`);
   }
 
-  if (elseSteps.length > 0) {
-    logInfo("Executing else block");
-    await resources.runSteps(resources, elseSteps, logInfo, runtimeContext);
-    logInfo("else block completed");
+  if (conditionResult) {
+    await runBranch(resources, "then", thenSteps, logInfo, runtimeContext);
+  } else {
+    await runBranch(resources, "else", elseSteps, logInfo, runtimeContext);
   }
 
   return null;
@@ -98,5 +100,4 @@ async function handleIfElse(resources, step, logInfo, runtimeContext) {
 module.exports = {
   handleIfElse,
   evaluateCondition,
-  VALID_OPERATORS,
 };
