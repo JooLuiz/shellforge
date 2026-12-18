@@ -27,6 +27,9 @@ const { registerSecret, registerSecretValue } = require("../secretRegistry");
 const { parseOutput } = require("../parseOutput");
 const { hasStepEnv, buildProcessEnv } = require("./shellEnv");
 const { DEFAULT_MAX_BUFFER, buildFailureMessage, resolveExitCode } = require("./shellFailure");
+const { markNotRetryable } = require("../stepRetry");
+
+const SHELL_NOT_FOUND_CODE = "ENOENT";
 
 function resolveCommand(step) {
   if (typeof step.command === "string" && step.command.length > 0) {
@@ -174,9 +177,11 @@ async function handleShell(_resources, step, logInfo, runtimeContext) {
       return null;
     }
 
-    throw new Error(buildFailureMessage(executionError, step), {
+    const failure = new Error(buildFailureMessage(executionError, step), {
       cause: executionError,
     });
+    // The shell program doesn't exist: retrying can't fix that.
+    throw executionError.error?.code === SHELL_NOT_FOUND_CODE ? markNotRetryable(failure) : failure;
   }
 
   // Outside the try: a parse error must fail the step as itself, not as a shell failure.

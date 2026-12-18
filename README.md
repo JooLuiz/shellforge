@@ -180,6 +180,30 @@ Supported step `action` values:
 
 `forEachElement` sub-steps support all browser actions plus an explicit non-browser allowlist: `wait`, `apiRequest` and `log`.
 
+`shell`, `apiRequest`, `readFile`, `writeFile`, `invokeAction`, `navigate`, `click`, `type`, `waitForPageState` and `setWebStorage` also accept `retry` (see below).
+
+**Retrying a step.** Add `retry` to run a step again when it fails, waiting between attempts (the way a script loops until a file is unlocked or a service is up):
+
+```json
+{ "action": "apiRequest", "url": "https://api.example.com/items", "storeAs": "items",
+  "retry": { "times": 3, "delayMs": 1000, "backoff": "exponential", "maxDelayMs": 5000 } }
+```
+
+| field        | meaning                                                                                                   |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `times`      | Required. Retries **after** the first attempt, 1–100: `"times": 2` means up to 3 attempts in total.        |
+| `delayMs`    | Wait before each retry, 0–3600000 ms (default 1000).                                                      |
+| `backoff`    | `fixed` (default): `delayMs` every time. `linear`: `delayMs` × retry number (1s, 2s, 3s). `exponential`: doubles each time (1s, 2s, 4s). |
+| `maxDelayMs` | Only with `linear` or `exponential`: no single wait is longer than this (at least `delayMs`, at most 3600000). |
+
+- A retry happens only when the step fails (throws an error). A `shell` step with `ignoreExitCode: true` or an `apiRequest` with `ignoreHttpErrors: true` does not fail on the exit code or HTTP status, so those are not retried (timeouts and network errors still are). Likewise, `readFile` with `optional: true` does not fail when the file is missing, so it is not retried for that (a file that can't be parsed or read still is); to wait for a file to appear, leave `optional` off.
+- Errors that retrying can't fix fail at once, without retries or waiting: a missing variable (templates in the step are filled in once, before the first attempt, and also inside a child action), `invokeAction` with an unknown action name, past the call depth limit, or whose child action has invalid steps, and a `shell` program that doesn't exist. `retry` itself must be written as plain numbers and text (no templates).
+- `type` with `retry` clears the field before typing on every attempt, so a retried attempt doesn't type the value twice.
+- Each failed attempt prints a warning, also without `-v`, e.g. `[WARN] - [Action Runner] - [my-action] Step 2 (apiRequest) attempt 1/4 failed: <error>. Retrying in 1000ms` (secrets masked).
+- When every attempt fails, the step fails with the last error plus `(failed after N attempts)`. `tryCatch` (`{{context.errorMessage}}`) and `forEach` with `continueOnError` see only that final error.
+- On `invokeAction`, each attempt runs the child action again from the start. `retry` can't be combined with `continueOnError: true` there, since the failure would be ignored and never retried.
+- `retry` also works on the `forEachElement` sub-steps listed above.
+
 **`setWebStorage`** injects data into the browser's web storage or cookies. This is useful for pre-authenticating sessions that require complex login flows (e.g. OTP codes). Values that are objects or arrays are automatically `JSON.stringify`-ed before being stored. Cookies use Puppeteer's native `page.setCookie()` format.
 
 Example:

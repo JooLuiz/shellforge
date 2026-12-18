@@ -130,7 +130,13 @@
             "username": "your-email@example.com",
             "password": "{{env.API_PASSWORD}}"
           },
-          "storeAs": "tasksResponse"
+          "storeAs": "tasksResponse",
+          "retry": {
+            "times": 3,
+            "delayMs": 1000,
+            "backoff": "exponential",
+            "maxDelayMs": 5000
+          }
         },
         {
           "action": "setVariable",

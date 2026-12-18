@@ -127,6 +127,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     args: "Argumentos passados à ação filha",
     continueOnError: "invokeAction: manter a ação pai executando se a filha falhar; forEach: executar todos os itens mesmo se um falhar",
     storeFailuresAs: "forEach: armazena os itens com falha como [{ index, item, error }] (exige continueOnError)",
+    retry: "Executa o passo de novo quando ele falha: times = repetições depois da primeira tentativa (2 = até 3 tentativas), delayMs (padrão 1000), backoff fixed/linear/exponential, maxDelayMs",
     message: "fail: mensagem de erro; log: texto a imprimir — suporta interpolação",
     level: "log: debug, info (padrão), warn ou error",
     path: "Caminho do arquivo — prefira caminhos absolutos; caminhos relativos partem do diretório de trabalho do runner, que depende de como a ação é iniciada",

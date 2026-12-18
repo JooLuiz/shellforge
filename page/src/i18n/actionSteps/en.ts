@@ -120,6 +120,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     args: "Arguments passed to child action",
     continueOnError: "invokeAction: keep the parent running if the child fails; forEach: run every item even when one fails",
     storeFailuresAs: "forEach: store the failed items as [{ index, item, error }] (requires continueOnError)",
+    retry: "Run the step again when it fails: times = retries after the first attempt (2 = up to 3 attempts), delayMs (default 1000), backoff fixed/linear/exponential, maxDelayMs",
     message: "fail: error message; log: text to print — supports interpolation",
     level: "log: debug, info (default), warn or error",
     path: "File path — prefer absolute paths; relative paths resolve from the runner's working directory, which depends on how the action is started",

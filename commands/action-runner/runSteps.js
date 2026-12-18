@@ -24,6 +24,7 @@
 const { stepHandlers } = require("./stepRegistry");
 const { interpolateStep } = require("./interpolateContext");
 const { IF_ELSE_CONDITION_FIELDS } = require("./conditionOperators");
+const { runWithRetry, buildRetryOptions, markNotRetryable } = require("./stepRetry");
 
 const BLOCK_STEPS_WITH_NESTED_INTERPOLATION = new Set([
   "tryCatch",
@@ -80,6 +81,19 @@ function interpolateForHandler(step, runtimeContext) {
     : interpolateStep(step, runtimeContext);
 }
 
+/**
+ * Interpolated once, before any retry. A failure here (e.g. a missing variable) is a config error:
+ * it is marked not retryable, which also stops a retried invokeAction from re-running a child
+ * that fails this way (the child's context is rebuilt from the same args each attempt).
+ */
+function interpolateStepOnce(step, runtimeContext) {
+  try {
+    return interpolateForHandler(step, runtimeContext);
+  } catch (error) {
+    throw markNotRetryable(error);
+  }
+}
+
 async function runSteps(resources, steps, logInfo, runtimeContext) {
   for (let stepIndex = 0; stepIndex < steps.length; stepIndex++) {
     const step = steps[stepIndex];
@@ -87,16 +101,29 @@ async function runSteps(resources, steps, logInfo, runtimeContext) {
     const handler = stepHandlers[step.action];
 
     if (!handler) {
-      throw new Error(`[Action Runner] No handler configured for action "${step.action}"`);
+      throw markNotRetryable(new Error(`[Action Runner] No handler configured for action "${step.action}"`));
     }
 
-    const interpolatedStep = interpolateForHandler(step, runtimeContext);
+    const interpolatedStep = interpolateStepOnce(step, runtimeContext);
 
     logInfo(`Running step ${stepNumber}: ${step.action}`);
 
-    await handler(resources, interpolatedStep, (message) => {
+    const stepLogInfo = (message) => {
       logInfo(`Step ${stepNumber} (${step.action}) - ${message}`);
-    }, runtimeContext);
+    };
+
+    await runWithRetry(
+      () => handler(resources, interpolatedStep, stepLogInfo, runtimeContext),
+      step.retry,
+      buildRetryOptions({
+        resources,
+        handler,
+        step,
+        runtimeContext,
+        stepLogInfo,
+        label: `Step ${stepNumber} (${step.action})`,
+      })
+    );
   }
 }
 

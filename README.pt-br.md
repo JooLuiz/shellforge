@@ -180,6 +180,30 @@ Valores suportados em `action` de cada passo:
 
 Os sub-passos de `forEachElement` suportam todas as ações de browser mais uma allowlist explícita de ações não-browser: `wait`, `apiRequest` e `log`.
 
+`shell`, `apiRequest`, `readFile`, `writeFile`, `invokeAction`, `navigate`, `click`, `type`, `waitForPageState` e `setWebStorage` também aceitam `retry` (veja abaixo).
+
+**Repetindo um passo.** Adicione `retry` para executar um passo de novo quando ele falhar, esperando entre as tentativas (como um script que repete até um arquivo ser liberado ou um serviço subir):
+
+```json
+{ "action": "apiRequest", "url": "https://api.example.com/items", "storeAs": "items",
+  "retry": { "times": 3, "delayMs": 1000, "backoff": "exponential", "maxDelayMs": 5000 } }
+```
+
+| campo        | significado                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `times`      | Obrigatório. Repetições **depois** da primeira tentativa, de 1 a 100: `"times": 2` significa até 3 tentativas no total. |
+| `delayMs`    | Espera antes de cada repetição, de 0 a 3600000 ms (padrão 1000).                                          |
+| `backoff`    | `fixed` (padrão): `delayMs` toda vez. `linear`: `delayMs` × número da repetição (1s, 2s, 3s). `exponential`: dobra a cada vez (1s, 2s, 4s). |
+| `maxDelayMs` | Só com `linear` ou `exponential`: nenhuma espera passa disso (no mínimo `delayMs`, no máximo 3600000).     |
+
+- Só há repetição quando o passo falha (lança um erro). Um `shell` com `ignoreExitCode: true` ou um `apiRequest` com `ignoreHttpErrors: true` não falha pelo exit code ou status HTTP, então não é repetido (timeouts e erros de rede continuam sendo). Da mesma forma, `readFile` com `optional: true` não falha quando o arquivo não existe, então não é repetido por isso (um arquivo que não pode ser lido ou interpretado continua sendo); para esperar um arquivo aparecer, não use `optional`.
+- Erros que repetir não resolve falham na hora, sem repetições nem espera: uma variável ausente (os templates do passo são resolvidos uma vez, antes da primeira tentativa, e também dentro de uma ação filha), `invokeAction` com um nome de ação desconhecido, acima do limite de profundidade ou cuja ação filha tem passos inválidos, e um programa de `shell` que não existe. O próprio `retry` deve ser escrito com números e texto simples (sem templates).
+- `type` com `retry` limpa o campo antes de digitar em toda tentativa, para que uma nova tentativa não digite o valor duas vezes.
+- Cada tentativa que falha imprime um aviso, também sem `-v`, ex.: `[WARN] - [Action Runner] - [minha-acao] Step 2 (apiRequest) attempt 1/4 failed: <erro>. Retrying in 1000ms` (segredos mascarados).
+- Quando todas as tentativas falham, o passo falha com o último erro mais `(failed after N attempts)`. `tryCatch` (`{{context.errorMessage}}`) e `forEach` com `continueOnError` veem só esse erro final.
+- Em `invokeAction`, cada tentativa executa a ação filha de novo desde o início. Ali, `retry` não pode ser usado com `continueOnError: true`, já que a falha seria ignorada e nunca repetida.
+- `retry` também funciona nos sub-passos de `forEachElement` listados acima.
+
 **`setWebStorage`** injeta dados no web storage ou cookies do navegador. Útil para pré-autenticar sessões que exigem fluxos de login complexos (ex.: códigos OTP). Valores que são objetos ou arrays são automaticamente convertidos com `JSON.stringify` antes de serem armazenados. Cookies usam o formato nativo do `page.setCookie()` do Puppeteer.
 
 Exemplo:
