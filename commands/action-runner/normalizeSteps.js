@@ -45,6 +45,7 @@ const { validateLogStep } = require("./logStepValidator");
 const { validateIfElseStep } = require("./ifElseValidator");
 const { validateTransformStep } = require("./transformStepValidator");
 const { validateTemplateDefaults } = require("./templateDefaultValidator");
+const { validateRetry } = require("./retryValidator");
 
 const LEGACY_FIELDS = [
   "url",
@@ -112,6 +113,7 @@ function validateStep(step, actionName, stepIndex) {
   validateSecretFlag(step, actionName, stepIndex);
   validateTemplateDefaults(step, actionName, stepIndex);
   validateSecretPaths(step, actionName, stepIndex);
+  validateRetry(step, actionName, stepIndex);
 
   if (step.action === "setWebStorage") {
     validateSetWebStorageStep(step, actionName, stepIndex);

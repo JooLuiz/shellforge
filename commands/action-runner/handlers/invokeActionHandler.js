@@ -23,9 +23,11 @@
 
 const { enterSecretEnvScope } = require("../secretRegistry");
 const { enterActionScope } = require("../actionLog");
+const { markNotRetryable, isNotRetryable } = require("../stepRetry");
 
 const MAX_INVOKE_DEPTH = 5;
 const INTERNAL_CONTEXT_KEY = "__callDepth";
+const FAILED_STAGE_KEY = "failedStage";
 
 async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
   const actionName = step.name;
@@ -34,21 +36,22 @@ async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
 
   const currentDepth = runtimeContext[INTERNAL_CONTEXT_KEY] ?? 0;
 
+  // Config errors below can't be fixed by retrying, so they are marked not retryable.
   if (currentDepth >= MAX_INVOKE_DEPTH) {
-    throw new Error(
+    throw markNotRetryable(new Error(
       `[Action Runner] invokeAction: max call depth (${MAX_INVOKE_DEPTH}) exceeded when invoking "${actionName}". Possible infinite recursion.`
-    );
+    ));
   }
 
   const actionConfig = resources.configs?.actionRunner?.[actionName];
 
   if (!actionConfig) {
-    throw new Error(
+    throw markNotRetryable(new Error(
       `[Action Runner] invokeAction: action "${actionName}" not found in actionRunner config.`
-    );
+    ));
   }
 
-  const childSteps = resources.normalizeSteps(actionConfig, actionName);
+  const childSteps = normalizeChildSteps(resources, actionConfig, actionName);
 
   const childContext = {
     inputArgs: { ...actionArgs },
@@ -76,12 +79,13 @@ async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
     const wrappedError = new Error(
       `[Action Runner] invokeAction "${actionName}" failed: ${invocationErrorMessage}`
     );
-    runtimeContext.failedStage = actionName;
+    runtimeContext[FAILED_STAGE_KEY] = actionName;
 
     if (continueOnError) {
       logInfo(`Action "${actionName}" failed but continueOnError is true: ${invocationErrorMessage}`);
     } else {
-      throw wrappedError;
+      // A config error deep in the child stays permanent; any other failure may be retried.
+      throw isNotRetryable(invocationError) ? markNotRetryable(wrappedError) : wrappedError;
     }
   }
 
@@ -96,6 +100,33 @@ async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
 
   return null;
 }
+
+function normalizeChildSteps(resources, actionConfig, actionName) {
+  try {
+    return resources.normalizeSteps(actionConfig, actionName);
+  } catch (error) {
+    throw markNotRetryable(error);
+  }
+}
+
+/**
+ * Retry hook (see stepRetry.buildRetryOptions): failed attempts set context.failedStage, so when a
+ * later attempt succeeds it is put back to what it was before the first attempt.
+ */
+handleInvokeAction.prepareRetry = function prepareInvokeActionRetry(runtimeContext) {
+  const hadFailedStage = FAILED_STAGE_KEY in runtimeContext;
+  const previousFailedStage = runtimeContext[FAILED_STAGE_KEY];
+
+  return {
+    onRecovered() {
+      if (hadFailedStage) {
+        runtimeContext[FAILED_STAGE_KEY] = previousFailedStage;
+      } else {
+        delete runtimeContext[FAILED_STAGE_KEY];
+      }
+    },
+  };
+};
 
 module.exports = {
   handleInvokeAction,

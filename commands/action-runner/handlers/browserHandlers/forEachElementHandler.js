@@ -26,6 +26,7 @@ const { handleApiRequest } = require("../apiRequestHandler");
 const { handleWait } = require("../waitHandler");
 const { handleLog } = require("../logHandler");
 const { getBrowserPageFromResources } = require("./browserCommon");
+const { runWithRetry, buildRetryOptions, markNotRetryable } = require("../../stepRetry");
 
 const FOR_EACH_ELEMENT_ALLOWED_NON_BROWSER_ACTIONS = ["wait", "apiRequest", "log"];
 
@@ -139,13 +140,22 @@ async function clearCurrentMarker(page) {
   });
 }
 
+/** Interpolated once, before any retry; a failure here is a config error, so it is not retried. */
+function interpolateSubStepOnce(rawSubStep, runtimeContext) {
+  try {
+    return interpolateStep(rawSubStep, runtimeContext);
+  } catch (error) {
+    throw markNotRetryable(error);
+  }
+}
+
 async function runBrowserSubSteps(resources, subSteps, logInfo, runtimeContext) {
   const supportedSubStepHandlers = getForEachElementSubStepHandlers();
   let activePage = await resources.getPage();
 
   for (let subStepIndex = 0; subStepIndex < subSteps.length; subStepIndex++) {
     const rawSubStep = subSteps[subStepIndex];
-    const subStep = interpolateStep(rawSubStep, runtimeContext);
+    const subStep = interpolateSubStepOnce(rawSubStep, runtimeContext);
     const subStepNumber = subStepIndex + 1;
     const handler = supportedSubStepHandlers[subStep.action];
 
@@ -159,13 +169,21 @@ async function runBrowserSubSteps(resources, subSteps, logInfo, runtimeContext) 
 
     logInfo(`  Sub-step ${subStepNumber}: ${subStep.action}`);
 
-    await handler(
-      resources,
-      subStep,
-      (message) => {
-        logInfo(`  Sub-step ${subStepNumber} (${subStep.action}) - ${message}`);
-      },
-      runtimeContext
+    const subStepLogInfo = (message) => {
+      logInfo(`  Sub-step ${subStepNumber} (${subStep.action}) - ${message}`);
+    };
+
+    await runWithRetry(
+      () => handler(resources, subStep, subStepLogInfo, runtimeContext),
+      rawSubStep.retry,
+      buildRetryOptions({
+        resources,
+        handler,
+        step: rawSubStep,
+        runtimeContext,
+        stepLogInfo: subStepLogInfo,
+        label: `Sub-step ${subStepNumber} (${subStep.action})`,
+      })
     );
 
     activePage = await resources.getPage();

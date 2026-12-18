@@ -1,5 +1,6 @@
 import { NESTED_STEP_ARRAY_KEY_SET } from "../../../../../shared/stepTreeTraversal";
 import { STEP_FIELD_DEFINITIONS } from "../../constants";
+import { isRetryableAction } from "../../constants/retry";
 import type { StepFieldDefinition } from "../../types";
 import type { ActionStep } from "../../../../../shared/types";
 
@@ -17,6 +18,11 @@ function isHiddenStepKey(step: ActionStep, fieldKey: string): boolean {
   }
 
   if (step.action === "ifElse" && IF_ELSE_CONDITION_KEYS.has(fieldKey)) {
+    return true;
+  }
+
+  // Shown by RetryFieldEditor. On other actions it stays a JSON field so it can be seen and removed.
+  if (fieldKey === "retry" && isRetryableAction(step.action)) {
     return true;
   }
 
