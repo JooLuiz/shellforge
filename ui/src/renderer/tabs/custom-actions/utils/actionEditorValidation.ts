@@ -12,6 +12,7 @@ import { getActionSteps, isRecord } from "./stepUtils";
 import { validateShellStepFields } from "./shellStepValidation";
 import { validateApiRequestStepFields } from "./apiRequestStepValidation";
 import { validateTransformStepFields } from "./transformStepValidation";
+import { validateLogStepFields } from "./logStepValidation";
 import { validateForEachStepFields } from "./forEachStepValidation";
 import { validateIfElseStepFields } from "./ifElseStepValidation";
 
@@ -191,6 +192,10 @@ export function validateActionEditorDraft(
 
     if (step.action === "forEach") {
       issues.push(...validateForEachStepFields(step, path));
+    }
+
+    if (step.action === "log") {
+      issues.push(...validateLogStepFields(step, path));
     }
 
     const fieldDefinitions = STEP_FIELD_DEFINITIONS[step.action] ?? [];

@@ -57,6 +57,8 @@ export function createEmptyStep(actionType: string): ActionStep {
       return { ...baseStep, path: "", format: "text", storeAs: "" };
     case "transform":
       return { ...baseStep, expression: "", storeAs: "" };
+    case "log":
+      return { ...baseStep, message: "" };
     default:
       return baseStep;
   }
@@ -156,6 +158,8 @@ export function summarizeStep(step: ActionStep): string {
       return typeof step.message === "string" && step.message.length > 0
         ? `message: ${step.message}`
         : "fail";
+    case "log":
+      return `[${String(step.level ?? "info")}] ${String(step.message ?? "")}`;
     case "tryCatch":
       return "try/catch block";
     case "ifElse":

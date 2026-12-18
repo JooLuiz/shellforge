@@ -22,6 +22,7 @@
  */
 
 const { enterSecretEnvScope } = require("../secretRegistry");
+const { enterActionScope } = require("../actionLog");
 
 const MAX_INVOKE_DEPTH = 5;
 const INTERNAL_CONTEXT_KEY = "__callDepth";
@@ -57,6 +58,7 @@ async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
   logInfo(`Invoking action "${actionName}" (depth ${currentDepth + 1})`);
 
   const restoreSecretEnvScope = enterSecretEnvScope(actionConfig.secretEnv);
+  const restoreActionScope = enterActionScope(resources, actionName);
 
   try {
     try {
@@ -64,6 +66,7 @@ async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
         logInfo(`[${actionName}] ${message}`);
       }, childContext);
     } finally {
+      restoreActionScope();
       restoreSecretEnvScope();
     }
 

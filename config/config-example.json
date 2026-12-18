@@ -434,6 +434,10 @@
           "storeAs": "ticketKeys"
         },
         {
+          "action": "log",
+          "message": "Processing {{context.ticketKeys.length}} ticket(s)"
+        },
+        {
           "action": "tryCatch",
           "try": [
             {
@@ -448,6 +452,11 @@
                   "left": "C:\\workspaces\\{{context.ticket}}",
                   "operator": "dirExists",
                   "then": [
+                    {
+                      "action": "log",
+                      "level": "debug",
+                      "message": "Pulling {{context.ticket}}"
+                    },
                     {
                       "action": "shell",
                       "cwd": "C:\\workspaces\\{{context.ticket}}",
@@ -465,6 +474,11 @@
             }
           ],
           "catch": [
+            {
+              "action": "log",
+              "level": "warn",
+              "message": "{{context.errorMessage}}"
+            },
             {
               "action": "writeFile",
               "path": "C:\\tasks\\failed-tickets.json",

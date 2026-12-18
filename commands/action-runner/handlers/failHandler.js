@@ -18,26 +18,24 @@
  * Role: "fail" step: stops the action with an error (caught by tryCatch or forEach continueOnError).
  * It does not log: whoever catches the error logs it (forEach, tryCatch, or the runner's top level).
  * Not in this file: Interpolating "message" (runSteps.js) and masking it in logs (action-runner.js).
- * Key dependencies: none.
+ * Key dependencies: messageText.toDisplayText.
  * See also: action-runner/failStepValidator.js, action-runner/handlers/tryCatchHandler.js
  */
 
+const { toDisplayText } = require("../messageText");
+
 const DEFAULT_FAIL_MESSAGE = "Action stopped by fail step";
 
-/**
- * A whole-field placeholder keeps its type ("{{context.code}}" can be 404 or an object), so
- * non-text values are shown as text (objects as JSON) instead of being dropped.
- */
 function toMessageText(message) {
   if (message === undefined || message === null) {
     return DEFAULT_FAIL_MESSAGE;
   }
 
-  if (typeof message === "string") {
-    return message.trim().length > 0 ? message : DEFAULT_FAIL_MESSAGE;
+  if (typeof message === "string" && message.trim().length === 0) {
+    return DEFAULT_FAIL_MESSAGE;
   }
 
-  return typeof message === "object" ? JSON.stringify(message) : String(message);
+  return toDisplayText(message);
 }
 
 async function handleFail(_resources, step) {

@@ -24,6 +24,15 @@ export const controlFlowStepDefinitions: StepDocEntry[] = [
     exampleJson: `{ "action": "fail", "message": "{{context.ticket}} has no workspace" }`,
   },
   {
+    action: "log",
+    category: "controlFlow",
+    fields: [
+      { key: "message", type: "string", required: "yes", interpolation: true, example: "Found {{context.issueCount}} issue(s)" },
+      { key: "level", type: "string", required: "no", interpolation: false, example: "warn" },
+    ],
+    exampleJson: `{ "action": "log", "level": "warn", "message": "{{context.ticket}} skipped" }`,
+  },
+  {
     action: "invokeAction",
     category: "controlFlow",
     fields: [

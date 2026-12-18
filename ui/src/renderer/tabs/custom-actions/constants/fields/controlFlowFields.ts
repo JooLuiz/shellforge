@@ -76,4 +76,23 @@ export const controlFlowStepFields: Record<string, StepFieldDefinition[]> = {
       example: "{{context.ticket}} has no workspace",
     },
   ],
+  log: [
+    {
+      key: "message",
+      label: "Message",
+      type: "string",
+      supportsInterpolation: true,
+      hint: "Text to print with the action name. Objects are printed as JSON and secrets are masked",
+      example: "Found {{context.issueCount}} issue(s)",
+    },
+    {
+      key: "level",
+      label: "Level",
+      type: "select",
+      options: ["debug", "info", "warn", "error"],
+      emptyOptionLabel: "(default: info)",
+      hint: "info, warn and error always print (warn and error to stderr); debug prints only in verbose mode, but its message templates are still resolved (use ?? defaults). error does not stop the action (use fail for that)",
+      example: "warn",
+    },
+  ],
 };

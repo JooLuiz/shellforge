@@ -175,9 +175,10 @@ Supported step `action` values:
 | `invokeAction`    | `name`                                                         | `args`, `continueOnError`, `storeAs`                                                                                       |
 | `tryCatch`        | `try`                                                          | `catch`, `finally`                                                                                                         |
 | `fail`            | —                                                              | `message`                                                                                                                  |
+| `log`             | `message`                                                      | `level`                                                                                                                    |
 | `ifElse`          | `then`, and `left` + `operator` or `condition`                 | `right` (required unless `operator` is `exists`, `fileExists` or `dirExists`), `flags` (`matches` only), `else`             |
 
-`forEachElement` sub-steps support all browser actions plus an explicit non-browser allowlist: `wait` and `apiRequest`.
+`forEachElement` sub-steps support all browser actions plus an explicit non-browser allowlist: `wait`, `apiRequest` and `log`.
 
 **`setWebStorage`** injects data into the browser's web storage or cookies. This is useful for pre-authenticating sessions that require complex login flows (e.g. OTP codes). Values that are objects or arrays are automatically `JSON.stringify`-ed before being stored. Cookies use Puppeteer's native `page.setCookie()` format.
 
@@ -248,6 +249,12 @@ So the action exits with code 1, as a script ending in `exit 1` would. Set `stor
 ```
 
 **`fail`** stops the action with an error: `[Action Runner] fail: <message>` (default message `Action stopped by fail step`). `message` supports interpolation; a placeholder that is the whole message and holds a number or object is shown as text (objects as JSON). Like any failing step it is caught by `tryCatch` (as `{{context.errorMessage}}`), and inside a `forEach` with `continueOnError` it marks only the current iteration as failed. Use it with `ifElse` to stop on a condition.
+
+**`log`** prints `message` with the current action name: `[INFO] - [Action Runner] - [my-action] Found 3 issue(s)`. `level` is `debug`, `info` (default), `warn` or `error`. Unlike the runner's own step logs, `info`, `warn` and `error` print without `-v` (`warn` and `error` go to stderr, `info` and `debug` to stdout); `debug` prints only with `-v`. `message` supports interpolation; a placeholder that is the whole message and holds a number or object is shown as text (objects as JSON). Secrets are masked as in every other log. Inside a child action called with `invokeAction` the child's name is shown. `error` only prints: it does not stop the action (use `fail` for that). `level` must be one of the four values (not a template). Templates in `message` are filled in even when a `debug` line is hidden, so a missing variable fails the step without `-v` too; use a default, e.g. `{{context.ticket ?? '-'}}`. `log` can also be used inside `forEachElement`.
+
+```json
+{ "action": "log", "level": "warn", "message": "{{context.ticket}} has no workspace, skipping" }
+```
 
 **`shell`** executes shell commands (PowerShell by default) and can store command output in context. When `storeAs` is set, the stored value has the shape `{ stdout, stderr, exitCode }`, plus `parsed` when `outputFormat` is set (see below). On success `exitCode` is `0`; when `ignoreExitCode: true` is set and the command fails, `exitCode` reflects the non-zero exit code returned by the process.
 

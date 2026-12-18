@@ -31,7 +31,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     closeBrowser: { summary: "Fecha a instância do navegador Puppeteer." },
     forEachElement: {
       summary: "Itera elementos DOM e executa sub-passos para cada match.",
-      notes: "Sub-passos: ações de navegador mais wait e apiRequest.",
+      notes: "Sub-passos: ações de navegador mais wait, apiRequest e log.",
     },
     forEach: {
       summary: "Itera uma lista JSON ou repete um número fixo de vezes.",
@@ -58,6 +58,10 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     fail: {
       summary: "Interrompe a ação com uma mensagem de erro.",
       notes: "Capturado por tryCatch (como context.errorMessage). Dentro de um forEach com continueOnError, marca só aquele item como falho.",
+    },
+    log: {
+      summary: "Imprime uma mensagem com o nome da ação em um nível (debug, info, warn, error).",
+      notes: "info, warn e error sempre são impressos (warn e error no stderr); debug só aparece com -v. Objetos são impressos como JSON e segredos são mascarados. error não interrompe a ação; use fail para isso. Os templates são resolvidos mesmo para uma linha debug oculta, então use padrões com ?? para valores que podem faltar. Também permitido dentro de forEachElement.",
     },
     ifElse: {
       summary: "Verifica uma condição (ou uma combinação and/or/not) e executa ramos then ou else.",
@@ -123,7 +127,8 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     args: "Argumentos passados à ação filha",
     continueOnError: "invokeAction: manter a ação pai executando se a filha falhar; forEach: executar todos os itens mesmo se um falhar",
     storeFailuresAs: "forEach: armazena os itens com falha como [{ index, item, error }] (exige continueOnError)",
-    message: "fail: mensagem de erro — suporta interpolação",
+    message: "fail: mensagem de erro; log: texto a imprimir — suporta interpolação",
+    level: "log: debug, info (padrão), warn ou error",
     path: "Caminho do arquivo — prefira caminhos absolutos; caminhos relativos partem do diretório de trabalho do runner, que depende de como a ação é iniciada",
     content: "Conteúdo do arquivo — suporta interpolação",
     backupIfExists: "Renomear arquivo existente com timestamp antes de sobrescrever",

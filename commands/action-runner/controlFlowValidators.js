@@ -39,6 +39,7 @@ const FOR_EACH_ELEMENT_ALLOWED_SUB_ACTIONS = new Set([
   "forEachElement",
   "wait",
   "apiRequest",
+  "log",
 ]);
 
 function validateForEachAs(step, actionName, stepIndex) {

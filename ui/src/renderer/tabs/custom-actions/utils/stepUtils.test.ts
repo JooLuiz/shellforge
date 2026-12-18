@@ -113,6 +113,8 @@ describe("summarizeStep", () => {
     );
     expect(summarizeStep({ action: "fail", message: "no workspace" })).toBe("message: no workspace");
     expect(summarizeStep({ action: "fail" })).toBe("fail");
+    expect(summarizeStep({ action: "log", message: "Found 3" })).toBe("[info] Found 3");
+    expect(summarizeStep({ action: "log", level: "warn", message: "careful" })).toBe("[warn] careful");
     expect(summarizeStep({ action: "tryCatch", try: [] })).toBe("try/catch block");
     expect(summarizeStep({ action: "ifElse", left: "a", operator: "eq" })).toBe("eq: a");
     expect(summarizeStep({ action: "writeFile", path: "/tmp/out.txt" })).toBe(
@@ -195,6 +197,7 @@ describe("step helpers", () => {
     });
     expect(createEmptyStep("transform")).toEqual({ action: "transform", expression: "", storeAs: "" });
     expect(createEmptyStep("fail")).toEqual({ action: "fail" });
+    expect(createEmptyStep("log")).toEqual({ action: "log", message: "" });
     expect(createEmptyStep("unknown")).toEqual({ action: "unknown" });
   });
 
