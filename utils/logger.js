@@ -17,6 +17,10 @@ function log(data, type = "info") {
     console.log("[INFO] - " + data);
   } else if (type == "error") {
     console.error("[ERROR] - " + data);
+  } else if (type == "warn") {
+    console.warn("[WARN] - " + data);
+  } else if (type == "debug") {
+    console.log("[DEBUG] - " + data);
   }
 }
 
@@ -26,8 +30,8 @@ function buildLogMessage(identification, data){
 
 function logger(type, identification) {
   return (data) => {
-    if (type == "error") {
-      log(buildLogMessage(identification, data), "error");
+    if (type == "error" || type == "warn" || type == "debug") {
+      log(buildLogMessage(identification, data), type);
     } else {
       log(buildLogMessage(identification, data));
     }

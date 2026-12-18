@@ -26,7 +26,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     closeBrowser: { summary: "Close the Puppeteer browser instance." },
     forEachElement: {
       summary: "Iterate DOM elements and run sub-steps for each match.",
-      notes: "Sub-steps: browser actions plus wait and apiRequest.",
+      notes: "Sub-steps: browser actions plus wait, apiRequest and log.",
     },
     forEach: {
       summary: "Iterate a JSON list or repeat a fixed count.",
@@ -51,6 +51,10 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     fail: {
       summary: "Stop the action with an error message.",
       notes: "Caught by tryCatch (as context.errorMessage). Inside a forEach with continueOnError it marks only that item as failed.",
+    },
+    log: {
+      summary: "Print a message with the action name at a level (debug, info, warn, error).",
+      notes: "info, warn and error always print (warn and error to stderr); debug prints only with -v. Objects are printed as JSON and secrets are masked. error does not stop the action; use fail for that. Templates are resolved even for a hidden debug line, so use ?? defaults for values that may be missing. Also allowed inside forEachElement.",
     },
     ifElse: {
       summary: "Check a condition (or an and/or/not combination) and run then or else branches.",
@@ -116,7 +120,8 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     args: "Arguments passed to child action",
     continueOnError: "invokeAction: keep the parent running if the child fails; forEach: run every item even when one fails",
     storeFailuresAs: "forEach: store the failed items as [{ index, item, error }] (requires continueOnError)",
-    message: "fail: error message — supports interpolation",
+    message: "fail: error message; log: text to print — supports interpolation",
+    level: "log: debug, info (default), warn or error",
     path: "File path — prefer absolute paths; relative paths resolve from the runner's working directory, which depends on how the action is started",
     content: "File content — supports interpolation",
     backupIfExists: "Rename existing file with timestamp before overwrite",

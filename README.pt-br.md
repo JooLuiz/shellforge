@@ -175,9 +175,10 @@ Valores suportados em `action` de cada passo:
 | `invokeAction`    | `name`                                                          | `args`, `continueOnError`, `storeAs`                                                                                      |
 | `tryCatch`        | `try`                                                           | `catch`, `finally`                                                                                                        |
 | `fail`            | —                                                               | `message`                                                                                                                 |
+| `log`             | `message`                                                       | `level`                                                                                                                   |
 | `ifElse`          | `then`, e `left` + `operator` ou `condition`                    | `right` (obrigatório exceto quando `operator` é `exists`, `fileExists` ou `dirExists`), `flags` (só `matches`), `else`       |
 
-Os sub-passos de `forEachElement` suportam todas as ações de browser mais uma allowlist explícita de ações não-browser: `wait` e `apiRequest`.
+Os sub-passos de `forEachElement` suportam todas as ações de browser mais uma allowlist explícita de ações não-browser: `wait`, `apiRequest` e `log`.
 
 **`setWebStorage`** injeta dados no web storage ou cookies do navegador. Útil para pré-autenticar sessões que exigem fluxos de login complexos (ex.: códigos OTP). Valores que são objetos ou arrays são automaticamente convertidos com `JSON.stringify` antes de serem armazenados. Cookies usam o formato nativo do `page.setCookie()` do Puppeteer.
 
@@ -248,6 +249,12 @@ Assim a ação termina com código 1, como um script que termina com `exit 1`. D
 ```
 
 **`fail`** interrompe a ação com um erro: `[Action Runner] fail: <message>` (mensagem padrão `Action stopped by fail step`). `message` suporta interpolação; um placeholder que ocupa a mensagem inteira e contém um número ou objeto é mostrado como texto (objetos como JSON). Como qualquer passo que falha, é capturado por `tryCatch` (como `{{context.errorMessage}}`), e dentro de um `forEach` com `continueOnError` marca como falha apenas a iteração atual. Use com `ifElse` para parar a partir de uma condição.
+
+**`log`** imprime `message` com o nome da ação atual: `[INFO] - [Action Runner] - [minha-acao] Found 3 issue(s)`. `level` é `debug`, `info` (padrão), `warn` ou `error`. Diferente dos logs de passo do próprio runner, `info`, `warn` e `error` aparecem sem `-v` (`warn` e `error` vão para o stderr, `info` e `debug` para o stdout); `debug` só aparece com `-v`. `message` suporta interpolação; um placeholder que ocupa a mensagem inteira e contém um número ou objeto é mostrado como texto (objetos como JSON). Segredos são mascarados como em qualquer outro log. Dentro de uma ação filha chamada com `invokeAction`, aparece o nome da filha. `error` apenas imprime: não interrompe a ação (use `fail` para isso). `level` deve ser um dos quatro valores (não um template). Os templates em `message` são resolvidos mesmo quando uma linha `debug` é ocultada, então uma variável ausente faz o passo falhar também sem `-v`; use um padrão, ex.: `{{context.ticket ?? '-'}}`. `log` também pode ser usado dentro de `forEachElement`.
+
+```json
+{ "action": "log", "level": "warn", "message": "{{context.ticket}} sem workspace, pulando" }
+```
 
 **`shell`** executa comandos de shell (PowerShell por padrão) e também pode salvar a saída no contexto. Quando `storeAs` é definido, o valor armazenado tem o formato `{ stdout, stderr, exitCode }`, mais `parsed` quando `outputFormat` é definido (veja abaixo). Em caso de sucesso o `exitCode` é `0`; quando `ignoreExitCode: true` está definido e o comando falha, `exitCode` reflete o código de saída não-zero retornado pelo processo.
 

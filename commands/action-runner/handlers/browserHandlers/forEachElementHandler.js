@@ -24,9 +24,10 @@
 const { interpolateStep } = require("../../interpolateContext");
 const { handleApiRequest } = require("../apiRequestHandler");
 const { handleWait } = require("../waitHandler");
+const { handleLog } = require("../logHandler");
 const { getBrowserPageFromResources } = require("./browserCommon");
 
-const FOR_EACH_ELEMENT_ALLOWED_NON_BROWSER_ACTIONS = ["wait", "apiRequest"];
+const FOR_EACH_ELEMENT_ALLOWED_NON_BROWSER_ACTIONS = ["wait", "apiRequest", "log"];
 
 function getBrowserStepHandlers() {
   // Lazy require avoids a circular import: ./index imports this file at module load.
@@ -40,6 +41,7 @@ function getForEachElementSubStepHandlers() {
     ...browserStepHandlers,
     wait: handleWait,
     apiRequest: handleApiRequest,
+    log: handleLog,
   };
 }
 

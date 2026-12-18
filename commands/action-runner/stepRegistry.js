@@ -35,6 +35,7 @@ const { handleForEach } = require("./handlers/forEachHandler");
 const { handleWait } = require("./handlers/waitHandler");
 const { handleTransform } = require("./handlers/transformHandler");
 const { handleFail } = require("./handlers/failHandler");
+const { handleLog } = require("./handlers/logHandler");
 
 const stepHandlers = {
   ...browserStepHandlers,
@@ -51,6 +52,7 @@ const stepHandlers = {
   wait: handleWait,
   transform: handleTransform,
   fail: handleFail,
+  log: handleLog,
 };
 
 module.exports = {

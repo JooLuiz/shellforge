@@ -27,6 +27,7 @@ const { normalizeSteps } = require("./normalizeSteps");
 const { runSteps } = require("./runSteps");
 const { createResources } = require("./createResources");
 const { redactSecrets, initSecretEnv } = require("./secretRegistry");
+const { createActionLogger } = require("./actionLog");
 const fs = require("fs");
 const path = require("path");
 
@@ -211,6 +212,8 @@ async function actionRunner(runtimeFlags = readRuntimeFlags()) {
   resources.runSteps = runSteps;
   resources.normalizeSteps = normalizeSteps;
   resources.logInfo = logInfo;
+  resources.logMessage = createActionLogger(isVerbose);
+  resources.actionName = action;
 
   const runtimeContext = {
     inputArgs: parseCliArgs(),
