@@ -166,7 +166,7 @@ Valores suportados em `action` de cada passo:
 | `closeBrowser`    | —                                                               | —                                                                                                                         |
 | `forEachElement`  | `selector`, `steps`                                             | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                      |
 | `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | `as`, `continueOnError`, `storeFailuresAs`                                                                                |
-| `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate` |
+| `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName` |
 | `setVariable`     | `source`, `storeAs`                                             | `secret`                                                                                                                  |
 | `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
 | `readFile`        | `path`, `storeAs`                                               | `format`, `encoding`, `optional`, `secret`                                                                                |
@@ -236,6 +236,36 @@ Os sub-passos de `forEachElement` suportam todas as ações de browser mais uma 
 - Uma página que não é JSON, um `itemsPath` ausente ou que não é lista, ou um próximo token ou link já pedido falha o passo (um token que você já envia em `params` ou `body` conta como pedido). Tipos de mídia JSON terminados em `+json` (ex.: `application/vnd.api+json`) são lidos como JSON ao paginar. No modo `link`, um próximo link em outra origem (esquema, host e porta) que não a da primeira requisição, nem a origem para onde ela foi redirecionada, falha o passo, para que seus headers de autenticação nunca sejam enviados a outro host; links relativos são resolvidos a partir da URL final de onde a página veio.
 - `headers`, `auth` e `body` são enviados em toda página, assim como `params` no modo `token` (no modo `link` a próxima URL é usada como veio, já que ela traz os parâmetros). `timeout` vale para cada página. `secret` e `secretPaths` valem para o corpo de cada página. Com `retry`, uma página que falha recomeça toda a paginação desde a primeira página; erros que se repetiriam em toda tentativa (`maxPages` com `onMaxPages: "fail"`, um próximo link em outra origem, um token ou link repetido, um token ou lista de itens inválidos) falham na hora, sem repetições. `paginate` deve ser escrito como texto e números simples (sem templates).
 
+**Enviando dados de formulário.** Use `form` em vez de `body` para endpoints que esperam `application/x-www-form-urlencoded`, como a renovação de um token OAuth:
+
+```json
+{ "action": "apiRequest", "method": "POST", "url": "https://oauth2.googleapis.com/token",
+  "form": { "client_id": "{{env.GOOGLE_CLIENT_ID}}", "client_secret": "{{env.GOOGLE_CLIENT_SECRET}}",
+            "refresh_token": "{{env.GOOGLE_REFRESH_TOKEN}}", "grant_type": "refresh_token" },
+  "storeAs": "auth", "secret": true, "secretPaths": ["access_token"] }
+```
+
+- Os valores podem ser texto, números, `true`/`false` ou uma lista (o campo é enviado uma vez por item), e aceitam templates. `form` também pode ser um único placeholder, ex.: `"form": "{{context.oauthForm}}"`, com um objeto montado num passo anterior; os campos são verificados quando o passo roda.
+- O header `Content-Type` vira `application/x-www-form-urlencoded`. Se `headers` definir um `Content-Type`, ele precisa ser esse tipo (parâmetros como `; charset=UTF-8` são aceitos); qualquer outro tipo falha o passo, quando a configuração é carregada ou, para um header com template, quando o passo roda.
+- `form` não pode ser usado junto com `body` e exige um método que envia corpo (não `GET`, `HEAD` nem `OPTIONS`). Um `form` vazio (`{}`) é ignorado.
+- Com `paginate`, o formulário é enviado em toda página; envie o token na query (`tokenIn: "query"`, o padrão), já que `tokenIn: "body"` exige um `body` JSON.
+
+**Baixando arquivos.** Use `saveTo` (caminho completo do arquivo) para gravar o corpo da resposta num arquivo em vez de guardá-lo no contexto. Quando o nome do arquivo vem dos dados (por exemplo, o nome de um anexo retornado por uma API), use `saveToDir` + `fileName`, para que o nome não aponte para fora da pasta:
+
+```json
+{ "action": "forEach", "list": "{{context.ticket.body.fields.attachment}}", "as": "att", "steps": [
+  { "action": "apiRequest", "url": "{{context.att.content}}",
+    "auth": { "type": "basic", "username": "{{env.JIRA_EMAIL}}", "password": "{{env.JIRA_TOKEN}}" },
+    "saveToDir": "C:/work/{{context.ticketKey}}/attachments", "fileName": "{{context.att.filename}}",
+    "retry": { "times": 2 } } ] }
+```
+
+- O corpo é gravado num arquivo temporário `.part` na mesma pasta e renomeado quando termina, então um download que falha ou estoura o tempo nunca deixa um arquivo pela metade (um arquivo existente mantém o conteúdo antigo). As pastas são criadas e um arquivo existente é sobrescrito.
+- `fileName` deve ser só um nome: sem pastas, sem `\ / : * ? " < > |` ou caracteres de controle, sem ponto ou espaço no final, e não pode ser um nome de dispositivo do Windows (`CON`, `NUL`, `CONIN$`, `COM1`, `COM¹`, ..., também com extensão). Um nome inseguro falha o passo antes da requisição e não é repetido. Um nome sem templates é verificado quando a configuração é carregada.
+- O `storeAs` guarda `{ status, headers, body, path, bytes, saved }`: depois de salvar, `body` é `null`, `saved` é `true` e `bytes` é o tamanho do arquivo. Um erro HTTP falha o passo e nada é gravado; com `ignoreHttpErrors: true`, `saved` é `false` e `body` traz a resposta de erro.
+- Use apenas um entre `saveTo` ou `saveToDir` + `fileName`. Eles não podem ser usados com `paginate` nem `HEAD`. O `timeout` cobre o download inteiro. `secret`/`secretPaths` não valem para o arquivo salvo; eles mascaram o corpo de erro que é guardado (com `ignoreHttpErrors`) ou informado quando nada é salvo.
+- Um erro de arquivo aparece como `[Action Runner] apiRequest saveTo: can't write "<caminho>": <erro>`. Erros que se repetiriam em toda tentativa (`ENOTDIR`, `EISDIR`, `ENAMETOOLONG`, `EEXIST`, `EINVAL`, ex.: uma pasta do caminho que é um arquivo) não são repetidos; erros de permissão e de bloqueio (`EACCES`, `EPERM`, `EBUSY`) e erros de rede continuam sendo.
+
 **`setWebStorage`** injeta dados no web storage ou cookies do navegador. Útil para pré-autenticar sessões que exigem fluxos de login complexos (ex.: códigos OTP). Valores que são objetos ou arrays são automaticamente convertidos com `JSON.stringify` antes de serem armazenados. Cookies usam o formato nativo do `page.setCookie()` do Puppeteer.
 
 Exemplo:
@@ -256,7 +286,7 @@ Exemplo:
 
 **`closeBrowser`** fecha o navegador de forma controlada. Geralmente usado como último passo de uma ação.
 
-**`apiRequest`** executa chamadas HTTP e pode salvar o retorno no contexto com `storeAs`. O valor armazenado é sempre um objeto com três chaves: `status` (código HTTP), `headers` (cabeçalhos da resposta) e `body` (JSON parseado ou texto bruto). Por exemplo, `{{context.apiResponse.body.id}}` acessa o campo `id` do corpo da resposta, e `{{context.apiResponse.status}}` lê o status HTTP.
+**`apiRequest`** executa chamadas HTTP e pode salvar o retorno no contexto com `storeAs`. O valor armazenado é sempre um objeto com três chaves: `status` (código HTTP), `headers` (cabeçalhos da resposta) e `body` (JSON parseado ou texto bruto); `paginate` adiciona `items`, `pageCount` e `stopReason`, e `saveTo`/`saveToDir` adicionam `path`, `bytes` e `saved`. Por exemplo, `{{context.apiResponse.body.id}}` acessa o campo `id` do corpo da resposta, e `{{context.apiResponse.status}}` lê o status HTTP.
 
 **`wait`** é um delay genérico que pausa a ação por `ms` milissegundos. Não depende de browser, então pode ser usado com segurança entre passos não-browser (por exemplo, para limitar taxa entre `apiRequest`s dentro de um `forEach`, ou para dar tempo a um processo `shell` em background antes de testá-lo). Ele também é permitido em sub-passos de `forEachElement`.
 

@@ -1,8 +1,22 @@
 import type { ActionStep, StepPath } from "../../../../shared/types";
 import type { ActionEditorValidationIssue } from "./actionEditorValidation";
+import { validateApiFormStepFields } from "./apiFormStepValidation";
+import { validateApiSaveToStepFields } from "./apiSaveToStepValidation";
+
+/** apiRequest checks: secretPaths, Form fields and the save-to-file options. */
+export function validateApiRequestStepFields(
+  step: ActionStep,
+  stepPath: StepPath,
+): ActionEditorValidationIssue[] {
+  return [
+    ...validateSecretPathsField(step, stepPath),
+    ...validateApiFormStepFields(step, stepPath),
+    ...validateApiSaveToStepFields(step, stepPath),
+  ];
+}
 
 /** Mirrors the runner's validateSecretPaths checks for apiRequest steps. */
-export function validateApiRequestStepFields(
+function validateSecretPathsField(
   step: ActionStep,
   stepPath: StepPath,
 ): ActionEditorValidationIssue[] {

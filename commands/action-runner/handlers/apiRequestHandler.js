@@ -16,13 +16,21 @@
 
 /**
  * Role: Executes HTTP API requests and stores response data in runtime context.
- * Not in this file: Template interpolation, step orchestration and the "paginate" loop (apiPagination.js).
+ * Not in this file: Template interpolation, step orchestration, building the request (apiRequestBuild.js),
+ * the "paginate" loop (apiPagination.js) and saving to a file (apiSaveTo.js).
  * Key dependencies: Node.js fetch API and action-runner shared context.
  * See also: action-runner/interpolateContext.js, action-runner/runSteps.js
  */
 
 const { registerSecretValue, registerSecretPaths } = require("../secretRegistry");
 const { runPaginatedRequest } = require("./apiPagination");
+const {
+  METHODS_WITHOUT_BODY,
+  appendParamsToUrl,
+  buildRequestHeaders,
+  buildRequestBody,
+} = require("./apiRequestBuild");
+const { resolveSaveTarget, saveResponseToFile } = require("./apiSaveTo");
 
 /**
  * secret: true masks every value in the body; a non-empty secretPaths narrows it to those paths.
@@ -53,59 +61,6 @@ function registerResponseSecrets(step, responseBody, logInfo) {
   }
 }
 
-function appendParamsToUrl(baseUrl, params = {}) {
-  const parsedUrl = new URL(baseUrl);
-
-  Object.entries(params).forEach(([parameterName, parameterValue]) => {
-    if (parameterValue === undefined || parameterValue === null) {
-      return;
-    }
-
-    if (Array.isArray(parameterValue)) {
-      parameterValue.forEach((value) => parsedUrl.searchParams.append(parameterName, String(value)));
-      return;
-    }
-
-    parsedUrl.searchParams.set(parameterName, String(parameterValue));
-  });
-
-  return parsedUrl.toString();
-}
-
-function buildRequestHeaders(step) {
-  const requestHeaders = { ...(step.headers ?? {}) };
-
-  if (step.auth?.type === "basic") {
-    const username = step.auth.username ?? "";
-    const password = step.auth.password ?? "";
-    const encodedCredentials = Buffer.from(`${username}:${password}`, "utf8").toString("base64");
-
-    requestHeaders.Authorization = `Basic ${encodedCredentials}`;
-  }
-
-  return requestHeaders;
-}
-
-function buildRequestBody(step, requestHeaders) {
-  if (step.body === undefined) {
-    return undefined;
-  }
-
-  const hasJsonContentType = Object.keys(requestHeaders).some((headerName) => {
-    return headerName.toLowerCase() === "content-type";
-  });
-
-  if (typeof step.body === "string") {
-    return step.body;
-  }
-
-  if (!hasJsonContentType) {
-    requestHeaders["Content-Type"] = "application/json";
-  }
-
-  return JSON.stringify(step.body);
-}
-
 // A structured-syntax JSON media type such as application/vnd.api+json or application/hal+json.
 const JSON_SUFFIX_MEDIA_TYPE = /^[^;]*\+json\s*(;|$)/i;
 
@@ -126,6 +81,18 @@ async function parseResponseBody(response, { allowJsonSuffix = false } = {}) {
   return response.text();
 }
 
+function buildPageResult(response, requestUrl, responseBody, saved) {
+  return {
+    ok: response.ok,
+    status: response.status,
+    headers: collectResponseHeaders(response),
+    body: responseBody,
+    linkHeader: response.headers.get("link"),
+    url: response.url || requestUrl,
+    saved,
+  };
+}
+
 function collectResponseHeaders(response) {
   const responseHeaders = {};
   response.headers.forEach((headerValue, headerName) => {
@@ -135,11 +102,19 @@ function collectResponseHeaders(response) {
 }
 
 /**
- * Sends one request and returns { ok, status, headers, body, linkHeader, url }; `url` is the final
- * URL after redirects. Response secrets are registered before the HTTP check, so an error body is
+ * Sends one request and returns { ok, status, headers, body, linkHeader, url, saved }; `url` is the
+ * final URL after redirects. With `saveTarget`, an OK response is streamed to that file instead of
+ * being read (`body` is null and `saved` is { path, bytes }); an error response is read as usual and
+ * nothing is written. Response secrets are registered before the HTTP check, so an error body is
  * masked too. Throws on an HTTP error unless ignoreHttpErrors is set.
  */
-async function sendRequest(step, requestUrl, body, logInfo, { pageLabel = "", allowJsonSuffix = false } = {}) {
+async function sendRequest(
+  step,
+  requestUrl,
+  body,
+  logInfo,
+  { pageLabel = "", allowJsonSuffix = false, saveTarget = null } = {}
+) {
   const requestMethod = (step.method ?? "GET").toUpperCase();
   const requestHeaders = buildRequestHeaders(step);
   const requestBody = buildRequestBody({ ...step, body }, requestHeaders);
@@ -151,7 +126,7 @@ async function sendRequest(step, requestUrl, body, logInfo, { pageLabel = "", al
     headers: requestHeaders,
   };
 
-  if (requestBody !== undefined && !["GET", "HEAD", "OPTIONS"].includes(requestMethod)) {
+  if (requestBody !== undefined && !METHODS_WITHOUT_BODY.includes(requestMethod)) {
     requestOptions.body = requestBody;
   }
 
@@ -160,6 +135,13 @@ async function sendRequest(step, requestUrl, body, logInfo, { pageLabel = "", al
   }
 
   const response = await fetch(requestUrl, requestOptions);
+
+  if (saveTarget && response.ok) {
+    const saved = await saveResponseToFile(response, saveTarget);
+    logInfo(`Saved ${saved.bytes} bytes to ${saved.path}`);
+    return buildPageResult(response, requestUrl, null, saved);
+  }
+
   const responseBody = await parseResponseBody(response, { allowJsonSuffix });
 
   registerResponseSecrets(step, responseBody, logInfo);
@@ -173,14 +155,7 @@ async function sendRequest(step, requestUrl, body, logInfo, { pageLabel = "", al
     );
   }
 
-  return {
-    ok: response.ok,
-    status: response.status,
-    headers: collectResponseHeaders(response),
-    body: responseBody,
-    linkHeader: response.headers.get("link"),
-    url: response.url || requestUrl,
-  };
+  return buildPageResult(response, requestUrl, responseBody, null);
 }
 
 function createWarn(resources, logInfo) {
@@ -193,7 +168,20 @@ function createWarn(resources, logInfo) {
   };
 }
 
+/** With a save option, `body` is null after a save and the error body when nothing was saved. */
+function buildStoredValue(page, saveTarget) {
+  const storedValue = { status: page.status, headers: page.headers, body: page.body };
+
+  if (!saveTarget) {
+    return storedValue;
+  }
+
+  return { ...storedValue, path: saveTarget, bytes: page.saved?.bytes ?? 0, saved: page.saved !== null };
+}
+
 async function handleApiRequest(resources, step, logInfo, runtimeContext) {
+  // Resolved before the request, so a bad file name fails without a network call.
+  const saveTarget = resolveSaveTarget(step);
   const requestUrl = appendParamsToUrl(step.url, step.params);
   let storedValue;
 
@@ -209,8 +197,8 @@ async function handleApiRequest(resources, step, logInfo, runtimeContext) {
     logInfo(`Collected ${result.items.length} item(s) from ${result.pageCount} page(s) (${result.stopReason})`);
     storedValue = result;
   } else {
-    const page = await sendRequest(step, requestUrl, step.body, logInfo);
-    storedValue = { status: page.status, headers: page.headers, body: page.body };
+    const page = await sendRequest(step, requestUrl, step.body, logInfo, { saveTarget });
+    storedValue = buildStoredValue(page, saveTarget);
   }
 
   if (typeof step.storeAs === "string" && step.storeAs.length > 0) {

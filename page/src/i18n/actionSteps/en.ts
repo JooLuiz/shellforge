@@ -34,6 +34,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     },
     apiRequest: {
       summary: "HTTP request with optional response stored as { status, headers, body }.",
+      notes: "Send form-encoded data with form instead of body. Download the response to a file with saveTo (a full path) or saveToDir + fileName (a name from data, kept inside the folder); storeAs then also has path, bytes and saved, and body is null after a save.",
     },
     setVariable: { summary: "Store a resolved value into runtime context." },
     shell: {
@@ -94,6 +95,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     headers: "HTTP request headers",
     auth: "Basic auth: username and password keys",
     body: "JSON request body",
+    form: "apiRequest: fields sent as a form-encoded body (application/x-www-form-urlencoded), or one {{context.*}} placeholder holding them; use instead of body, needs a method with a body",
     storeAs: "Context variable name to store result",
     ignoreHttpErrors: "Continue on 4xx/5xx responses",
     source: "Value to store — supports interpolation",
@@ -113,6 +115,9 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     expression: "transform: one JavaScript expression that reads context (not interpolated)",
     timeoutMs: "transform: stop the expression after this many milliseconds (1–10000, default 1000)",
     secretPaths: "apiRequest: mask only these response body paths (requires secret: true)",
+    saveTo: "apiRequest: stream the response body to this file path (folders created, file overwritten; nothing written on an HTTP error)",
+    saveToDir: "apiRequest: folder to save the response body in, under fileName",
+    fileName: "apiRequest: file name inside saveToDir — a name only, without folders or \\ / : * ? \" < > |",
     paginate: "apiRequest: request every page and join the items into storeAs.items — type token (tokenPath, tokenParam, tokenIn query/body) or link (Link header rel=\"next\"), itemsPath, stopPath, maxPages (default 100), onMaxPages fail/stop",
     required: "Required argument names",
     optional: "getArguments: optional argument names; readFile: store null instead of failing when the file is missing",
