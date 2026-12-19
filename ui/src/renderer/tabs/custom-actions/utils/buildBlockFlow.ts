@@ -20,7 +20,7 @@ import {
   TRYCATCH_LANE_KEYS,
   computeColumnHeight,
 } from "./flowLayout";
-import { summarizeStep } from "./stepUtils";
+import { summarizeStep } from "./stepSummary";
 import { formatActionTypeLabel } from "./formatActionTypeLabel";
 import {
   lookupValidationSeverity,

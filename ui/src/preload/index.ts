@@ -62,6 +62,9 @@ const api: AppApi = {
   browserProfiles: {
     list: async () => ipcRenderer.invoke(IPC_CHANNELS.browserProfilesList),
   },
+  paths: {
+    protectedDeleteTargets: async () => ipcRenderer.invoke(IPC_CHANNELS.pathsProtectedDeleteTargets),
+  },
   theme: {
     set: async (theme: ThemeMode) => ipcRenderer.invoke(IPC_CHANNELS.themeSet, theme),
   },

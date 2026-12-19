@@ -5,6 +5,7 @@ import { controlFlowStepFields } from "./fields/controlFlowFields";
 import { dataStepFields } from "./fields/dataFields";
 import { fileStepFields } from "./fields/fileFields";
 import { integrationStepFields } from "./fields/integrationFields";
+import { pathStepFields } from "./fields/pathFields";
 
 export const STEP_FIELD_DEFINITIONS: Record<string, StepFieldDefinition[]> = {
   ...browserInteractionStepFields,
@@ -12,5 +13,6 @@ export const STEP_FIELD_DEFINITIONS: Record<string, StepFieldDefinition[]> = {
   ...controlFlowStepFields,
   ...integrationStepFields,
   ...fileStepFields,
+  ...pathStepFields,
   ...dataStepFields,
 };

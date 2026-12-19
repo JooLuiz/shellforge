@@ -28,6 +28,8 @@ const path = require("node:path");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { markNotRetryable } = require("../stepRetry");
+// Wrong path shape: retrying can't fix it. Lock/permission errors stay retryable (often temporary on Windows).
+const { PERMANENT_FILE_ERROR_CODES } = require("../fileErrorCodes");
 
 const ERROR_PREFIX = "[Action Runner] apiRequest saveTo:";
 const SAVE_KEYS = ["saveTo", "saveToDir", "fileName"];
@@ -38,11 +40,6 @@ const UNSAFE_NAME_CHARACTERS = /[/\\:*?"<>|\u0000-\u001f]/;
 // Windows device names, also with an extension or spaces before it ("NUL .txt"). Windows reads the
 // superscript digits ¹ ² ³ as digits, so "COM¹" is a device too; COM0/LPT0 are rejected to be safe.
 const RESERVED_WINDOWS_NAME = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(\..*)?$/i;
-
-// File errors that come back on every attempt (wrong path shape), so retrying can't fix them.
-// Permission and lock errors (EACCES, EPERM, EBUSY) stay retryable: on Windows they are often
-// temporary, e.g. an antivirus scan holding the file during the rename.
-const PERMANENT_FILE_ERROR_CODES = new Set(["ENOTDIR", "EISDIR", "ENAMETOOLONG", "EEXIST", "EINVAL"]);
 
 function notRetryableError(message) {
   return markNotRetryable(new Error(`${ERROR_PREFIX} ${message}`));

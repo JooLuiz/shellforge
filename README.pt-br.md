@@ -170,6 +170,11 @@ Valores suportados em `action` de cada passo:
 | `setVariable`     | `source`, `storeAs`                                             | `secret`                                                                                                                  |
 | `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
 | `readFile`        | `path`, `storeAs`                                               | `format`, `encoding`, `optional`, `secret`                                                                                |
+| `writeFile`       | `path`, `content`                                               | `backupIfExists`, `append`, `storeAs`                                                                                     |
+| `listPaths`       | `path`, `storeAs`                                               | `pattern`, `type`, `recursive`, `maxDepth`, `contains`, `caseSensitive`, `optional`                                       |
+| `copyPath`        | `from`, `to`                                                    | `exclude`, `overwrite`, `storeAs`                                                                                         |
+| `deletePath`      | `path` (caminho completo)                                       | `recursive`, `optional`, `storeAs`                                                                                        |
+| `createDir`       | `path`                                                          | `storeAs`                                                                                                                 |
 | `transform`       | `expression`, `storeAs`                                         | `timeoutMs` (1–10000, padrão 1000), `secret`                                                                              |
 | `getArguments`    | —                                                               | `required`, `optional`, `defaults`                                                                                        |
 | `invokeAction`    | `name`                                                          | `args`, `continueOnError`, `storeAs`                                                                                      |
@@ -180,7 +185,7 @@ Valores suportados em `action` de cada passo:
 
 Os sub-passos de `forEachElement` suportam todas as ações de browser mais uma allowlist explícita de ações não-browser: `wait`, `apiRequest` e `log`.
 
-`shell`, `apiRequest`, `readFile`, `writeFile`, `invokeAction`, `navigate`, `click`, `type`, `waitForPageState` e `setWebStorage` também aceitam `retry` (veja abaixo).
+`shell`, `apiRequest`, `readFile`, `writeFile`, `listPaths`, `copyPath`, `deletePath`, `createDir`, `invokeAction`, `navigate`, `click`, `type`, `waitForPageState` e `setWebStorage` também aceitam `retry` (veja abaixo).
 
 **Repetindo um passo.** Adicione `retry` para executar um passo de novo quando ele falhar, esperando entre as tentativas (como um script que repete até um arquivo ser liberado ou um serviço subir):
 
@@ -370,6 +375,30 @@ Defina `outputFormat` (junto com `storeAs`, que ele exige) para transformar o st
 
 ```json
 { "action": "readFile", "path": "C:\\data\\tickets.json", "format": "json", "storeAs": "tickets" }
+```
+
+**`writeFile`** grava `content` em `path` (objetos e arrays como JSON indentado), criando as pastas que faltam. `backupIfExists: true` renomeia um arquivo existente com um carimbo de data/hora antes; `storeAs` guarda o caminho do arquivo. Com `append: true` o conteúdo é adicionado ao fim do arquivo (criado se não existir) em vez de substituí-lo. Nenhuma quebra de linha é adicionada, então termine o conteúdo com `\n` em logs por linha. `append` não pode ser combinado com `backupIfExists`.
+
+```json
+{ "action": "writeFile", "path": "C:\\jira\\{{context.ticket}}\\STATUS.md", "content": "- {{context.stage}}\n", "append": true }
+```
+
+**Passos de caminho** (`listPaths`, `copyPath`, `deletePath`, `createDir`) substituem `mkdir`, `find`, `cp`/`rsync --exclude` e `rm -rf` em scripts. Eles funcionam com caminhos do Windows; caminhos do WSL (`/home/...`) ainda não são suportados, então mantenha esses em um passo `shell`. Os campos de caminho aceitam interpolação; prefira caminhos absolutos (caminhos relativos partem do diretório de trabalho). Os quatro aceitam `retry`, o que ajuda com arquivos bloqueados por outro programa; erros sobre a forma do caminho (um arquivo onde se espera uma pasta, copiar uma pasta para dentro dela mesma) falham na hora.
+
+- **`createDir`** cria `path` e as pastas pai que faltam. Uma pasta existente não é erro. `storeAs` guarda o caminho da pasta.
+- **`deletePath`** apaga um arquivo, uma pasta ou um link. `path` deve ser um caminho completo, com letra de unidade ou compartilhamento (`C:\...`, `\\servidor\compartilhamento\...`); `\tmp` é recusado porque o Windows o colocaria na unidade atual. Uma pasta com conteúdo precisa de `recursive: true`; sem isso o passo falha e nada é apagado. Um caminho inexistente falha o passo, a menos que `optional: true` (então é ignorado). Um link ou junction é removido como link: a pasta para a qual ele aponta nunca é tocada. Raízes de unidade e de compartilhamento (`C:\`, `\\servidor\compartilhamento`), sua pasta pessoal e as pastas acima dela (ex.: `C:\Users`) e as pastas Windows, Program Files e ProgramData são sempre recusadas; pastas dentro delas (ex.: um cache dentro da sua pasta pessoal) são permitidas. Nomes curtos (`C:\PROGRA~1`) e junctions no caminho são resolvidos antes dessa verificação. `storeAs` guarda `{ path, deleted, type }` (`type` é `file`, `dir`, `link`, ou `null` quando não havia nada).
+- **`copyPath`** copia o arquivo ou a pasta em `from` para o caminho exato `to` (como `cp -a from/. to/`: o conteúdo de uma pasta vai para dentro de `to`, criando-a e as pastas pai). `exclude` lista nomes ou padrões a ignorar em qualquer nível (ex.: `["node_modules", "*.log"]`; apenas nomes, sem diferenciar maiúsculas de minúsculas). Arquivos existentes são substituídos, a menos que `overwrite: false`, que falha o passo quando `to` já existe. As datas dos arquivos são mantidas, e links e junctions são copiados como links para o mesmo destino (o conteúdo deles não é copiado); um arquivo ou pasta real no destino nunca é substituído por um link. A cópia de uma pasta não é atômica: se falhar no meio, os arquivos já copiados ficam; por isso `overwrite: false` não pode ser combinado com `retry`. `storeAs` guarda o caminho de destino.
+- **`listPaths`** lista as entradas da pasta `path` cujo nome corresponde a `pattern` (`*` quaisquer caracteres, `?` um caractere; padrão `*`; sem diferenciar maiúsculas de minúsculas, a menos que `caseSensitive: true`) e as guarda em `storeAs` como uma lista de `{ path, name, type, relativePath }` (`path` é o caminho absoluto, `type` é `file` ou `dir`), ordenada por `relativePath`. `type` limita o resultado a `file` ou `dir` (padrão `any`). `recursive: true` também lista subpastas, até `maxDepth` níveis (1–100; 1 = apenas as entradas da própria pasta); links e junctions são listados mas não percorridos, e subpastas que não podem ser lidas são ignoradas. `contains` mantém apenas pastas que contêm diretamente aquele nome exato, ex.: `".git"` para encontrar repositórios (`.` e `..` são recusados: toda pasta os tem). Uma pasta inexistente falha o passo, a menos que `optional: true` (então `[]` é guardado).
+
+```json
+[
+  { "action": "listPaths", "path": "C:\\jira\\{{context.ticket}}\\attachments", "pattern": "*plan*.md", "type": "file", "optional": true, "storeAs": "plans" },
+  { "action": "ifElse", "left": "{{context.plans.0.path}}", "operator": "exists",
+    "then": [{ "action": "copyPath", "from": "{{context.plans.0.path}}", "to": "C:\\jira\\{{context.ticket}}\\IMPLEMENTATION_PLAN.md" }] },
+  { "action": "listPaths", "path": "C:\\Users\\me\\.cursor", "pattern": "statsig-cache.json*.tmp", "type": "file", "storeAs": "tempFiles" },
+  { "action": "forEach", "list": "{{context.tempFiles}}", "as": "tempFile",
+    "steps": [{ "action": "deletePath", "path": "{{context.tempFile.path}}", "optional": true }] }
+]
 ```
 
 **`transform`** avalia uma expressão JavaScript e armazena o resultado. Use para contar, mapear, filtrar, combinar ou remodelar dados de passos anteriores. A expressão lê `context`, uma cópia do contexto da ação (alterá-la não afeta outros passos), e os recursos padrão do JavaScript (`JSON`, `Math`, `Date`, `Intl`, `encodeURIComponent`, ...). Ela não tem acesso a `process`, `require`, `env`, arquivos ou rede; para usar um valor de env, guarde-o antes com `setVariable`. Para várias instruções, use uma arrow function chamada na hora: `(() => { const open = ...; return open.length; })()`. Um único `;` no final é permitido. A expressão **não** é interpolada: escreva `context.issues`, não `{{context.issues}}` (templates na expressão são rejeitados). Ela precisa terminar dentro de `timeoutMs` (padrão 1000 ms) e não pode ser assíncrona. O resultado é armazenado como dado JSON: datas viram strings ISO, `NaN` e `Infinity` viram `null` e campos `undefined` são removidos; retornar `undefined`, uma função, uma Promise, um `Map` ou um `Set` falha o passo (converta para array ou objeto). Erros de sintaxe são informados quando a configuração é validada. O resultado nunca é registrado no log, apenas o seu formato (por exemplo `array(12)`). Um valor calculado a partir de um segredo (por exemplo parte de um token) não é mascarado automaticamente; defina `secret: true` para mascarar o resultado. A expressão roda em um contexto `vm` isolado do Node.js, que protege o runner de erros, mas não é uma barreira de segurança: trate expressões como o resto da sua configuração.
@@ -674,6 +703,7 @@ O ShellForge é uma ferramenta de automação para usuários avançados. Vários
 - `as-admin`, `hidden` e passos `shell` do action-runner podem executar comandos arbitrários.
 - Passos `writeFile` podem criar ou sobrescrever arquivos em qualquer local onde sua conta tenha permissão de escrita.
 - Passos `readFile` podem ler qualquer arquivo que sua conta consiga ler e colocar o conteúdo no contexto da ação.
+- Passos `copyPath` e `deletePath` podem substituir ou apagar arquivos e pastas em que sua conta pode gravar. `deletePath` recusa raízes de unidade, sua pasta pessoal (e as pastas acima dela) e as principais pastas de sistema do Windows, mas qualquer coisa dentro delas pode ser apagada.
 - Expressões `transform` rodam em um contexto `vm` do Node.js sem acesso a `process`, arquivos ou rede, mas `vm` não é uma barreira de segurança: use apenas expressões em que você confia.
 - Ações personalizadas expostas na CLI via aliases no `$PROFILE` rodam da mesma forma que invocar o `action-runner` manualmente.
 - Perfis de navegador em `.shellforge-browser-profiles/` podem armazenar cookies e dados de sessão.

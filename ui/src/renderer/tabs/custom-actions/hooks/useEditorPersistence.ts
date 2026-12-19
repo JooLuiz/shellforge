@@ -4,6 +4,7 @@ import type {
   ActionConfig,
   AppConfig,
   CustomActionUiConfig,
+  ProtectedDeletePaths,
 } from "../../../../shared/types";
 import type {
   ActionEditorDraft,
@@ -27,6 +28,7 @@ interface UseEditorPersistenceInput {
   editorSaveStatus: EditSaveStatus;
   isSavingEditor: boolean;
   onSave: (nextConfig: AppConfig) => Promise<void>;
+  protectedDeletePaths: ProtectedDeletePaths | null;
   setEditorDraft: Dispatch<SetStateAction<ActionEditorDraft | null>>;
   setEditorErrorMessage: (message: string | null) => void;
   setEditorOriginalActionName: (actionName: string | null) => void;
@@ -50,6 +52,7 @@ export function useEditorPersistence({
   editorSaveStatus,
   isSavingEditor,
   onSave,
+  protectedDeletePaths,
   setEditorDraft,
   setEditorErrorMessage,
   setEditorOriginalActionName,
@@ -66,7 +69,7 @@ export function useEditorPersistence({
     setShowValidationFeedback(true);
     setEditorErrorMessage(null);
 
-    const validationIssues = validateActionEditorDraft(editorDraft, config);
+    const validationIssues = validateActionEditorDraft(editorDraft, config, protectedDeletePaths);
     if (
       hasBlockingEditorSaveIssues({
         draft: editorDraft,
@@ -179,6 +182,7 @@ export function useEditorPersistence({
     editorMode,
     editorOriginalActionName,
     onSave,
+    protectedDeletePaths,
     setEditorDraft,
     setEditorErrorMessage,
     setEditorOriginalActionName,

@@ -21,7 +21,7 @@ export function BooleanFieldBlock({
       {fieldDefinition.label}
       <FieldHint hint={fieldDefinition.hint} example={fieldDefinition.example} />
       <FieldSelect
-        value={fieldValue === true ? "true" : "false"}
+        value={(typeof fieldValue === "boolean" ? fieldValue : fieldDefinition.defaultBoolean === true) ? "true" : "false"}
         onChange={(event) =>
           updateSelectedStep((stepDraft) =>
             updateStepValue(stepDraft, fieldDefinition.key, fieldDefinition.type, event.target.value),

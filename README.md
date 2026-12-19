@@ -170,6 +170,11 @@ Supported step `action` values:
 | `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
 | `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
 | `readFile`        | `path`, `storeAs`                                              | `format`, `encoding`, `optional`, `secret`                                                                                 |
+| `writeFile`       | `path`, `content`                                              | `backupIfExists`, `append`, `storeAs`                                                                                      |
+| `listPaths`       | `path`, `storeAs`                                              | `pattern`, `type`, `recursive`, `maxDepth`, `contains`, `caseSensitive`, `optional`                                        |
+| `copyPath`        | `from`, `to`                                                   | `exclude`, `overwrite`, `storeAs`                                                                                          |
+| `deletePath`      | `path` (full path)                                             | `recursive`, `optional`, `storeAs`                                                                                         |
+| `createDir`       | `path`                                                         | `storeAs`                                                                                                                  |
 | `transform`       | `expression`, `storeAs`                                        | `timeoutMs` (1–10000, default 1000), `secret`                                                                              |
 | `getArguments`    | —                                                              | `required`, `optional`, `defaults`                                                                                         |
 | `invokeAction`    | `name`                                                         | `args`, `continueOnError`, `storeAs`                                                                                       |
@@ -180,7 +185,7 @@ Supported step `action` values:
 
 `forEachElement` sub-steps support all browser actions plus an explicit non-browser allowlist: `wait`, `apiRequest` and `log`.
 
-`shell`, `apiRequest`, `readFile`, `writeFile`, `invokeAction`, `navigate`, `click`, `type`, `waitForPageState` and `setWebStorage` also accept `retry` (see below).
+`shell`, `apiRequest`, `readFile`, `writeFile`, `listPaths`, `copyPath`, `deletePath`, `createDir`, `invokeAction`, `navigate`, `click`, `type`, `waitForPageState` and `setWebStorage` also accept `retry` (see below).
 
 **Retrying a step.** Add `retry` to run a step again when it fails, waiting between attempts (the way a script loops until a file is unlocked or a service is up):
 
@@ -370,6 +375,30 @@ Set `outputFormat` (together with `storeAs`, which it requires) to turn stdout i
 
 ```json
 { "action": "readFile", "path": "C:\\data\\tickets.json", "format": "json", "storeAs": "tickets" }
+```
+
+**`writeFile`** writes `content` to `path` (objects and arrays as indented JSON), creating missing folders. `backupIfExists: true` renames an existing file with a timestamp first; `storeAs` stores the file path. With `append: true` the content is added to the end of the file (created if missing) instead of replacing it. No newline is added, so end the content with `\n` for line-based logs. `append` can't be combined with `backupIfExists`.
+
+```json
+{ "action": "writeFile", "path": "C:\\jira\\{{context.ticket}}\\STATUS.md", "content": "- {{context.stage}}\n", "append": true }
+```
+
+**Path steps** (`listPaths`, `copyPath`, `deletePath`, `createDir`) replace `mkdir`, `find`, `cp`/`rsync --exclude` and `rm -rf` in scripts. They work on Windows paths; WSL paths (`/home/...`) are not supported yet, so keep those in a `shell` step. Path fields support interpolation; prefer absolute paths (relative paths resolve from the working directory). All four accept `retry`, which helps with files locked by another program; errors about the path's shape (a file where a folder is expected, copying a folder into itself) fail at once.
+
+- **`createDir`** creates `path` and any missing parent folders. An existing folder is fine. `storeAs` stores the folder path.
+- **`deletePath`** deletes a file, a folder or a link. `path` must be a full path with a drive letter or a share (`C:\...`, `\\server\share\...`); `\tmp` is refused because Windows would put it on the current drive. A folder with contents needs `recursive: true`; without it the step fails and nothing is deleted. A missing path fails the step unless `optional: true` (then it is skipped). A link or junction is removed as a link: the folder it points to is never touched. Drive and share roots (`C:\`, `\\server\share`), your home folder and the folders above it (e.g. `C:\Users`), and the Windows, Program Files and ProgramData folders are always refused; folders inside them (e.g. a cache under your home folder) are allowed. Short names (`C:\PROGRA~1`) and junctions in the path are resolved before this check. `storeAs` stores `{ path, deleted, type }` (`type` is `file`, `dir`, `link`, or `null` when nothing was there).
+- **`copyPath`** copies the file or folder at `from` to the exact path `to` (like `cp -a from/. to/`: a folder's contents go into `to`, creating it and its parents). `exclude` lists names or patterns to skip at any depth (e.g. `["node_modules", "*.log"]`; names only, matched case-insensitively). Existing files are replaced unless `overwrite: false`, which fails the step when `to` already exists. Timestamps are kept, and links and junctions are copied as links to the same target (their contents are not copied); a real file or folder in the destination is never replaced by a link. A folder copy is not atomic: if it fails halfway, the files copied so far stay; for that reason `overwrite: false` can't be combined with `retry`. `storeAs` stores the destination path.
+- **`listPaths`** lists the entries of the folder `path` whose name matches `pattern` (`*` any characters, `?` one character; default `*`; case-insensitive unless `caseSensitive: true`) and stores them in `storeAs` as a list of `{ path, name, type, relativePath }` (`path` is the absolute path, `type` is `file` or `dir`), sorted by `relativePath`. `type` limits the result to `file` or `dir` (default `any`). `recursive: true` also lists subfolders, up to `maxDepth` levels (1–100; 1 = only the folder's own entries); links and junctions are listed but not walked into, and subfolders that can't be read are skipped. `contains` keeps only folders that directly contain that exact name, e.g. `".git"` to find repositories (`.` and `..` are refused: every folder has them). A missing folder fails the step unless `optional: true` (then `[]` is stored).
+
+```json
+[
+  { "action": "listPaths", "path": "C:\\jira\\{{context.ticket}}\\attachments", "pattern": "*plan*.md", "type": "file", "optional": true, "storeAs": "plans" },
+  { "action": "ifElse", "left": "{{context.plans.0.path}}", "operator": "exists",
+    "then": [{ "action": "copyPath", "from": "{{context.plans.0.path}}", "to": "C:\\jira\\{{context.ticket}}\\IMPLEMENTATION_PLAN.md" }] },
+  { "action": "listPaths", "path": "C:\\Users\\me\\.cursor", "pattern": "statsig-cache.json*.tmp", "type": "file", "storeAs": "tempFiles" },
+  { "action": "forEach", "list": "{{context.tempFiles}}", "as": "tempFile",
+    "steps": [{ "action": "deletePath", "path": "{{context.tempFile.path}}", "optional": true }] }
+]
 ```
 
 **`transform`** evaluates one JavaScript expression and stores its result. Use it to count, map, filter, combine or reshape data from earlier steps. The expression reads `context`, a copy of the action context (changing it does not affect other steps), and the standard JavaScript built-ins (`JSON`, `Math`, `Date`, `Intl`, `encodeURIComponent`, ...). It has no access to `process`, `require`, `env`, files or the network; to use an env value, store it with `setVariable` first. For several statements, use an arrow function that you call immediately: `(() => { const open = ...; return open.length; })()`. A single trailing `;` is allowed. The expression is **not** interpolated: write `context.issues`, not `{{context.issues}}` (templates in the expression are rejected). It must finish within `timeoutMs` (default 1000 ms) and must not be async. The result is stored as JSON data: dates become ISO strings, `NaN` and `Infinity` become `null` and `undefined` fields are dropped; returning `undefined`, a function, a Promise, a `Map` or a `Set` fails the step (convert them to an array or object). Syntax errors are reported when the config is validated. The result is never logged, only its shape (for example `array(12)`). A value computed from a secret (for example part of a token) is not masked automatically; set `secret: true` to mask the result. The expression runs in an isolated Node.js `vm` context, which keeps mistakes away from the runner but is not a security boundary: treat expressions like the rest of your config.
@@ -671,6 +700,7 @@ ShellForge is a power-user automation tool. Several features run with your Windo
 - `as-admin`, `hidden`, and action-runner `shell` steps can execute arbitrary commands.
 - `writeFile` steps can create or overwrite files anywhere your account can write.
 - `readFile` steps can read any file your account can read and place its content in the action context.
+- `copyPath` and `deletePath` steps can replace or delete files and folders your account can write. `deletePath` refuses drive roots, your home folder (and the folders above it) and the main Windows system folders, but anything inside them can be deleted.
 - `transform` expressions run in a Node.js `vm` context without access to `process`, files or the network, but `vm` is not a security boundary: only use expressions you trust.
 - Custom actions exposed on the CLI through `$PROFILE` aliases run the same way as invoking `action-runner` manually.
 - Browser profiles under `.shellforge-browser-profiles/` may store session cookies and site data.

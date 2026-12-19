@@ -164,3 +164,32 @@ test("writeFile overwrites existing file without backup when backupIfExists is f
     deleteFileIfExists(filePath);
   }
 });
+
+test("writeFile with append adds content to an existing file without a separator", async () => {
+  const filePath = buildTempPath("append-test.md");
+  const logMessages = [];
+
+  fs.writeFileSync(filePath, "line 1\n", "utf8");
+
+  try {
+    const step = { path: filePath, content: "line 2\n", append: true };
+    await handleWriteFile({}, step, (message) => logMessages.push(message), {});
+
+    assert.equal(fs.readFileSync(filePath, "utf8"), "line 1\nline 2\n");
+    assert.ok(logMessages.some((message) => message.startsWith("Appended 7 chars to ")));
+  } finally {
+    deleteFileIfExists(filePath);
+  }
+});
+
+test("writeFile with append creates a missing file and its parent folders", async () => {
+  const folderPath = buildTempPath("append-folder");
+  const filePath = path.join(folderPath, "nested", "STATUS.md");
+
+  try {
+    await handleWriteFile({}, { path: filePath, content: { stage: "plan_ready" }, append: true }, noopLogInfo, {});
+    assert.equal(fs.readFileSync(filePath, "utf8"), JSON.stringify({ stage: "plan_ready" }, null, 2));
+  } finally {
+    fs.rmSync(folderPath, { recursive: true, force: true });
+  }
+});

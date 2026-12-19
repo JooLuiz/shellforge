@@ -47,6 +47,13 @@ const { validateTemplateDefaults } = require("./templateDefaultValidator");
 const { validateRetry } = require("./retryValidator");
 const { validatePaginate } = require("./apiPaginateValidator");
 const { validateApiRequestStep } = require("./apiRequestValidator");
+const {
+  validateWriteFileStep,
+  validateCreateDirStep,
+  validateDeletePathStep,
+  validateCopyPathStep,
+} = require("./pathStepValidators");
+const { validateListPathsStep } = require("./listPathsValidator");
 
 const LEGACY_FIELDS = [
   "url",
@@ -77,6 +84,10 @@ const STEP_REQUIRED_FIELDS = {
   ifElse: ["then"],
   writeFile: ["path", "content"],
   readFile: ["path", "storeAs"],
+  listPaths: ["path", "storeAs"],
+  copyPath: ["from", "to"],
+  deletePath: ["path"],
+  createDir: ["path"],
   transform: ["expression", "storeAs"],
   fail: [],
   log: ["message"],
@@ -98,7 +109,7 @@ function validateStep(step, actionName, stepIndex) {
       formatStepError(
         actionName,
         stepIndex,
-        `unknown action "${step.action}". Supported: navigate, type, click, wait, waitForPageState, setWebStorage, closeBrowser, forEachElement, forEach, apiRequest, setVariable, shell, getArguments, invokeAction, tryCatch, ifElse, writeFile, readFile, transform, fail, log`
+        `unknown action "${step.action}". Supported: navigate, type, click, wait, waitForPageState, setWebStorage, closeBrowser, forEachElement, forEach, apiRequest, setVariable, shell, getArguments, invokeAction, tryCatch, ifElse, writeFile, readFile, listPaths, copyPath, deletePath, createDir, transform, fail, log`
       )
     );
   }
@@ -143,6 +154,26 @@ function validateStep(step, actionName, stepIndex) {
 
   if (step.action === "readFile") {
     validateReadFileStep(step, actionName, stepIndex);
+  }
+
+  if (step.action === "writeFile") {
+    validateWriteFileStep(step, actionName, stepIndex);
+  }
+
+  if (step.action === "listPaths") {
+    validateListPathsStep(step, actionName, stepIndex);
+  }
+
+  if (step.action === "copyPath") {
+    validateCopyPathStep(step, actionName, stepIndex);
+  }
+
+  if (step.action === "deletePath") {
+    validateDeletePathStep(step, actionName, stepIndex);
+  }
+
+  if (step.action === "createDir") {
+    validateCreateDirStep(step, actionName, stepIndex);
   }
 
   if (step.action === "transform") {
