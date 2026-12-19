@@ -166,7 +166,7 @@ Supported step `action` values:
 | `closeBrowser`    | —                                                              | —                                                                                                                          |
 | `forEachElement`  | `selector`, `steps`                                            | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                       |
 | `forEach`         | `steps` and exactly one of `list` or `count`                   | `as`, `continueOnError`, `storeFailuresAs`                                                                                 |
-| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate` |
+| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName` |
 | `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
 | `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
 | `readFile`        | `path`, `storeAs`                                              | `format`, `encoding`, `optional`, `secret`                                                                                 |
@@ -236,6 +236,36 @@ Supported step `action` values:
 - A page that isn't JSON, a missing or non-list `itemsPath`, or a next token or link that was already requested fails the step (a token you already send in `params` or `body` counts as requested). JSON media types ending in `+json` (e.g. `application/vnd.api+json`) are parsed when paginating. In `link` mode, a next link on another origin (scheme, host and port) than the first request, or the origin it was redirected to, fails the step, so your auth headers are never sent to another host; relative links are resolved against the URL the page was finally served from.
 - `headers`, `auth` and `body` are sent on every page, and so are `params` in `token` mode (in `link` mode the next URL is used as-is, since it already carries them). `timeout` applies to each page. `secret` and `secretPaths` apply to every page's body. With `retry`, a failed page starts the whole pagination again from the first page; errors that would repeat on every attempt (`maxPages` with `onMaxPages: "fail"`, a next link on another origin, a repeated token or link, a bad token or items list) fail at once without retries. `paginate` must be written as plain text and numbers (no templates).
 
+**Sending form data.** Use `form` instead of `body` for endpoints that expect `application/x-www-form-urlencoded`, such as an OAuth token refresh:
+
+```json
+{ "action": "apiRequest", "method": "POST", "url": "https://oauth2.googleapis.com/token",
+  "form": { "client_id": "{{env.GOOGLE_CLIENT_ID}}", "client_secret": "{{env.GOOGLE_CLIENT_SECRET}}",
+            "refresh_token": "{{env.GOOGLE_REFRESH_TOKEN}}", "grant_type": "refresh_token" },
+  "storeAs": "auth", "secret": true, "secretPaths": ["access_token"] }
+```
+
+- Values can be text, numbers, `true`/`false` or a list (the field is sent once per entry), and support templates. `form` can also be one placeholder, e.g. `"form": "{{context.oauthForm}}"`, holding an object built in an earlier step; its fields are checked when the step runs.
+- The `Content-Type` header is set to `application/x-www-form-urlencoded`. If `headers` sets a `Content-Type`, it must be that type (parameters such as `; charset=UTF-8` are fine); any other type fails the step, when the config loads or, for a templated header, when the step runs.
+- `form` can't be used with `body`, and needs a method that sends a body (not `GET`, `HEAD` or `OPTIONS`). An empty `form` (`{}`) is ignored.
+- With `paginate`, the form is sent on every page; send the token in the query (`tokenIn: "query"`, the default), since `tokenIn: "body"` needs a JSON `body`.
+
+**Downloading files.** Use `saveTo` (a full file path) to stream the response body to a file instead of storing it in context. When the file name comes from data (for example an attachment name returned by an API), use `saveToDir` + `fileName` instead, so the name can't point outside the folder:
+
+```json
+{ "action": "forEach", "list": "{{context.ticket.body.fields.attachment}}", "as": "att", "steps": [
+  { "action": "apiRequest", "url": "{{context.att.content}}",
+    "auth": { "type": "basic", "username": "{{env.JIRA_EMAIL}}", "password": "{{env.JIRA_TOKEN}}" },
+    "saveToDir": "C:/work/{{context.ticketKey}}/attachments", "fileName": "{{context.att.filename}}",
+    "retry": { "times": 2 } } ] }
+```
+
+- The body is written to a temporary `.part` file in the same folder and renamed when complete, so a failed or timed-out download never leaves a half-written file (an existing file keeps its old content). Parent folders are created, and an existing file is overwritten.
+- `fileName` must be a name only: no folders, no `\ / : * ? " < > |` or control characters, no trailing dot or space, and not a Windows device name (`CON`, `NUL`, `CONIN$`, `COM1`, `COM¹`, ..., also with an extension). An unsafe name fails the step before the request is sent, and is not retried. A name without templates is checked when the config loads.
+- `storeAs` holds `{ status, headers, body, path, bytes, saved }`: after a save, `body` is `null`, `saved` is `true` and `bytes` is the file size. An HTTP error fails the step and writes nothing; with `ignoreHttpErrors: true`, `saved` is `false` and `body` holds the error response.
+- Use exactly one of `saveTo` or `saveToDir` + `fileName`. They can't be used with `paginate` or `HEAD`. `timeout` covers the whole download. `secret`/`secretPaths` don't apply to the saved file; they mask the error body that is stored (with `ignoreHttpErrors`) or reported when nothing is saved.
+- A file error is reported as `[Action Runner] apiRequest saveTo: can't write "<path>": <error>`. Errors that would repeat on every attempt (`ENOTDIR`, `EISDIR`, `ENAMETOOLONG`, `EEXIST`, `EINVAL`, e.g. a folder in the path that is a file) are not retried; permission and lock errors (`EACCES`, `EPERM`, `EBUSY`) and network errors still are.
+
 **`setWebStorage`** injects data into the browser's web storage or cookies. This is useful for pre-authenticating sessions that require complex login flows (e.g. OTP codes). Values that are objects or arrays are automatically `JSON.stringify`-ed before being stored. Cookies use Puppeteer's native `page.setCookie()` format.
 
 Example:
@@ -256,7 +286,7 @@ Example:
 
 **`closeBrowser`** gracefully closes the browser instance. Typically used as the last step in an action.
 
-**`apiRequest`** calls HTTP endpoints directly. You can persist response data into runtime context with `storeAs`, then reuse it in later steps. The stored value is always an object with three keys: `status` (HTTP status code), `headers` (response headers), and `body` (parsed JSON or raw text). For example, `{{context.apiResponse.body.id}}` reads the `id` field from the response body, and `{{context.apiResponse.status}}` reads the status code.
+**`apiRequest`** calls HTTP endpoints directly. You can persist response data into runtime context with `storeAs`, then reuse it in later steps. The stored value is always an object with three keys: `status` (HTTP status code), `headers` (response headers), and `body` (parsed JSON or raw text); `paginate` adds `items`, `pageCount` and `stopReason`, and `saveTo`/`saveToDir` add `path`, `bytes` and `saved`. For example, `{{context.apiResponse.body.id}}` reads the `id` field from the response body, and `{{context.apiResponse.status}}` reads the status code.
 
 **`wait`** is a generic delay that pauses the action for `ms` milliseconds. It has no browser dependency, so it can be used safely between non-browser steps (for example, to rate-limit between `apiRequest`s inside a `forEach`, or to give a backgrounded `shell` process time to start before probing it). It is also allowed inside `forEachElement` sub-steps.
 

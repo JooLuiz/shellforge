@@ -31,8 +31,7 @@ const {
   ON_MAX_PAGES_VALUES,
   MAX_PAGES_LIMIT,
 } = require("./handlers/apiPagination");
-
-const METHODS_WITHOUT_BODY = ["GET", "HEAD", "OPTIONS"];
+const { METHODS_WITHOUT_BODY, hasFormConfig } = require("./handlers/apiRequestBuild");
 const PATH_KEYS = ["tokenPath", "tokenParam", "itemsPath", "stopPath"];
 
 function isPlainObject(value) {
@@ -72,6 +71,10 @@ function findTokenIssue(step, paginate) {
   }
 
   if (paginate.tokenIn === "body") {
+    if (hasFormConfig(step)) {
+      return '"paginate.tokenIn": "body" can\'t be used with "form"; send the token in the query ("tokenIn": "query")';
+    }
+
     const method = (typeof step.method === "string" ? step.method : "GET").toUpperCase();
     if (METHODS_WITHOUT_BODY.includes(method)) {
       return `"paginate.tokenIn": "body" requires a method that sends a body (not ${METHODS_WITHOUT_BODY.join(", ")})`;

@@ -10,6 +10,7 @@ import {
   TOKEN_IN_VALUES,
   TOKEN_ONLY_KEYS,
 } from "../constants/pagination";
+import { hasFormConfig, METHODS_WITHOUT_BODY } from "./apiFormStepValidation";
 import { isRecord } from "./stepUtils";
 
 // Mirrors commands/action-runner/apiPaginateValidator.js: one issue at a time, in the same order.
@@ -20,8 +21,6 @@ interface PaginateIssue {
   fieldKey: string;
   message: string;
 }
-
-const METHODS_WITHOUT_BODY = ["GET", "HEAD", "OPTIONS"];
 
 const issueFor = (fieldKey: string, message: string): PaginateIssue => ({ fieldKey, message });
 const includes = (values: readonly string[], value: unknown): boolean =>
@@ -60,6 +59,10 @@ function findTokenIssue(step: ActionStep, paginate: Record<string, unknown>): Pa
   }
 
   if (paginate.tokenIn === "body") {
+    if (hasFormConfig(step)) {
+      return issueFor("paginate.tokenIn", "Sending the token in the body can't be used with Form fields; send it in the query.");
+    }
+
     const method = (typeof step.method === "string" ? step.method : "GET").toUpperCase();
     if (METHODS_WITHOUT_BODY.includes(method)) {
       return issueFor("paginate.tokenIn", `Sending the token in the body needs a method with a body (not ${METHODS_WITHOUT_BODY.join(", ")}).`);

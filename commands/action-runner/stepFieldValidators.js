@@ -74,23 +74,6 @@ function validateSetWebStorageStep(step, actionName, stepIndex) {
   }
 }
 
-function validateApiRequestStep(step, actionName, stepIndex) {
-  if (step.auth?.type === "basic") {
-    const hasUsername = typeof step.auth.username === "string" && step.auth.username.length > 0;
-    const hasPassword = typeof step.auth.password === "string" && step.auth.password.length > 0;
-
-    if (!hasUsername || !hasPassword) {
-      throw new Error(
-        formatStepError(
-          actionName,
-          stepIndex,
-          'apiRequest with auth.type "basic" requires "auth.username" and "auth.password"'
-        )
-      );
-    }
-  }
-}
-
 function validateShellStep(step, actionName, stepIndex) {
   const hasCommand = typeof step.command === "string" && step.command.length > 0;
   const hasCommands = Array.isArray(step.commands) && step.commands.length > 0;
@@ -256,7 +239,6 @@ module.exports = {
   validateWaitStep,
   validateWaitForPageStateStep,
   validateSetWebStorageStep,
-  validateApiRequestStep,
   validateShellStep,
   validateReadFileStep,
   validateGetArgumentsStep,

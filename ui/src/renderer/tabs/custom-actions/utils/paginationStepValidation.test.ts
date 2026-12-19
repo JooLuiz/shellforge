@@ -50,5 +50,8 @@ describe("paginate step validation", () => {
   it("requires a body method and a JSON object body when the token goes in the body", () => {
     expect(issueOf({ ...TOKEN, tokenIn: "body" }, { body: { a: 1 } })?.message).toMatch(/method with a body/);
     expect(issueOf({ ...TOKEN, tokenIn: "body" }, { method: "POST" })?.message).toMatch(/Body \(JSON\) to be an object/);
+    expect(issueOf({ ...TOKEN, tokenIn: "body" }, { method: "POST", form: { q: "x" } })?.message).toMatch(/can't be used with Form fields; send it in the query/);
+    expect(issueOf({ ...TOKEN, tokenIn: "body" }, { method: "POST", form: "{{context.f}}" })?.message).toMatch(/can't be used with Form fields/);
+    expect(issueOf({ ...TOKEN }, { method: "POST", form: { q: "x" } })).toBeNull();
   });
 });

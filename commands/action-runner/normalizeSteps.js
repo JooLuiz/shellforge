@@ -26,7 +26,6 @@ const {
   validateWaitStep,
   validateWaitForPageStateStep,
   validateSetWebStorageStep,
-  validateApiRequestStep,
   validateShellStep,
   validateReadFileStep,
   validateGetArgumentsStep,
@@ -47,6 +46,7 @@ const { validateTransformStep } = require("./transformStepValidator");
 const { validateTemplateDefaults } = require("./templateDefaultValidator");
 const { validateRetry } = require("./retryValidator");
 const { validatePaginate } = require("./apiPaginateValidator");
+const { validateApiRequestStep } = require("./apiRequestValidator");
 
 const LEGACY_FIELDS = [
   "url",

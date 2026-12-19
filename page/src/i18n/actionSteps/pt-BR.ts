@@ -39,6 +39,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     },
     apiRequest: {
       summary: "Requisição HTTP com resposta opcional em { status, headers, body }.",
+      notes: "Envie dados de formulário com form em vez de body. Baixe a resposta para um arquivo com saveTo (caminho completo) ou saveToDir + fileName (nome vindo dos dados, mantido dentro da pasta); o storeAs então também tem path, bytes e saved, e body fica null depois de salvar.",
     },
     setVariable: { summary: "Armazena valor resolvido no contexto de execução." },
     shell: {
@@ -101,6 +102,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     headers: "Cabeçalhos HTTP",
     auth: "Basic auth: chaves username e password",
     body: "Corpo JSON da requisição",
+    form: "apiRequest: campos enviados como corpo de formulário (application/x-www-form-urlencoded), ou um único placeholder {{context.*}} com eles; use em vez de body, requer um método com corpo",
     storeAs: "Nome da variável de contexto para armazenar resultado",
     ignoreHttpErrors: "Continuar em respostas 4xx/5xx",
     source: "Valor a armazenar — suporta interpolação",
@@ -120,6 +122,9 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     expression: "transform: uma expressão JavaScript que lê context (não é interpolada)",
     timeoutMs: "transform: interrompe a expressão após estes milissegundos (1–10000, padrão 1000)",
     secretPaths: "apiRequest: mascara apenas estes caminhos do corpo da resposta (requer secret: true)",
+    saveTo: "apiRequest: grava o corpo da resposta neste caminho de arquivo (cria as pastas e sobrescreve o arquivo; nada é gravado em erro HTTP)",
+    saveToDir: "apiRequest: pasta onde salvar o corpo da resposta, com o nome em fileName",
+    fileName: "apiRequest: nome do arquivo dentro de saveToDir — apenas o nome, sem pastas nem \\ / : * ? \" < > |",
     paginate: "apiRequest: pede todas as páginas e junta os itens em storeAs.items — type token (tokenPath, tokenParam, tokenIn query/body) ou link (header Link rel=\"next\"), itemsPath, stopPath, maxPages (padrão 100), onMaxPages fail/stop",
     required: "Nomes de argumentos obrigatórios",
     optional: "getArguments: nomes de argumentos opcionais; readFile: armazena null em vez de falhar quando o arquivo não existe",
