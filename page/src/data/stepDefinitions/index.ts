@@ -1,6 +1,7 @@
 import { browserStepDefinitions } from "./browserSteps";
 import { controlFlowStepDefinitions } from "./controlFlowSteps";
 import { coreStepDefinitions } from "./coreSteps";
+import { pathStepDefinitions } from "./pathSteps";
 import type { StepDocEntry, StepFieldDoc } from "./types";
 
 export type { StepDocEntry, StepFieldDoc, FieldRequirement } from "./types";
@@ -13,6 +14,10 @@ const RETRY_ACTIONS = new Set([
   "apiRequest",
   "readFile",
   "writeFile",
+  "listPaths",
+  "copyPath",
+  "deletePath",
+  "createDir",
   "invokeAction",
   "navigate",
   "click",
@@ -36,6 +41,7 @@ function withRetryField(entry: StepDocEntry): StepDocEntry {
 export const STEP_DEFINITIONS: StepDocEntry[] = [
   ...browserStepDefinitions,
   ...coreStepDefinitions,
+  ...pathStepDefinitions,
   ...controlFlowStepDefinitions,
 ].map(withRetryField);
 

@@ -41,6 +41,8 @@ export interface StepFieldDefinition {
   multiline?: boolean;
   /** Empty input removes the key instead of storing "" or 0 (for optional fields). */
   removeWhenEmpty?: boolean;
+  /** For boolean fields: the value the runner uses when the key is unset (default false). */
+  defaultBoolean?: boolean;
 }
 
 export interface ActionEditorDraft {

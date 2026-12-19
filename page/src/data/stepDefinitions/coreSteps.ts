@@ -67,6 +67,7 @@ export const coreStepDefinitions: StepDocEntry[] = [
       { key: "path", type: "string", required: "yes", interpolation: true, example: "C:\\\\output\\\\report.txt" },
       { key: "content", type: "string", required: "yes", interpolation: true, example: "Hello {{context.name}}" },
       { key: "backupIfExists", type: "boolean", required: "no", interpolation: false },
+      { key: "append", type: "boolean", required: "no", interpolation: false },
       { key: "storeAs", type: "string", required: "no", interpolation: false, example: "reportPath" },
     ],
     exampleJson: `{ "action": "writeFile", "path": "C:\\\\output\\\\task.json", "content": "{{context.taskDetails}}" }`,

@@ -13,7 +13,7 @@ import {
   computeBlockGroupHeight,
   computeBlockGroupWidth,
 } from "./flowLayout";
-import { summarizeStep } from "./stepUtils";
+import { summarizeStep } from "./stepSummary";
 import {
   lookupValidationSeverity,
   type FlowValidationSeverity,

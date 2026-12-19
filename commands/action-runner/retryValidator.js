@@ -65,7 +65,7 @@ function findRetryIssue(step) {
     return `"retry.backoff" must be one of: ${RETRY_BACKOFFS.join(", ")}`;
   }
 
-  return findMaxDelayIssue(retry) ?? findInvokeActionIssue(step);
+  return findMaxDelayIssue(retry) ?? findInvokeActionIssue(step) ?? findCopyPathIssue(step);
 }
 
 function findMaxDelayIssue(retry) {
@@ -88,6 +88,15 @@ function findMaxDelayIssue(retry) {
 function findInvokeActionIssue(step) {
   if (step.action === "invokeAction" && step.continueOnError === true) {
     return 'invokeAction can\'t use "retry" with "continueOnError": true (the failure is ignored, so it is never retried)';
+  }
+
+  return null;
+}
+
+// A folder copy is not atomic: after a partial first attempt every retry would fail on "destination exists".
+function findCopyPathIssue(step) {
+  if (step.action === "copyPath" && step.overwrite === false) {
+    return 'copyPath can\'t use "retry" with "overwrite": false (a partial first attempt would make every retry fail)';
   }
 
   return null;

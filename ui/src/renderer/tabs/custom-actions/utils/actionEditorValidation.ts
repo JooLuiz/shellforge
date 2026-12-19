@@ -1,4 +1,4 @@
-import type { ActionConfig, ActionStep, AppConfig, StepPath } from "../../../../shared/types";
+import type { ActionConfig, ActionStep, AppConfig, ProtectedDeletePaths, StepPath } from "../../../../shared/types";
 import { STEP_FIELD_DEFINITIONS } from "../constants";
 import type { ActionEditorDraft } from "../types";
 import { collectRequiredArgs } from "./actionConfigUtils";
@@ -17,6 +17,7 @@ import { validateForEachStepFields } from "./forEachStepValidation";
 import { validateIfElseStepFields } from "./ifElseStepValidation";
 import { validateRetryStepFields } from "./retryStepValidation";
 import { validatePaginationStepFields } from "./paginationStepValidation";
+import { validatePathStepFields } from "./pathStepValidation";
 
 export interface ActionEditorValidationIssue {
   stepPath: StepPath;
@@ -163,6 +164,7 @@ function validateSelfInvocation(
 export function validateActionEditorDraft(
   draft: ActionEditorDraft,
   config: AppConfig,
+  protectedDeletePaths?: ProtectedDeletePaths | null,
 ): ActionEditorValidationIssue[] {
   const rootSteps = getActionSteps(draft.actionConfig);
   const stepsWithPaths = collectStepsWithPaths(rootSteps, [], "steps");
@@ -176,6 +178,7 @@ export function validateActionEditorDraft(
     issues.push(...validateSelfInvocation(step, path, draft, config, rootSteps));
     issues.push(...validateRetryStepFields(step, path));
     issues.push(...validatePaginationStepFields(step, path));
+    issues.push(...validatePathStepFields(step, path, protectedDeletePaths));
 
     if (step.action === "invokeAction") {
       issues.push(...validateInvokeActionArgs(step, path, config.actionRunner));

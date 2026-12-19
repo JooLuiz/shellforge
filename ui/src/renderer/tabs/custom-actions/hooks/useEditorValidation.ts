@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { validateContextReferences } from "../../../../shared/contextVars";
-import type { AppConfig } from "../../../../shared/types";
+import type { AppConfig, ProtectedDeletePaths } from "../../../../shared/types";
 import type { ActionEditorDraft, EditorMode, StepPath } from "../types";
 import { validateActionEditorDraft } from "../utils/actionEditorValidation";
 import {
@@ -21,6 +21,7 @@ interface UseEditorValidationInput {
   editorErrorMessage: string | null;
   editorMode: EditorMode;
   editorOriginalActionName: string | null;
+  protectedDeletePaths: ProtectedDeletePaths | null;
   selectedStepPath: StepPath | null;
   showValidationFeedback: boolean;
 }
@@ -41,6 +42,7 @@ export function useEditorValidation({
   editorErrorMessage,
   editorMode,
   editorOriginalActionName,
+  protectedDeletePaths,
   selectedStepPath,
   showValidationFeedback,
 }: UseEditorValidationInput): UseEditorValidationResult {
@@ -53,8 +55,8 @@ export function useEditorValidation({
     if (!editorDraft) {
       return [];
     }
-    return validateActionEditorDraft(editorDraft, config);
-  }, [config, editorDraft]);
+    return validateActionEditorDraft(editorDraft, config, protectedDeletePaths);
+  }, [config, editorDraft, protectedDeletePaths]);
 
   const stepValidationSeverityByKey = useMemo(
     () =>

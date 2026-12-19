@@ -497,6 +497,52 @@
           ]
         }
       ]
+    },
+    "prepare-ticket-workspace": {
+      "steps": [
+        {
+          "action": "getArguments",
+          "required": ["ticket"]
+        },
+        {
+          "action": "createDir",
+          "path": "C:\\workspaces\\{{context.ticket}}",
+          "storeAs": "workspace"
+        },
+        {
+          "action": "listPaths",
+          "path": "C:\\templates",
+          "type": "dir",
+          "contains": ".git",
+          "storeAs": "repos"
+        },
+        {
+          "action": "forEach",
+          "list": "{{context.repos}}",
+          "as": "repo",
+          "steps": [
+            {
+              "action": "copyPath",
+              "from": "{{context.repo.path}}",
+              "to": "{{context.workspace}}\\{{context.repo.name}}",
+              "exclude": ["node_modules"],
+              "retry": { "times": 2, "delayMs": 2000 }
+            }
+          ]
+        },
+        {
+          "action": "deletePath",
+          "path": "{{context.workspace}}\\tmp",
+          "recursive": true,
+          "optional": true
+        },
+        {
+          "action": "writeFile",
+          "path": "{{context.workspace}}\\STATUS.md",
+          "content": "- workspace ready ({{context.repos.length}} repo(s))\n",
+          "append": true
+        }
+      ]
     }
   }
 }

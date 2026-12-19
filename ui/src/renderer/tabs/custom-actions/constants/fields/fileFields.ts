@@ -25,6 +25,12 @@ export const fileStepFields: Record<string, StepFieldDefinition[]> = {
       hint: "Rename the existing file with a timestamp suffix before overwriting",
     },
     {
+      key: "append",
+      label: "Append to file",
+      type: "boolean",
+      hint: "Add the content to the end of the file instead of replacing it (no newline is added). Can't be combined with Backup if exists",
+    },
+    {
       key: "storeAs",
       label: "Store as",
       type: "string",

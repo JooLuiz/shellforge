@@ -25,6 +25,7 @@ import { useEditorPersistence } from "./useEditorPersistence";
 import { useEditorValidation } from "./useEditorValidation";
 import { useFlowGraph } from "./useFlowGraph";
 import { useFlowScope } from "./useFlowScope";
+import { useProtectedDeletePaths } from "./useProtectedDeletePaths";
 import { useSelectedStep } from "./useSelectedStep";
 
 interface UseActionEditorInput {
@@ -86,6 +87,7 @@ export function useActionEditor({
   const [isSavingEditor, setIsSavingEditor] = useState(false);
   const [lastSavedSnapshot, setLastSavedSnapshot] = useState("");
   const [editorErrorMessage, setEditorErrorMessage] = useState<string | null>(null);
+  const protectedDeletePaths = useProtectedDeletePaths();
   const [jsonDraftByFieldId, setJsonDraftByFieldId] = useState<Record<string, string>>({});
   const [jsonErrorByFieldId, setJsonErrorByFieldId] = useState<Record<string, string>>({});
   const [showValidationFeedback, setShowValidationFeedback] = useState(false);
@@ -126,6 +128,7 @@ export function useActionEditor({
     editorErrorMessage,
     editorMode,
     editorOriginalActionName,
+    protectedDeletePaths,
     selectedStepPath,
     showValidationFeedback,
   });
@@ -180,6 +183,7 @@ export function useActionEditor({
     editorSaveStatus,
     isSavingEditor,
     onSave,
+    protectedDeletePaths,
     setEditorDraft,
     setEditorErrorMessage,
     setEditorOriginalActionName,
