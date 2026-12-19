@@ -16,12 +16,13 @@
 
 /**
  * Role: Executes HTTP API requests and stores response data in runtime context.
- * Not in this file: Template interpolation and step orchestration.
+ * Not in this file: Template interpolation, step orchestration and the "paginate" loop (apiPagination.js).
  * Key dependencies: Node.js fetch API and action-runner shared context.
  * See also: action-runner/interpolateContext.js, action-runner/runSteps.js
  */
 
 const { registerSecretValue, registerSecretPaths } = require("../secretRegistry");
+const { runPaginatedRequest } = require("./apiPagination");
 
 /**
  * secret: true masks every value in the body; a non-empty secretPaths narrows it to those paths.
@@ -105,23 +106,45 @@ function buildRequestBody(step, requestHeaders) {
   return JSON.stringify(step.body);
 }
 
-async function parseResponseBody(response) {
-  const responseContentType = response.headers.get("content-type") ?? "";
+// A structured-syntax JSON media type such as application/vnd.api+json or application/hal+json.
+const JSON_SUFFIX_MEDIA_TYPE = /^[^;]*\+json\s*(;|$)/i;
 
-  if (responseContentType.includes("application/json")) {
+/**
+ * Parses JSON bodies and returns other bodies as text. `allowJsonSuffix` also parses "+json"
+ * media types; only pagination sets it, so a plain request keeps storing those bodies as text.
+ */
+async function parseResponseBody(response, { allowJsonSuffix = false } = {}) {
+  const responseContentType = response.headers.get("content-type") ?? "";
+  const isJson =
+    responseContentType.includes("application/json") ||
+    (allowJsonSuffix && JSON_SUFFIX_MEDIA_TYPE.test(responseContentType));
+
+  if (isJson) {
     return response.json();
   }
 
   return response.text();
 }
 
-async function handleApiRequest(_resources, step, logInfo, runtimeContext) {
-  const requestMethod = (step.method ?? "GET").toUpperCase();
-  const requestUrl = appendParamsToUrl(step.url, step.params);
-  const requestHeaders = buildRequestHeaders(step);
-  const requestBody = buildRequestBody(step, requestHeaders);
+function collectResponseHeaders(response) {
+  const responseHeaders = {};
+  response.headers.forEach((headerValue, headerName) => {
+    responseHeaders[headerName] = headerValue;
+  });
+  return responseHeaders;
+}
 
-  logInfo(`${requestMethod} ${requestUrl}`);
+/**
+ * Sends one request and returns { ok, status, headers, body, linkHeader, url }; `url` is the final
+ * URL after redirects. Response secrets are registered before the HTTP check, so an error body is
+ * masked too. Throws on an HTTP error unless ignoreHttpErrors is set.
+ */
+async function sendRequest(step, requestUrl, body, logInfo, { pageLabel = "", allowJsonSuffix = false } = {}) {
+  const requestMethod = (step.method ?? "GET").toUpperCase();
+  const requestHeaders = buildRequestHeaders(step);
+  const requestBody = buildRequestBody({ ...step, body }, requestHeaders);
+
+  logInfo(`${requestMethod} ${requestUrl}${pageLabel}`);
 
   const requestOptions = {
     method: requestMethod,
@@ -137,7 +160,7 @@ async function handleApiRequest(_resources, step, logInfo, runtimeContext) {
   }
 
   const response = await fetch(requestUrl, requestOptions);
-  const responseBody = await parseResponseBody(response);
+  const responseBody = await parseResponseBody(response, { allowJsonSuffix });
 
   registerResponseSecrets(step, responseBody, logInfo);
 
@@ -150,19 +173,49 @@ async function handleApiRequest(_resources, step, logInfo, runtimeContext) {
     );
   }
 
-  if (typeof step.storeAs === "string" && step.storeAs.length > 0) {
-    const responseHeaders = {};
-    response.headers.forEach((headerValue, headerName) => {
-      responseHeaders[headerName] = headerValue;
+  return {
+    ok: response.ok,
+    status: response.status,
+    headers: collectResponseHeaders(response),
+    body: responseBody,
+    linkHeader: response.headers.get("link"),
+    url: response.url || requestUrl,
+  };
+}
+
+function createWarn(resources, logInfo) {
+  return (text) => {
+    if (typeof resources?.logMessage === "function") {
+      resources.logMessage("warn", resources.actionName, text);
+      return;
+    }
+    logInfo(`[warn] ${text}`);
+  };
+}
+
+async function handleApiRequest(resources, step, logInfo, runtimeContext) {
+  const requestUrl = appendParamsToUrl(step.url, step.params);
+  let storedValue;
+
+  if (step.paginate) {
+    const result = await runPaginatedRequest({
+      step,
+      firstUrl: requestUrl,
+      sendPage: (pageUrl, pageBody, pageNumber) =>
+        sendRequest(step, pageUrl, pageBody, logInfo, { pageLabel: ` (page ${pageNumber})`, allowJsonSuffix: true }),
+      warn: createWarn(resources, logInfo),
     });
 
-    runtimeContext[step.storeAs] = {
-      status: response.status,
-      headers: responseHeaders,
-      body: responseBody,
-    };
+    logInfo(`Collected ${result.items.length} item(s) from ${result.pageCount} page(s) (${result.stopReason})`);
+    storedValue = result;
+  } else {
+    const page = await sendRequest(step, requestUrl, step.body, logInfo);
+    storedValue = { status: page.status, headers: page.headers, body: page.body };
+  }
 
-    logInfo(`Stored API response in context.${step.storeAs} (status ${response.status})`);
+  if (typeof step.storeAs === "string" && step.storeAs.length > 0) {
+    runtimeContext[step.storeAs] = storedValue;
+    logInfo(`Stored API response in context.${step.storeAs} (status ${storedValue.status})`);
   }
 
   return null;

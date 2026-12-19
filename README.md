@@ -166,7 +166,7 @@ Supported step `action` values:
 | `closeBrowser`    | —                                                              | —                                                                                                                          |
 | `forEachElement`  | `selector`, `steps`                                            | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                       |
 | `forEach`         | `steps` and exactly one of `list` or `count`                   | `as`, `continueOnError`, `storeFailuresAs`                                                                                 |
-| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`           |
+| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate` |
 | `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
 | `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
 | `readFile`        | `path`, `storeAs`                                              | `format`, `encoding`, `optional`, `secret`                                                                                 |
@@ -203,6 +203,38 @@ Supported step `action` values:
 - When every attempt fails, the step fails with the last error plus `(failed after N attempts)`. `tryCatch` (`{{context.errorMessage}}`) and `forEach` with `continueOnError` see only that final error.
 - On `invokeAction`, each attempt runs the child action again from the start. `retry` can't be combined with `continueOnError: true` there, since the failure would be ignored and never retried.
 - `retry` also works on the `forEachElement` sub-steps listed above.
+
+**Paginating an API.** Add `paginate` to an `apiRequest` to request every page and join the items, instead of looping in a script:
+
+```json
+{ "action": "apiRequest", "url": "https://your-site.atlassian.net/rest/api/3/search/jql",
+  "params": { "jql": "assignee = currentUser()", "maxResults": 50, "fields": "key,summary,status" },
+  "auth": { "type": "basic", "username": "{{env.JIRA_EMAIL}}", "password": "{{env.JIRA_TOKEN}}" },
+  "storeAs": "search",
+  "paginate": { "tokenPath": "nextPageToken", "tokenParam": "nextPageToken", "itemsPath": "issues", "stopPath": "isLast" } }
+```
+
+```json
+{ "action": "apiRequest", "url": "https://api.github.com/repos/owner/repo/issues", "params": { "per_page": 100 },
+  "storeAs": "issues", "paginate": { "type": "link" } }
+```
+
+| field        | meaning                                                                                                   |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `type`       | `token` (default): read the next page's token from each response and send it back. `link`: follow the `Link` header's `rel="next"` URL (GitHub style). |
+| `tokenPath`  | `token` only, required. Dot path of the next token in the response body, e.g. `nextPageToken` or `meta.next`. |
+| `tokenParam` | `token` only, required. The name the token is sent back as.                                               |
+| `tokenIn`    | `token` only. `query` (default): set as a query parameter. `body`: set as a field of the JSON `body` (needs a method with a body and an object `body`, e.g. Jira's `POST /search/jql`). |
+| `itemsPath`  | Dot path of the list to collect from each page, e.g. `issues`. Leave it out when the body is the list itself. |
+| `stopPath`   | Stop when this response body value is `true`, e.g. `isLast`.                                              |
+| `maxPages`   | Safety limit, 1–1000 (default 100).                                                                       |
+| `onMaxPages` | What happens when `maxPages` is reached and more pages exist: `fail` (default) fails the step; `stop` prints a warning and keeps the items collected so far. |
+
+- `storeAs` holds `{ status, headers, body, items, pageCount, stopReason }`: `items` joins every page's list; `status`, `headers` and `body` come from the last page fetched. `stopReason` is `noNextPage`, `lastPage` (`stopPath` was true), `emptyPage`, `maxPages` or `httpError`.
+- Pagination stops when there is no next token or link, `stopPath` is `true`, a page has no items, or `maxPages` is reached.
+- An HTTP error fails the step, as usual. With `ignoreHttpErrors: true` it stops the pagination instead and keeps the items collected so far (`stopReason: "httpError"`, `status`/`body` of the error page).
+- A page that isn't JSON, a missing or non-list `itemsPath`, or a next token or link that was already requested fails the step (a token you already send in `params` or `body` counts as requested). JSON media types ending in `+json` (e.g. `application/vnd.api+json`) are parsed when paginating. In `link` mode, a next link on another origin (scheme, host and port) than the first request, or the origin it was redirected to, fails the step, so your auth headers are never sent to another host; relative links are resolved against the URL the page was finally served from.
+- `headers`, `auth` and `body` are sent on every page, and so are `params` in `token` mode (in `link` mode the next URL is used as-is, since it already carries them). `timeout` applies to each page. `secret` and `secretPaths` apply to every page's body. With `retry`, a failed page starts the whole pagination again from the first page; errors that would repeat on every attempt (`maxPages` with `onMaxPages: "fail"`, a next link on another origin, a repeated token or link, a bad token or items list) fail at once without retries. `paginate` must be written as plain text and numbers (no templates).
 
 **`setWebStorage`** injects data into the browser's web storage or cookies. This is useful for pre-authenticating sessions that require complex login flows (e.g. OTP codes). Values that are objects or arrays are automatically `JSON.stringify`-ed before being stored. Cookies use Puppeteer's native `page.setCookie()` format.
 

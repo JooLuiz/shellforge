@@ -16,6 +16,7 @@ import { validateLogStepFields } from "./logStepValidation";
 import { validateForEachStepFields } from "./forEachStepValidation";
 import { validateIfElseStepFields } from "./ifElseStepValidation";
 import { validateRetryStepFields } from "./retryStepValidation";
+import { validatePaginationStepFields } from "./paginationStepValidation";
 
 export interface ActionEditorValidationIssue {
   stepPath: StepPath;
@@ -174,6 +175,7 @@ export function validateActionEditorDraft(
 
     issues.push(...validateSelfInvocation(step, path, draft, config, rootSteps));
     issues.push(...validateRetryStepFields(step, path));
+    issues.push(...validatePaginationStepFields(step, path));
 
     if (step.action === "invokeAction") {
       issues.push(...validateInvokeActionArgs(step, path, config.actionRunner));

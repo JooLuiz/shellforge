@@ -22,6 +22,7 @@ export const coreStepDefinitions: StepDocEntry[] = [
       { key: "secretPaths", type: "string[]", required: "no", interpolation: false, example: "data.refresh_token" },
       { key: "timeout", type: "number", required: "no", interpolation: false, example: "10000" },
       { key: "ignoreHttpErrors", type: "boolean", required: "no", interpolation: false },
+      { key: "paginate", type: "object", required: "no", interpolation: false, example: '{ "tokenPath": "nextPageToken", "tokenParam": "nextPageToken", "itemsPath": "issues" }' },
     ],
     exampleJson: `{ "action": "apiRequest", "method": "GET", "url": "https://api.example.com/v1/tasks", "storeAs": "tasksResponse" }`,
   },

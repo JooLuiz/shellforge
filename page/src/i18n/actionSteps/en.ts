@@ -113,6 +113,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     expression: "transform: one JavaScript expression that reads context (not interpolated)",
     timeoutMs: "transform: stop the expression after this many milliseconds (1–10000, default 1000)",
     secretPaths: "apiRequest: mask only these response body paths (requires secret: true)",
+    paginate: "apiRequest: request every page and join the items into storeAs.items — type token (tokenPath, tokenParam, tokenIn query/body) or link (Link header rel=\"next\"), itemsPath, stopPath, maxPages (default 100), onMaxPages fail/stop",
     required: "Required argument names",
     optional: "getArguments: optional argument names; readFile: store null instead of failing when the file is missing",
     defaults: "Fallback values for optional args",
