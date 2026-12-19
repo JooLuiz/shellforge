@@ -55,7 +55,7 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       key: "storeAs",
       label: "Store as",
       type: "string",
-      hint: "Variable name to store the response — shape: { status, headers, body }",
+      hint: "Variable name to store the response — shape: { status, headers, body }; with Paginate also items, pageCount and stopReason",
       example: "apiResponse",
     },
     {
@@ -83,7 +83,7 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       key: "ignoreHttpErrors",
       label: "Ignore HTTP errors",
       type: "boolean",
-      hint: "Continue execution even if the response status is 4xx or 5xx",
+      hint: "Continue execution even if the response status is 4xx or 5xx. With Paginate, an error page stops the pagination and keeps the items collected so far",
     },
   ],
   setVariable: [

@@ -120,6 +120,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     expression: "transform: uma expressão JavaScript que lê context (não é interpolada)",
     timeoutMs: "transform: interrompe a expressão após estes milissegundos (1–10000, padrão 1000)",
     secretPaths: "apiRequest: mascara apenas estes caminhos do corpo da resposta (requer secret: true)",
+    paginate: "apiRequest: pede todas as páginas e junta os itens em storeAs.items — type token (tokenPath, tokenParam, tokenIn query/body) ou link (header Link rel=\"next\"), itemsPath, stopPath, maxPages (padrão 100), onMaxPages fail/stop",
     required: "Nomes de argumentos obrigatórios",
     optional: "getArguments: nomes de argumentos opcionais; readFile: armazena null em vez de falhar quando o arquivo não existe",
     defaults: "Valores padrão para args opcionais",
