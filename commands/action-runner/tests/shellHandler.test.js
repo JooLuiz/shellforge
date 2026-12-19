@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { handleShell } = require("../handlers/shellHandler");
+const { registerSecret, redactSecrets, clearSecrets } = require("../secretRegistry");
 
 const noopLogInfo = () => {};
 
@@ -114,4 +115,122 @@ test("shell throws when neither command nor commands is provided at runtime", as
     () => handleShell({}, {}, noopLogInfo, {}),
     /shell step requires "command" or "commands"/
   );
+});
+
+test("shell passes step env variables to the process", async () => {
+  const runtimeContext = {};
+
+  await handleShell(
+    {},
+    {
+      command: "Write-Output $env:SF_TEST_VAR",
+      env: { SF_TEST_VAR: "from-step-env" },
+      storeAs: "shellResult",
+    },
+    noopLogInfo,
+    runtimeContext
+  );
+
+  assert.equal(runtimeContext.shellResult.stdout.trim(), "from-step-env");
+});
+
+test("shell passes step env variables when shellArgs use -EncodedCommand", async () => {
+  const runtimeContext = {};
+
+  await handleShell(
+    {},
+    {
+      command: "Write-Output $env:SF_TEST_VAR",
+      shellArgs: ["-NoProfile"],
+      env: { SF_TEST_VAR: 42 },
+      storeAs: "shellResult",
+    },
+    noopLogInfo,
+    runtimeContext
+  );
+
+  assert.equal(runtimeContext.shellResult.stdout.trim(), "42");
+});
+
+test("shell logs env variable names but never their values", async () => {
+  const loggedMessages = [];
+
+  await handleShell(
+    {},
+    { command: "echo ok", env: { SF_NAME_ONLY: "value-not-logged" } },
+    (message) => loggedMessages.push(message),
+    {}
+  );
+
+  const allLogs = loggedMessages.join("\n");
+  assert.match(allLogs, /with env: SF_NAME_ONLY/);
+  assert.doesNotMatch(allLogs, /value-not-logged/);
+});
+
+test("shell failure message hides the command line and registered secrets", async () => {
+  registerSecret("super-secret-value");
+
+  try {
+    await assert.rejects(
+      () =>
+        handleShell(
+          {},
+          {
+            commands: [
+              "$token = 'super-secret-value'",
+              "[Console]::Error.WriteLine(\"bad $token\")",
+              "exit 3",
+            ],
+            shellArgs: ["-NoProfile"],
+          },
+          noopLogInfo,
+          {}
+        ),
+      (error) => {
+        assert.match(error.message, /Shell command failed: exit code 3/);
+        assert.doesNotMatch(error.message, /super-secret-value/);
+        assert.doesNotMatch(error.message, /EncodedCommand|\$token/);
+        return true;
+      }
+    );
+  } finally {
+    clearSecrets();
+  }
+});
+
+test("shell log lines contain no registered secret once redacted", async () => {
+  registerSecret("logged-secret-value");
+  const redactedLogs = [];
+
+  try {
+    await handleShell(
+      {},
+      { command: "Write-Output 'logged-secret-value'" },
+      (message) => redactedLogs.push(redactSecrets(message)),
+      {}
+    );
+  } finally {
+    clearSecrets();
+  }
+
+  assert.ok(redactedLogs.length > 0);
+  assert.ok(redactedLogs.every((message) => !message.includes("logged-secret-value")));
+});
+
+test("shell with secret: true masks its stdout in later logs", async () => {
+  const redactedLogs = [];
+
+  try {
+    await handleShell(
+      {},
+      { command: "Write-Output ('generated-' + 'token-value')", secret: true, storeAs: "tokenResult" },
+      (message) => redactedLogs.push(redactSecrets(message)),
+      {}
+    );
+  } finally {
+    clearSecrets();
+  }
+
+  assert.ok(redactedLogs.some((message) => message.startsWith("stdout:")));
+  assert.ok(redactedLogs.every((message) => !message.includes("generated-token-value")));
 });

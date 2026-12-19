@@ -156,4 +156,73 @@ describe("contextVars", () => {
 
     expect(inferContextVariablesBeforeStep(steps, null)).toEqual([]);
   });
+
+  it("does not warn for an unknown variable that has a default", () => {
+    const steps: ActionStep[] = [
+      { action: "shell", command: "echo {{context.missing ?? 'guest'}} {{context.other??0}}" },
+    ];
+
+    expect(validateContextReferences(steps)).toEqual([]);
+  });
+
+  it("still warns for an unknown variable without a default in the same field", () => {
+    const steps: ActionStep[] = [
+      { action: "shell", command: "echo {{context.missing ?? 'guest'}} {{context.unknown}}" },
+    ];
+
+    const warnings = validateContextReferences(steps);
+    expect(warnings.map((warning) => warning.variableName)).toEqual(["unknown"]);
+  });
+
+  it("infers forEach as names and validates references to them", () => {
+    const steps: ActionStep[] = [
+      {
+        action: "forEach",
+        list: ["A"],
+        as: "ticket",
+        steps: [{ action: "shell", command: "echo {{context.ticket}} {{context.ticketIndex}} {{context.item}}" }],
+      },
+    ];
+
+    expect(inferContextVariables(steps)).toEqual(expect.arrayContaining(["ticket", "ticketIndex"]));
+    expect(inferContextVariables(steps)).not.toContain("item");
+    expect(validateContextReferences(steps).map((warning) => warning.variableName)).toEqual(["item"]);
+  });
+
+  it("exposes storeFailuresAs after the loop and in a wrapping tryCatch catch lane, not inside the loop", () => {
+    const loop: ActionStep = {
+      action: "forEach",
+      list: ["A"],
+      continueOnError: true,
+      storeFailuresAs: "failures",
+      steps: [{ action: "shell", command: "echo {{context.failures}}" }],
+    };
+    const steps: ActionStep[] = [
+      loop,
+      { action: "shell", command: "echo {{context.failures}}" },
+      {
+        action: "tryCatch",
+        try: [{ ...loop, steps: [{ action: "wait", ms: 1 }] }],
+        catch: [{ action: "shell", command: "echo {{context.failures}}" }],
+      },
+    ];
+
+    expect(inferContextVariables(steps)).toContain("failures");
+    // Only the use inside the loop's own sub-steps comes before the list is stored.
+    const warnings = validateContextReferences(steps);
+    expect(warnings.map((warning) => warning.stepPath)).toEqual([
+      [
+        { arrayKey: "steps", stepIndex: 0 },
+        { arrayKey: "steps", stepIndex: 0 },
+      ],
+    ]);
+  });
+
+  it("ignores storeFailuresAs without continueOnError", () => {
+    const steps: ActionStep[] = [
+      { action: "forEach", list: ["A"], storeFailuresAs: "failures", steps: [{ action: "wait", ms: 1 }] },
+    ];
+
+    expect(inferContextVariables(steps)).not.toContain("failures");
+  });
 });

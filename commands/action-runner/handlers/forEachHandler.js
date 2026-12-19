@@ -16,15 +16,35 @@
 
 /**
  * Role: Iterates over a list or repeats N times, running sub-steps each iteration.
- * Not in this file: DOM-driven iteration (see forEachElement in stepHandlers.js).
+ * Exposes the current entry and index as context.item / context.index, or as context.<as> /
+ * context.<as>Index when the step sets "as" (so nested loops can still read the outer entry).
+ * With "continueOnError", a failed iteration is recorded and the loop goes on; the step then fails
+ * with a summary of every failed iteration (optionally stored as context.<storeFailuresAs>).
+ * Not in this file: DOM-driven iteration (see browserHandlers/forEachElementHandler.js), failure
+ * records and summary text (forEachFailures.js).
  * Key dependencies: resources.runSteps for executing child step arrays.
- * See also: action-runner/runSteps.js, action-runner/normalizeSteps.js
+ * See also: action-runner/runSteps.js, action-runner/controlFlowValidators.js
  */
 
-const ITEM_CONTEXT_KEY = "item";
-const INDEX_CONTEXT_KEY = "index";
+const { createFailureRecord, formatFailureSummary } = require("./forEachFailures");
 
-function restoreContextKey(runtimeContext, key, hadPrevious, previousValue) {
+const DEFAULT_ITEM_CONTEXT_KEY = "item";
+const DEFAULT_INDEX_CONTEXT_KEY = "index";
+const NAMED_INDEX_SUFFIX = "Index";
+
+function resolveLoopKeys(step) {
+  if (typeof step.as === "string" && step.as.length > 0) {
+    return { itemKey: step.as, indexKey: `${step.as}${NAMED_INDEX_SUFFIX}` };
+  }
+
+  return { itemKey: DEFAULT_ITEM_CONTEXT_KEY, indexKey: DEFAULT_INDEX_CONTEXT_KEY };
+}
+
+function saveContextKey(runtimeContext, key) {
+  return { key, hadPrevious: key in runtimeContext, previousValue: runtimeContext[key] };
+}
+
+function restoreContextKey(runtimeContext, { key, hadPrevious, previousValue }) {
   if (hadPrevious) {
     runtimeContext[key] = previousValue;
     return;
@@ -34,10 +54,20 @@ function restoreContextKey(runtimeContext, key, hadPrevious, previousValue) {
 }
 
 async function handleForEach(resources, step, logInfo, runtimeContext) {
-  const hadPreviousItem = ITEM_CONTEXT_KEY in runtimeContext;
-  const hadPreviousIndex = INDEX_CONTEXT_KEY in runtimeContext;
-  const previousItem = runtimeContext[ITEM_CONTEXT_KEY];
-  const previousIndex = runtimeContext[INDEX_CONTEXT_KEY];
+  const { itemKey, indexKey } = resolveLoopKeys(step);
+  const savedItem = saveContextKey(runtimeContext, itemKey);
+  const savedIndex = saveContextKey(runtimeContext, indexKey);
+
+  const continueOnError = step.continueOnError === true;
+  const failures = [];
+  const failuresKey = getFailuresKey(step);
+
+  // Stored up front (the live list) so a catch reading it still finds a list when the loop fails
+  // before it starts, e.g. a "list" that is not an array. The validator keeps this key apart from
+  // this loop's item/index keys, which the finally below restores.
+  if (failuresKey) {
+    runtimeContext[failuresKey] = failures;
+  }
 
   const hasList = step.list !== undefined;
   if (hasList && !Array.isArray(step.list)) {
@@ -55,27 +85,62 @@ async function handleForEach(resources, step, logInfo, runtimeContext) {
 
   try {
     for (let iterationIndex = 0; iterationIndex < totalIterations; iterationIndex++) {
-      runtimeContext[INDEX_CONTEXT_KEY] = iterationIndex;
+      runtimeContext[indexKey] = iterationIndex;
 
+      const item = isListMode ? step.list[iterationIndex] : undefined;
       if (isListMode) {
-        runtimeContext[ITEM_CONTEXT_KEY] = step.list[iterationIndex];
+        runtimeContext[itemKey] = item;
       }
 
       logInfo(`forEach iteration ${iterationIndex + 1}/${totalIterations}`);
 
-      await resources.runSteps(
-        resources,
-        step.steps,
-        (message) => logInfo(`forEach[${iterationIndex}] ${message}`),
-        runtimeContext
-      );
+      const iterationLogInfo = (message) => logInfo(`forEach[${iterationIndex}] ${message}`);
+
+      if (!continueOnError) {
+        await resources.runSteps(resources, step.steps, iterationLogInfo, runtimeContext);
+        continue;
+      }
+
+      try {
+        await resources.runSteps(resources, step.steps, iterationLogInfo, runtimeContext);
+      } catch (error) {
+        const failure = createFailureRecord(iterationIndex, item, isListMode, error);
+        failures.push(failure);
+        iterationLogInfo(`failed: ${failure.error}`);
+      }
     }
   } finally {
-    restoreContextKey(runtimeContext, ITEM_CONTEXT_KEY, hadPreviousItem, previousItem);
-    restoreContextKey(runtimeContext, INDEX_CONTEXT_KEY, hadPreviousIndex, previousIndex);
+    restoreContextKey(runtimeContext, savedItem);
+    restoreContextKey(runtimeContext, savedIndex);
+  }
+
+  if (continueOnError) {
+    finishContinueOnError(failuresKey, logInfo, runtimeContext, failures, totalIterations);
   }
 
   return null;
+}
+
+/** The "storeFailuresAs" context key, or null when failures are not stored. */
+function getFailuresKey(step) {
+  const isStored =
+    step.continueOnError === true &&
+    typeof step.storeFailuresAs === "string" &&
+    step.storeFailuresAs.length > 0;
+  return isStored ? step.storeFailuresAs : null;
+}
+
+/** Stores the final failure list and fails the step when any iteration failed. */
+function finishContinueOnError(failuresKey, logInfo, runtimeContext, failures, totalIterations) {
+  // Assigned again: a nested loop reusing the same name may have replaced the list stored up front.
+  if (failuresKey) {
+    runtimeContext[failuresKey] = failures;
+    logInfo(`Stored ${failures.length} failure(s) in context.${failuresKey}`);
+  }
+
+  if (failures.length > 0) {
+    throw new Error(formatFailureSummary(failures, totalIterations));
+  }
 }
 
 module.exports = {

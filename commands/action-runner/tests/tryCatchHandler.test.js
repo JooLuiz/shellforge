@@ -185,3 +185,30 @@ test("tryCatch with no catch re-throws but still runs finally", async () => {
 
   assert.deepEqual(executedBlocks, ["try", "finally"]);
 });
+
+test("tryCatch masks registered secrets in errorMessage", async () => {
+  const { registerSecret, clearSecrets } = require("../secretRegistry");
+  registerSecret("leaked-token-123");
+  let errorMessageDuringCatch = null;
+
+  const resources = createMockResources(async (_resources, steps, _logInfo, runtimeContext) => {
+    if (steps[0]?.action === "apiRequest") {
+      throw new Error("HTTP 401: {\"token\":\"leaked-token-123\"}");
+    }
+    errorMessageDuringCatch = runtimeContext.errorMessage;
+  });
+
+  const step = {
+    action: "tryCatch",
+    try: [{ action: "apiRequest", url: "https://example.com" }],
+    catch: [{ action: "setVariable", source: "x", storeAs: "y" }],
+  };
+
+  try {
+    await handleTryCatch(resources, step, noopLogInfo, {});
+  } finally {
+    clearSecrets();
+  }
+
+  assert.equal(errorMessageDuringCatch, "HTTP 401: {\"token\":\"***\"}");
+});

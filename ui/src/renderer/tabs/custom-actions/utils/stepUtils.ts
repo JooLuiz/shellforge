@@ -53,6 +53,19 @@ export function createEmptyStep(actionType: string): ActionStep {
       return { ...baseStep, left: "", operator: "eq", right: "", then: [], else: [] };
     case "writeFile":
       return { ...baseStep, path: "", content: "" };
+    case "readFile":
+      return { ...baseStep, path: "", format: "text", storeAs: "" };
+    case "listPaths":
+      return { ...baseStep, path: "", pattern: "*", storeAs: "" };
+    case "copyPath":
+      return { ...baseStep, from: "", to: "" };
+    case "deletePath":
+    case "createDir":
+      return { ...baseStep, path: "" };
+    case "transform":
+      return { ...baseStep, expression: "", storeAs: "" };
+    case "log":
+      return { ...baseStep, message: "" };
     default:
       return baseStep;
   }
@@ -62,97 +75,22 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function hasConfiguredStorageObject(value: unknown): boolean {
-  return isRecord(value) && Object.keys(value).length > 0;
-}
-
-function hasConfiguredCookies(value: unknown): boolean {
-  return Array.isArray(value) && value.length > 0;
-}
-
-export function formatSetWebStorageSummary(step: ActionStep): string {
-  const storageTargets: string[] = [];
-
-  if (hasConfiguredStorageObject(step.localStorage)) {
-    storageTargets.push("localStorage");
-  }
-  if (hasConfiguredStorageObject(step.sessionStorage)) {
-    storageTargets.push("sessionStorage");
-  }
-  if (hasConfiguredCookies(step.cookies)) {
-    storageTargets.push("cookies");
-  }
-
-  if (storageTargets.length === 0) {
-    return "";
-  }
-  if (storageTargets.length === 1) {
-    return storageTargets[0];
-  }
-  if (storageTargets.length === 2) {
-    return `${storageTargets[0]} and ${storageTargets[1]}`;
-  }
-
-  return `${storageTargets.slice(0, -1).join(", ")} and ${storageTargets[storageTargets.length - 1]}`;
-}
-
-export function summarizeStep(step: ActionStep): string {
-  switch (step.action) {
-    case "navigate":
-      return `url: ${String(step.url ?? "")}`;
-    case "type":
-      return `value: ${String(step.value ?? "")}`;
-    case "click":
-      return `selector: ${String(step.selector ?? "")}`;
-    case "wait":
-      return `${String(step.ms ?? "")}ms`;
-    case "waitForPageState":
-      if (typeof step.selector === "string" && step.selector.length > 0) {
-        return `selector: ${step.selector}`;
-      }
-      if (typeof step.urlContains === "string" && step.urlContains.length > 0) {
-        return `urlContains: ${step.urlContains}`;
-      }
-      if (step.waitForLoading === true) {
-        return "loading overlay";
-      }
-      return "page state";
-    case "apiRequest":
-      return `${String(step.method ?? "GET")} ${String(step.url ?? "")}`;
-    case "shell":
-      return String(step.command ?? "");
-    case "setVariable":
-      return `${String(step.source ?? "")} -> ${String(step.storeAs ?? "")}`;
-    case "closeBrowser":
-    case "getArguments":
-      return "";
-    case "setWebStorage":
-      return formatSetWebStorageSummary(step);
-    case "invokeAction":
-      return `action: ${String(step.name ?? "")}`;
-    case "forEachElement":
-      return `selector: ${String(step.selector ?? "")}`;
-    case "forEach":
-      return Array.isArray(step.list)
-        ? `list: ${step.list.length} item(s)`
-        : `count: ${String(step.count ?? "")}`;
-    case "tryCatch":
-      return "try/catch block";
-    case "ifElse":
-      return `${String(step.operator ?? "eq")}: ${String(step.left ?? "")}`;
-    case "writeFile":
-      return `path: ${String(step.path ?? "")}`;
-    default:
-      return step.action;
-  }
-}
-
 export function updateStepValue(
   step: ActionStep,
   key: string,
   fieldType: FieldType,
   rawValue: string,
+  removeWhenEmpty = false,
 ): ActionStep {
+  // The blank option of an optional select, or an emptied optional field, means "unset":
+  // drop the key instead of storing "" (or 0 for numbers).
+  const isUnset = (fieldType === "select" && rawValue === "") || (removeWhenEmpty && rawValue.trim() === "");
+  if (isUnset) {
+    const stepWithoutKey = { ...step };
+    delete stepWithoutKey[key];
+    return stepWithoutKey;
+  }
+
   if (fieldType === "string" || fieldType === "select") {
     return { ...step, [key]: rawValue };
   }

@@ -15,7 +15,7 @@
 "use strict";
 
 /**
- * Role: Writes content to a file from action steps, avoiding shell command size limits.
+ * Role: Writes (or, with "append", adds) content to a file from action steps, avoiding shell command size limits.
  * Not in this file: Shell execution or API requests.
  * Key dependencies: Node.js fs and path modules, runtime context storage.
  * See also: action-runner/runSteps.js, action-runner/handlers/shellHandler.js
@@ -47,8 +47,14 @@ async function handleWriteFile(_resources, step, logInfo, runtimeContext) {
     logInfo(`Backed up existing file to ${backupFilePath}`);
   }
 
-  fs.writeFileSync(filePath, content, "utf8");
-  logInfo(`Wrote ${content.length} chars to ${filePath}`);
+  // append: no separator or newline is added; the validator rejects it together with backupIfExists.
+  if (step.append === true) {
+    fs.appendFileSync(filePath, content, "utf8");
+    logInfo(`Appended ${content.length} chars to ${filePath}`);
+  } else {
+    fs.writeFileSync(filePath, content, "utf8");
+    logInfo(`Wrote ${content.length} chars to ${filePath}`);
+  }
 
   if (typeof step.storeAs === "string" && step.storeAs.length > 0) {
     runtimeContext[step.storeAs] = filePath;

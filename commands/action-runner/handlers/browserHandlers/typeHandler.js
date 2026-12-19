@@ -27,12 +27,43 @@ const {
   prepareForSelectorAction,
 } = require("./browserCommon");
 
+/**
+ * With "retry", a failed attempt may have typed part of the value, so every attempt first selects
+ * the field's whole content and deletes it with a real Backspace (frameworks see the change).
+ * `context` is the page or frame holding the field; `keyboard` is always the page's keyboard.
+ */
+async function clearFieldForRetry(context, selector, keyboard) {
+  const hadContent = await context.$eval(selector, (element) => {
+    if (typeof element.select === "function" && typeof element.value === "string") {
+      const hasValue = element.value.length > 0;
+      element.select();
+      return hasValue;
+    }
+
+    if (element.isContentEditable) {
+      const hasText = (element.textContent ?? "").length > 0;
+      window.getSelection()?.selectAllChildren(element);
+      return hasText;
+    }
+
+    return false;
+  });
+
+  if (hadContent) {
+    await keyboard.press("Backspace");
+  }
+}
+
 async function handleType(resources, step, logInfo) {
   const { browser, page: existingPage } = await getBrowserPageFromResources(resources);
+  const clearsFirst = Boolean(step.retry);
 
   if (step.iframe) {
     const { frame } = await pollFrameForSelector(browser, existingPage, step.selector, step, logInfo);
     await frame.focus(step.selector);
+    if (clearsFirst) {
+      await clearFieldForRetry(frame, step.selector, existingPage.keyboard);
+    }
     await frame.type(step.selector, step.value, { delay: step.delay ?? 10 });
     resources.setPage(existingPage);
     logInfo(`Typed into ${step.selector} inside iframe ${step.iframe}`);
@@ -43,6 +74,9 @@ async function handleType(resources, step, logInfo) {
   page = await waitForSelectorSafe(browser, page, step.selector, step, logInfo);
 
   await page.focus(step.selector);
+  if (clearsFirst) {
+    await clearFieldForRetry(page, step.selector, page.keyboard);
+  }
   await page.keyboard.type(step.value, { delay: step.delay ?? 10 });
 
   resources.setPage(page);

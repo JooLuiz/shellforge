@@ -2,6 +2,9 @@ import { useActionEditorContext } from "../../context/ActionEditorContext";
 import { isBlockStepAction } from "../../utils/flowScope";
 import { stepPathToKey } from "../../utils/stepPath";
 import { StepFieldsEditor } from "./StepFieldsEditor";
+import { RetryFieldEditor } from "./RetryFieldEditor";
+import { PaginateFieldEditor } from "./PaginateFieldEditor";
+import { isRetryableAction } from "../../constants/retry";
 
 export function StepDetailsPanel(): JSX.Element {
   const { actionRunner, configuredActionNames, editor } = useActionEditorContext();
@@ -73,6 +76,20 @@ export function StepDetailsPanel(): JSX.Element {
                 setJsonErrorByFieldId={setJsonErrorByFieldId}
                 updateSelectedStep={updateSelectedStep}
               />
+              {selectedStep.action === "apiRequest" ? (
+                <PaginateFieldEditor
+                  fieldValidationByKey={fieldValidationByKey}
+                  selectedStep={selectedStep}
+                  updateSelectedStep={updateSelectedStep}
+                />
+              ) : null}
+              {isRetryableAction(selectedStep.action) ? (
+                <RetryFieldEditor
+                  fieldValidationByKey={fieldValidationByKey}
+                  selectedStep={selectedStep}
+                  updateSelectedStep={updateSelectedStep}
+                />
+              ) : null}
             </div>
 
             <div className="step-details-footer">

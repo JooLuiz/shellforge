@@ -165,16 +165,111 @@ Valores suportados em `action` de cada passo:
 | `setWebStorage`   | ao menos um entre `localStorage`, `sessionStorage` ou `cookies` | —                                                                                                                         |
 | `closeBrowser`    | —                                                               | —                                                                                                                         |
 | `forEachElement`  | `selector`, `steps`                                             | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                      |
-| `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | —                                                                                                                         |
-| `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`                                   |
-| `setVariable`     | `source`, `storeAs`                                             | —                                                                                                                         |
-| `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`                                                       |
+| `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | `as`, `continueOnError`, `storeFailuresAs`                                                                                |
+| `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName` |
+| `setVariable`     | `source`, `storeAs`                                             | `secret`                                                                                                                  |
+| `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
+| `readFile`        | `path`, `storeAs`                                               | `format`, `encoding`, `optional`, `secret`                                                                                |
+| `writeFile`       | `path`, `content`                                               | `backupIfExists`, `append`, `storeAs`                                                                                     |
+| `listPaths`       | `path`, `storeAs`                                               | `pattern`, `type`, `recursive`, `maxDepth`, `contains`, `caseSensitive`, `optional`                                       |
+| `copyPath`        | `from`, `to`                                                    | `exclude`, `overwrite`, `storeAs`                                                                                         |
+| `deletePath`      | `path` (caminho completo)                                       | `recursive`, `optional`, `storeAs`                                                                                        |
+| `createDir`       | `path`                                                          | `storeAs`                                                                                                                 |
+| `transform`       | `expression`, `storeAs`                                         | `timeoutMs` (1–10000, padrão 1000), `secret`                                                                              |
 | `getArguments`    | —                                                               | `required`, `optional`, `defaults`                                                                                        |
 | `invokeAction`    | `name`                                                          | `args`, `continueOnError`, `storeAs`                                                                                      |
 | `tryCatch`        | `try`                                                           | `catch`, `finally`                                                                                                        |
-| `ifElse`          | `left`, `operator`, `then`                                      | `right` (obrigatório exceto quando `operator` é `exists`), `else`                                                         |
+| `fail`            | —                                                               | `message`                                                                                                                 |
+| `log`             | `message`                                                       | `level`                                                                                                                   |
+| `ifElse`          | `then`, e `left` + `operator` ou `condition`                    | `right` (obrigatório exceto quando `operator` é `exists`, `fileExists` ou `dirExists`), `flags` (só `matches`), `else`       |
 
-Os sub-passos de `forEachElement` suportam todas as ações de browser mais uma allowlist explícita de ações não-browser: `wait` e `apiRequest`.
+Os sub-passos de `forEachElement` suportam todas as ações de browser mais uma allowlist explícita de ações não-browser: `wait`, `apiRequest` e `log`.
+
+`shell`, `apiRequest`, `readFile`, `writeFile`, `listPaths`, `copyPath`, `deletePath`, `createDir`, `invokeAction`, `navigate`, `click`, `type`, `waitForPageState` e `setWebStorage` também aceitam `retry` (veja abaixo).
+
+**Repetindo um passo.** Adicione `retry` para executar um passo de novo quando ele falhar, esperando entre as tentativas (como um script que repete até um arquivo ser liberado ou um serviço subir):
+
+```json
+{ "action": "apiRequest", "url": "https://api.example.com/items", "storeAs": "items",
+  "retry": { "times": 3, "delayMs": 1000, "backoff": "exponential", "maxDelayMs": 5000 } }
+```
+
+| campo        | significado                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `times`      | Obrigatório. Repetições **depois** da primeira tentativa, de 1 a 100: `"times": 2` significa até 3 tentativas no total. |
+| `delayMs`    | Espera antes de cada repetição, de 0 a 3600000 ms (padrão 1000).                                          |
+| `backoff`    | `fixed` (padrão): `delayMs` toda vez. `linear`: `delayMs` × número da repetição (1s, 2s, 3s). `exponential`: dobra a cada vez (1s, 2s, 4s). |
+| `maxDelayMs` | Só com `linear` ou `exponential`: nenhuma espera passa disso (no mínimo `delayMs`, no máximo 3600000).     |
+
+- Só há repetição quando o passo falha (lança um erro). Um `shell` com `ignoreExitCode: true` ou um `apiRequest` com `ignoreHttpErrors: true` não falha pelo exit code ou status HTTP, então não é repetido (timeouts e erros de rede continuam sendo). Da mesma forma, `readFile` com `optional: true` não falha quando o arquivo não existe, então não é repetido por isso (um arquivo que não pode ser lido ou interpretado continua sendo); para esperar um arquivo aparecer, não use `optional`.
+- Erros que repetir não resolve falham na hora, sem repetições nem espera: uma variável ausente (os templates do passo são resolvidos uma vez, antes da primeira tentativa, e também dentro de uma ação filha), `invokeAction` com um nome de ação desconhecido, acima do limite de profundidade ou cuja ação filha tem passos inválidos, e um programa de `shell` que não existe. O próprio `retry` deve ser escrito com números e texto simples (sem templates).
+- `type` com `retry` limpa o campo antes de digitar em toda tentativa, para que uma nova tentativa não digite o valor duas vezes.
+- Cada tentativa que falha imprime um aviso, também sem `-v`, ex.: `[WARN] - [Action Runner] - [minha-acao] Step 2 (apiRequest) attempt 1/4 failed: <erro>. Retrying in 1000ms` (segredos mascarados).
+- Quando todas as tentativas falham, o passo falha com o último erro mais `(failed after N attempts)`. `tryCatch` (`{{context.errorMessage}}`) e `forEach` com `continueOnError` veem só esse erro final.
+- Em `invokeAction`, cada tentativa executa a ação filha de novo desde o início. Ali, `retry` não pode ser usado com `continueOnError: true`, já que a falha seria ignorada e nunca repetida.
+- `retry` também funciona nos sub-passos de `forEachElement` listados acima.
+
+**Paginando uma API.** Adicione `paginate` a um `apiRequest` para pedir todas as páginas e juntar os itens, em vez de fazer o loop num script:
+
+```json
+{ "action": "apiRequest", "url": "https://seu-site.atlassian.net/rest/api/3/search/jql",
+  "params": { "jql": "assignee = currentUser()", "maxResults": 50, "fields": "key,summary,status" },
+  "auth": { "type": "basic", "username": "{{env.JIRA_EMAIL}}", "password": "{{env.JIRA_TOKEN}}" },
+  "storeAs": "search",
+  "paginate": { "tokenPath": "nextPageToken", "tokenParam": "nextPageToken", "itemsPath": "issues", "stopPath": "isLast" } }
+```
+
+```json
+{ "action": "apiRequest", "url": "https://api.github.com/repos/owner/repo/issues", "params": { "per_page": 100 },
+  "storeAs": "issues", "paginate": { "type": "link" } }
+```
+
+| campo        | significado                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `type`       | `token` (padrão): lê o token da próxima página em cada resposta e o envia de volta. `link`: segue a URL `rel="next"` do header `Link` (estilo GitHub). |
+| `tokenPath`  | Só `token`, obrigatório. Caminho com ponto do próximo token no corpo da resposta, ex.: `nextPageToken` ou `meta.next`. |
+| `tokenParam` | Só `token`, obrigatório. O nome com que o token é enviado de volta.                                       |
+| `tokenIn`    | Só `token`. `query` (padrão): enviado como parâmetro da URL. `body`: enviado como campo do `body` JSON (exige um método com corpo e um `body` objeto, ex.: `POST /search/jql` do Jira). |
+| `itemsPath`  | Caminho com ponto da lista a coletar de cada página, ex.: `issues`. Omita quando o corpo já é a lista.    |
+| `stopPath`   | Para quando esse valor do corpo da resposta é `true`, ex.: `isLast`.                                      |
+| `maxPages`   | Limite de segurança, de 1 a 1000 (padrão 100).                                                            |
+| `onMaxPages` | O que acontece quando `maxPages` é atingido e ainda há páginas: `fail` (padrão) falha o passo; `stop` imprime um aviso e mantém os itens coletados até ali. |
+
+- `storeAs` guarda `{ status, headers, body, items, pageCount, stopReason }`: `items` junta a lista de todas as páginas; `status`, `headers` e `body` vêm da última página pedida. `stopReason` é `noNextPage`, `lastPage` (`stopPath` era true), `emptyPage`, `maxPages` ou `httpError`.
+- A paginação para quando não há próximo token ou link, `stopPath` é `true`, uma página vem sem itens ou `maxPages` é atingido.
+- Um erro HTTP falha o passo, como sempre. Com `ignoreHttpErrors: true`, ele encerra a paginação e mantém os itens coletados até ali (`stopReason: "httpError"`, `status`/`body` da página com erro).
+- Uma página que não é JSON, um `itemsPath` ausente ou que não é lista, ou um próximo token ou link já pedido falha o passo (um token que você já envia em `params` ou `body` conta como pedido). Tipos de mídia JSON terminados em `+json` (ex.: `application/vnd.api+json`) são lidos como JSON ao paginar. No modo `link`, um próximo link em outra origem (esquema, host e porta) que não a da primeira requisição, nem a origem para onde ela foi redirecionada, falha o passo, para que seus headers de autenticação nunca sejam enviados a outro host; links relativos são resolvidos a partir da URL final de onde a página veio.
+- `headers`, `auth` e `body` são enviados em toda página, assim como `params` no modo `token` (no modo `link` a próxima URL é usada como veio, já que ela traz os parâmetros). `timeout` vale para cada página. `secret` e `secretPaths` valem para o corpo de cada página. Com `retry`, uma página que falha recomeça toda a paginação desde a primeira página; erros que se repetiriam em toda tentativa (`maxPages` com `onMaxPages: "fail"`, um próximo link em outra origem, um token ou link repetido, um token ou lista de itens inválidos) falham na hora, sem repetições. `paginate` deve ser escrito como texto e números simples (sem templates).
+
+**Enviando dados de formulário.** Use `form` em vez de `body` para endpoints que esperam `application/x-www-form-urlencoded`, como a renovação de um token OAuth:
+
+```json
+{ "action": "apiRequest", "method": "POST", "url": "https://oauth2.googleapis.com/token",
+  "form": { "client_id": "{{env.GOOGLE_CLIENT_ID}}", "client_secret": "{{env.GOOGLE_CLIENT_SECRET}}",
+            "refresh_token": "{{env.GOOGLE_REFRESH_TOKEN}}", "grant_type": "refresh_token" },
+  "storeAs": "auth", "secret": true, "secretPaths": ["access_token"] }
+```
+
+- Os valores podem ser texto, números, `true`/`false` ou uma lista (o campo é enviado uma vez por item), e aceitam templates. `form` também pode ser um único placeholder, ex.: `"form": "{{context.oauthForm}}"`, com um objeto montado num passo anterior; os campos são verificados quando o passo roda.
+- O header `Content-Type` vira `application/x-www-form-urlencoded`. Se `headers` definir um `Content-Type`, ele precisa ser esse tipo (parâmetros como `; charset=UTF-8` são aceitos); qualquer outro tipo falha o passo, quando a configuração é carregada ou, para um header com template, quando o passo roda.
+- `form` não pode ser usado junto com `body` e exige um método que envia corpo (não `GET`, `HEAD` nem `OPTIONS`). Um `form` vazio (`{}`) é ignorado.
+- Com `paginate`, o formulário é enviado em toda página; envie o token na query (`tokenIn: "query"`, o padrão), já que `tokenIn: "body"` exige um `body` JSON.
+
+**Baixando arquivos.** Use `saveTo` (caminho completo do arquivo) para gravar o corpo da resposta num arquivo em vez de guardá-lo no contexto. Quando o nome do arquivo vem dos dados (por exemplo, o nome de um anexo retornado por uma API), use `saveToDir` + `fileName`, para que o nome não aponte para fora da pasta:
+
+```json
+{ "action": "forEach", "list": "{{context.ticket.body.fields.attachment}}", "as": "att", "steps": [
+  { "action": "apiRequest", "url": "{{context.att.content}}",
+    "auth": { "type": "basic", "username": "{{env.JIRA_EMAIL}}", "password": "{{env.JIRA_TOKEN}}" },
+    "saveToDir": "C:/work/{{context.ticketKey}}/attachments", "fileName": "{{context.att.filename}}",
+    "retry": { "times": 2 } } ] }
+```
+
+- O corpo é gravado num arquivo temporário `.part` na mesma pasta e renomeado quando termina, então um download que falha ou estoura o tempo nunca deixa um arquivo pela metade (um arquivo existente mantém o conteúdo antigo). As pastas são criadas e um arquivo existente é sobrescrito.
+- `fileName` deve ser só um nome: sem pastas, sem `\ / : * ? " < > |` ou caracteres de controle, sem ponto ou espaço no final, e não pode ser um nome de dispositivo do Windows (`CON`, `NUL`, `CONIN$`, `COM1`, `COM¹`, ..., também com extensão). Um nome inseguro falha o passo antes da requisição e não é repetido. Um nome sem templates é verificado quando a configuração é carregada.
+- O `storeAs` guarda `{ status, headers, body, path, bytes, saved }`: depois de salvar, `body` é `null`, `saved` é `true` e `bytes` é o tamanho do arquivo. Um erro HTTP falha o passo e nada é gravado; com `ignoreHttpErrors: true`, `saved` é `false` e `body` traz a resposta de erro.
+- Use apenas um entre `saveTo` ou `saveToDir` + `fileName`. Eles não podem ser usados com `paginate` nem `HEAD`. O `timeout` cobre o download inteiro. `secret`/`secretPaths` não valem para o arquivo salvo; eles mascaram o corpo de erro que é guardado (com `ignoreHttpErrors`) ou informado quando nada é salvo.
+- Um erro de arquivo aparece como `[Action Runner] apiRequest saveTo: can't write "<caminho>": <erro>`. Erros que se repetiriam em toda tentativa (`ENOTDIR`, `EISDIR`, `ENAMETOOLONG`, `EEXIST`, `EINVAL`, ex.: uma pasta do caminho que é um arquivo) não são repetidos; erros de permissão e de bloqueio (`EACCES`, `EPERM`, `EBUSY`) e erros de rede continuam sendo.
 
 **`setWebStorage`** injeta dados no web storage ou cookies do navegador. Útil para pré-autenticar sessões que exigem fluxos de login complexos (ex.: códigos OTP). Valores que são objetos ou arrays são automaticamente convertidos com `JSON.stringify` antes de serem armazenados. Cookies usam o formato nativo do `page.setCookie()` do Puppeteer.
 
@@ -196,7 +291,7 @@ Exemplo:
 
 **`closeBrowser`** fecha o navegador de forma controlada. Geralmente usado como último passo de uma ação.
 
-**`apiRequest`** executa chamadas HTTP e pode salvar o retorno no contexto com `storeAs`. O valor armazenado é sempre um objeto com três chaves: `status` (código HTTP), `headers` (cabeçalhos da resposta) e `body` (JSON parseado ou texto bruto). Por exemplo, `{{context.apiResponse.body.id}}` acessa o campo `id` do corpo da resposta, e `{{context.apiResponse.status}}` lê o status HTTP.
+**`apiRequest`** executa chamadas HTTP e pode salvar o retorno no contexto com `storeAs`. O valor armazenado é sempre um objeto com três chaves: `status` (código HTTP), `headers` (cabeçalhos da resposta) e `body` (JSON parseado ou texto bruto); `paginate` adiciona `items`, `pageCount` e `stopReason`, e `saveTo`/`saveToDir` adicionam `path`, `bytes` e `saved`. Por exemplo, `{{context.apiResponse.body.id}}` acessa o campo `id` do corpo da resposta, e `{{context.apiResponse.status}}` lê o status HTTP.
 
 **`wait`** é um delay genérico que pausa a ação por `ms` milissegundos. Não depende de browser, então pode ser usado com segurança entre passos não-browser (por exemplo, para limitar taxa entre `apiRequest`s dentro de um `forEach`, ou para dar tempo a um processo `shell` em background antes de testá-lo). Ele também é permitido em sub-passos de `forEachElement`.
 
@@ -217,11 +312,123 @@ Exemplo:
 
 **`forEach`** itera sobre uma `list` (array, com suporte a interpolação) ou repete `count` vezes, executando `steps` a cada iteração. Quando `list` é informada, os sub-passos podem ler o item atual via `{{context.item}}`. O índice atual está sempre disponível como `{{context.index}}`. Valores externos de `item` e `index` são restaurados ao final do bloco, então `forEach` aninhados são seguros. Sub-passos podem ser qualquer ação registrada.
 
-**`shell`** executa comandos de shell (PowerShell por padrão) e também pode salvar a saída no contexto. Quando `storeAs` é definido, o valor armazenado tem sempre o formato `{ stdout, stderr, exitCode }`. Em caso de sucesso o `exitCode` é `0`; quando `ignoreExitCode: true` está definido e o comando falha, `exitCode` reflete o código de saída não-zero retornado pelo processo.
+Defina `as` para dar nome às variáveis do loop: com `"as": "ticket"`, os sub-passos leem `{{context.ticket}}` e `{{context.ticketIndex}}` em vez de `item` e `index` (que não são alterados). Use em loops aninhados para que o loop interno ainda consiga ler o item do externo. `as` precisa ser um nome simples (letras, dígitos e `_`, sem começar com dígito). Com `count`, apenas `<as>Index` é definido.
+
+```json
+{ "action": "forEach", "list": "{{context.tickets}}", "as": "ticket", "steps": [
+  { "action": "forEach", "list": "{{context.ticket.comments}}", "steps": [
+    { "action": "shell", "command": "Write-Output '{{context.ticket.key}}: {{context.item.id}}'" }
+  ] }
+] }
+```
+
+Defina `continueOnError: true` para seguir em frente quando uma iteração falhar (como um script em lote que conta os tickets com falha e passa para o próximo). Cada falha é registrada no log e guardada como `{ index, item, error }` (`item` só com `list`; `error` com segredos mascarados). Ao final do loop, o passo falha se alguma iteração falhou, com uma mensagem que lista cada uma:
+
+```text
+[Action Runner] forEach: 1 of 3 iteration(s) failed:
+- iteration 2 (ABC-12): [Action Runner] fail: ABC-12 has no workspace
+```
+
+Assim a ação termina com código 1, como um script que termina com `exit 1`. Defina `storeFailuresAs` (exige `continueOnError: true`) para também guardar a lista de falhas no contexto (`[]` quando nenhuma falhou, e também quando o loop falha antes de começar, ex.: `list` não é um array). Não pode ser o nome do item/índice deste loop (`item`/`index`, ou `<as>`/`<as>Index`). Para terminar com sucesso mesmo assim, ou para reportar as falhas, envolva o loop em `tryCatch` e leia `{{context.errorMessage}}` ou a lista guardada no `catch`. Um loop aninhado que falha conta como uma falha do loop externo. `continueOnError` precisa ser `true` ou `false`.
+
+```json
+{ "action": "forEach", "list": "{{context.ticketKeys}}", "as": "ticket", "continueOnError": true, "storeFailuresAs": "failures", "steps": [
+  { "action": "ifElse", "left": "{{context.workspaces.parsed}}", "operator": "contains", "right": "{{context.ticket}}",
+    "then": [{ "action": "invokeAction", "name": "review-ticket", "args": { "ticket": "{{context.ticket}}" } }],
+    "else": [{ "action": "fail", "message": "{{context.ticket}} has no workspace" }] }
+] }
+```
+
+**`fail`** interrompe a ação com um erro: `[Action Runner] fail: <message>` (mensagem padrão `Action stopped by fail step`). `message` suporta interpolação; um placeholder que ocupa a mensagem inteira e contém um número ou objeto é mostrado como texto (objetos como JSON). Como qualquer passo que falha, é capturado por `tryCatch` (como `{{context.errorMessage}}`), e dentro de um `forEach` com `continueOnError` marca como falha apenas a iteração atual. Use com `ifElse` para parar a partir de uma condição.
+
+**`log`** imprime `message` com o nome da ação atual: `[INFO] - [Action Runner] - [minha-acao] Found 3 issue(s)`. `level` é `debug`, `info` (padrão), `warn` ou `error`. Diferente dos logs de passo do próprio runner, `info`, `warn` e `error` aparecem sem `-v` (`warn` e `error` vão para o stderr, `info` e `debug` para o stdout); `debug` só aparece com `-v`. `message` suporta interpolação; um placeholder que ocupa a mensagem inteira e contém um número ou objeto é mostrado como texto (objetos como JSON). Segredos são mascarados como em qualquer outro log. Dentro de uma ação filha chamada com `invokeAction`, aparece o nome da filha. `error` apenas imprime: não interrompe a ação (use `fail` para isso). `level` deve ser um dos quatro valores (não um template). Os templates em `message` são resolvidos mesmo quando uma linha `debug` é ocultada, então uma variável ausente faz o passo falhar também sem `-v`; use um padrão, ex.: `{{context.ticket ?? '-'}}`. `log` também pode ser usado dentro de `forEachElement`.
+
+```json
+{ "action": "log", "level": "warn", "message": "{{context.ticket}} sem workspace, pulando" }
+```
+
+**`shell`** executa comandos de shell (PowerShell por padrão) e também pode salvar a saída no contexto. Quando `storeAs` é definido, o valor armazenado tem o formato `{ stdout, stderr, exitCode }`, mais `parsed` quando `outputFormat` é definido (veja abaixo). Em caso de sucesso o `exitCode` é `0`; quando `ignoreExitCode: true` está definido e o comando falha, `exitCode` reflete o código de saída não-zero retornado pelo processo.
+
+Use `env` para passar variáveis de ambiente ao comando em vez de colar valores no texto do comando. Os valores suportam interpolação. Com `forwardEnvToWsl: true`, as chaves de `env` também são adicionadas ao `WSLENV`, então comandos iniciados com `wsl` as recebem:
+
+```json
+{
+  "action": "shell",
+  "env": { "JIRA_EMAIL": "eu@exemplo.com", "JIRA_TOKEN": "{{env.JIRA_TOKEN}}" },
+  "forwardEnvToWsl": true,
+  "commands": ["wsl -e bash /mnt/c/scripts/run.sh"]
+}
+```
+
+Defina `outputFormat` (junto com `storeAs`, que ele exige) para transformar o stdout em dados que os passos seguintes usam diretamente. O resultado armazenado mantém `stdout`, `stderr` e `exitCode` e ganha o campo `parsed`: `json` interpreta o stdout como JSON, `lines` gera um array de linhas não vazias e sem espaços nas pontas (funciona com CRLF), e `text` devolve o stdout como está. JSON inválido falha o passo; com `ignoreExitCode: true` e um comando que falha, o erro de interpretação vira um aviso no log e `parsed` fica de fora. Com `secret: true`, cada valor interpretado também é mascarado.
+
+```json
+[
+  { "action": "shell", "command": "Get-ChildItem C:\\reports -Name", "outputFormat": "lines", "storeAs": "reports" },
+  { "action": "forEach", "list": "{{context.reports.parsed}}", "steps": [
+    { "action": "shell", "command": "Write-Output 'report: {{context.item}}'" }
+  ] }
+]
+```
+
+**`readFile`** lê um arquivo para o contexto. `format` é `text` (padrão), `json` (valor interpretado) ou `lines` (array de linhas não vazias, sem espaços nas pontas). Um BOM UTF-8 é removido. Prefira caminhos absolutos: caminhos relativos partem do diretório de trabalho, que depende de como a ação é iniciada (UI, terminal, tarefa agendada). Um arquivo inexistente falha o passo, a menos que `optional: true` esteja definido; nesse caso `null` é armazenado; outros erros de leitura (acesso negado, um diretório, um arquivo bloqueado) sempre falham. `encoding` deve ser uma codificação do Node.js, como `utf8` (padrão), `utf16le` ou `latin1`. Use `secret: true` para mascarar o conteúdo nos logs seguintes; o conteúdo em si nunca é registrado no log.
+
+```json
+{ "action": "readFile", "path": "C:\\data\\tickets.json", "format": "json", "storeAs": "tickets" }
+```
+
+**`writeFile`** grava `content` em `path` (objetos e arrays como JSON indentado), criando as pastas que faltam. `backupIfExists: true` renomeia um arquivo existente com um carimbo de data/hora antes; `storeAs` guarda o caminho do arquivo. Com `append: true` o conteúdo é adicionado ao fim do arquivo (criado se não existir) em vez de substituí-lo. Nenhuma quebra de linha é adicionada, então termine o conteúdo com `\n` em logs por linha. `append` não pode ser combinado com `backupIfExists`.
+
+```json
+{ "action": "writeFile", "path": "C:\\jira\\{{context.ticket}}\\STATUS.md", "content": "- {{context.stage}}\n", "append": true }
+```
+
+**Passos de caminho** (`listPaths`, `copyPath`, `deletePath`, `createDir`) substituem `mkdir`, `find`, `cp`/`rsync --exclude` e `rm -rf` em scripts. Eles funcionam com caminhos do Windows; caminhos do WSL (`/home/...`) ainda não são suportados, então mantenha esses em um passo `shell`. Os campos de caminho aceitam interpolação; prefira caminhos absolutos (caminhos relativos partem do diretório de trabalho). Os quatro aceitam `retry`, o que ajuda com arquivos bloqueados por outro programa; erros sobre a forma do caminho (um arquivo onde se espera uma pasta, copiar uma pasta para dentro dela mesma) falham na hora.
+
+- **`createDir`** cria `path` e as pastas pai que faltam. Uma pasta existente não é erro. `storeAs` guarda o caminho da pasta.
+- **`deletePath`** apaga um arquivo, uma pasta ou um link. `path` deve ser um caminho completo, com letra de unidade ou compartilhamento (`C:\...`, `\\servidor\compartilhamento\...`); `\tmp` é recusado porque o Windows o colocaria na unidade atual. Uma pasta com conteúdo precisa de `recursive: true`; sem isso o passo falha e nada é apagado. Um caminho inexistente falha o passo, a menos que `optional: true` (então é ignorado). Um link ou junction é removido como link: a pasta para a qual ele aponta nunca é tocada. Raízes de unidade e de compartilhamento (`C:\`, `\\servidor\compartilhamento`), sua pasta pessoal e as pastas acima dela (ex.: `C:\Users`) e as pastas Windows, Program Files e ProgramData são sempre recusadas; pastas dentro delas (ex.: um cache dentro da sua pasta pessoal) são permitidas. Nomes curtos (`C:\PROGRA~1`) e junctions no caminho são resolvidos antes dessa verificação. `storeAs` guarda `{ path, deleted, type }` (`type` é `file`, `dir`, `link`, ou `null` quando não havia nada).
+- **`copyPath`** copia o arquivo ou a pasta em `from` para o caminho exato `to` (como `cp -a from/. to/`: o conteúdo de uma pasta vai para dentro de `to`, criando-a e as pastas pai). `exclude` lista nomes ou padrões a ignorar em qualquer nível (ex.: `["node_modules", "*.log"]`; apenas nomes, sem diferenciar maiúsculas de minúsculas). Arquivos existentes são substituídos, a menos que `overwrite: false`, que falha o passo quando `to` já existe. As datas dos arquivos são mantidas, e links e junctions são copiados como links para o mesmo destino (o conteúdo deles não é copiado); um arquivo ou pasta real no destino nunca é substituído por um link. A cópia de uma pasta não é atômica: se falhar no meio, os arquivos já copiados ficam; por isso `overwrite: false` não pode ser combinado com `retry`. `storeAs` guarda o caminho de destino.
+- **`listPaths`** lista as entradas da pasta `path` cujo nome corresponde a `pattern` (`*` quaisquer caracteres, `?` um caractere; padrão `*`; sem diferenciar maiúsculas de minúsculas, a menos que `caseSensitive: true`) e as guarda em `storeAs` como uma lista de `{ path, name, type, relativePath }` (`path` é o caminho absoluto, `type` é `file` ou `dir`), ordenada por `relativePath`. `type` limita o resultado a `file` ou `dir` (padrão `any`). `recursive: true` também lista subpastas, até `maxDepth` níveis (1–100; 1 = apenas as entradas da própria pasta); links e junctions são listados mas não percorridos, e subpastas que não podem ser lidas são ignoradas. `contains` mantém apenas pastas que contêm diretamente aquele nome exato, ex.: `".git"` para encontrar repositórios (`.` e `..` são recusados: toda pasta os tem). Uma pasta inexistente falha o passo, a menos que `optional: true` (então `[]` é guardado).
+
+```json
+[
+  { "action": "listPaths", "path": "C:\\jira\\{{context.ticket}}\\attachments", "pattern": "*plan*.md", "type": "file", "optional": true, "storeAs": "plans" },
+  { "action": "ifElse", "left": "{{context.plans.0.path}}", "operator": "exists",
+    "then": [{ "action": "copyPath", "from": "{{context.plans.0.path}}", "to": "C:\\jira\\{{context.ticket}}\\IMPLEMENTATION_PLAN.md" }] },
+  { "action": "listPaths", "path": "C:\\Users\\me\\.cursor", "pattern": "statsig-cache.json*.tmp", "type": "file", "storeAs": "tempFiles" },
+  { "action": "forEach", "list": "{{context.tempFiles}}", "as": "tempFile",
+    "steps": [{ "action": "deletePath", "path": "{{context.tempFile.path}}", "optional": true }] }
+]
+```
+
+**`transform`** avalia uma expressão JavaScript e armazena o resultado. Use para contar, mapear, filtrar, combinar ou remodelar dados de passos anteriores. A expressão lê `context`, uma cópia do contexto da ação (alterá-la não afeta outros passos), e os recursos padrão do JavaScript (`JSON`, `Math`, `Date`, `Intl`, `encodeURIComponent`, ...). Ela não tem acesso a `process`, `require`, `env`, arquivos ou rede; para usar um valor de env, guarde-o antes com `setVariable`. Para várias instruções, use uma arrow function chamada na hora: `(() => { const open = ...; return open.length; })()`. Um único `;` no final é permitido. A expressão **não** é interpolada: escreva `context.issues`, não `{{context.issues}}` (templates na expressão são rejeitados). Ela precisa terminar dentro de `timeoutMs` (padrão 1000 ms) e não pode ser assíncrona. O resultado é armazenado como dado JSON: datas viram strings ISO, `NaN` e `Infinity` viram `null` e campos `undefined` são removidos; retornar `undefined`, uma função, uma Promise, um `Map` ou um `Set` falha o passo (converta para array ou objeto). Erros de sintaxe são informados quando a configuração é validada. O resultado nunca é registrado no log, apenas o seu formato (por exemplo `array(12)`). Um valor calculado a partir de um segredo (por exemplo parte de um token) não é mascarado automaticamente; defina `secret: true` para mascarar o resultado. A expressão roda em um contexto `vm` isolado do Node.js, que protege o runner de erros, mas não é uma barreira de segurança: trate expressões como o resto da sua configuração.
+
+```json
+[
+  { "action": "transform", "expression": "context.tickets.length", "storeAs": "ticketCount" },
+  { "action": "transform", "expression": "context.tickets.filter((t) => t.status !== 'Done').map((t) => t.key)", "storeAs": "openKeys" },
+  { "action": "transform", "expression": "context.openKeys.filter((key) => !context.handledKeys.includes(key))", "storeAs": "newKeys" },
+  { "action": "transform", "expression": "'project = APP AND key in (' + context.newKeys.join(',') + ')'", "storeAs": "jql" },
+  { "action": "transform", "expression": "encodeURIComponent(context.jql)", "storeAs": "encodedJql" }
+]
+```
+
+**Segredos nos logs:** valores resolvidos a partir de `{{env.*}}` são substituídos por `***` nos logs, mensagens de erro do action-runner e em `{{context.errorMessage}}`. Por padrão todo valor `{{env.*}}` é mascarado; defina `secretEnv` na ação para mascarar apenas os nomes listados (os nomes não diferenciam maiúsculas de minúsculas no Windows, então `SF_TOKEN` também cobre `{{env.sf_token}}`). Ações filhas chamadas com `invokeAction` mascaram os nomes da ação pai mais os seus próprios nomes de `secretEnv`; uma filha sem `secretEnv` mascara todo valor de env, como quando roda sozinha (uma filha nunca desliga o modo de mascarar tudo). Para mascarar valores gerados durante a execução, defina `secret: true` em `shell` (stdout e cada valor de `parsed`), `apiRequest` (valores de texto e números do corpo da resposta), `setVariable` (source), `readFile` (conteúdo do arquivo) ou `transform` (resultado). Em `apiRequest`, adicione `secretPaths` (caminhos com ponto dentro do corpo da resposta, ex.: `access_token`, `data.refresh_token`, `items.0.token`) para mascarar apenas esses campos em vez de todos os valores: um valor listado com menos de 4 caracteres não é mascarado (8 para cada valor dentro de um objeto listado), caminhos não encontrados são ignorados e um corpo que não é JSON continua sendo mascarado inteiro. `secretPaths` requer `secret: true`. O mascaramento substitui toda ocorrência do texto, então valores curtos precisam de um tamanho mínimo para não esconder texto comum dos logs: valores marcados explicitamente (um valor inteiro guardado com `secret: true`, ou um nome listado em `secretEnv`) precisam de 4+ caracteres; valores mascarados implicitamente (valores de env mascarados pelo padrão, campos dentro de uma resposta ou objeto secreto e linhas individuais de um valor com várias linhas) precisam de 8+ caracteres. Para mascarar um valor curto, liste-o em `secretEnv` ou guarde-o sozinho com `setVariable` e `secret: true`. Um passo shell que falha informa o código de saída, timeout, sinal ou erro ao iniciar, mais o stderr, nunca a linha de comando.
+
+```json
+{
+  "secretEnv": ["JIRA_TOKEN"],
+  "steps": [
+    { "action": "apiRequest", "url": "https://auth.example.com/token", "storeAs": "auth", "secret": true, "secretPaths": ["access_token", "refresh_token"] }
+  ]
+}
+```
+
+No editor da UI, o `secretEnv` fica em **Action settings** (junto do perfil de navegador): clique no botão **Settings** na barra do editor para exibi-las no painel da direita; clique em um passo ou no botão de novo para voltar. O botão mostra um resumo curto e um marcador `!` quando alguma configuração é inválida. Nas configurações, deixe **Mask all env values** marcado para o padrão, ou desmarque e liste os nomes a mascarar. Os nomes de env usados nos passos da ação aparecem como sugestões para adicionar com um clique.
 
 **`getArguments`** valida e mapeia argumentos da CLI (passados via `--arg.<nome>=<valor>`) ou argumentos de uma ação pai (via `invokeAction`) para o contexto de execução. Use `required` para listar argumentos obrigatórios (lança erro se ausente), `optional` para argumentos mapeados somente quando presentes, e `defaults` para fornecer valores padrão para argumentos ausentes.
 
-**`invokeAction`** chama outra ação definida no config `actionRunner` pelo nome. A ação filha executa com um contexto isolado alimentado por `args`. Use `storeAs` para copiar o contexto final da ação filha de volta para o contexto pai. `continueOnError: true` impede que falhas na ação filha abortem a ação pai. A recursão é limitada a 5 níveis. No editor da UI, uma ação não pode invocar a si mesma fora de um bloco `ifElse`; coloque auto-invocações protegidas dentro de `then` ou `else` (por exemplo, loops de retry com contador).
+**`invokeAction`** chama outra ação definida no config `actionRunner` pelo nome. A ação filha executa com um contexto isolado alimentado por `args`. Use `storeAs` para copiar o contexto final da ação filha de volta para o contexto pai. `continueOnError: true` impede que falhas na ação filha abortem a ação pai (precisa ser `true` ou `false`). A recursão é limitada a 5 níveis. No editor da UI, uma ação não pode invocar a si mesma fora de um bloco `ifElse`; coloque auto-invocações protegidas dentro de `then` ou `else` (por exemplo, loops de retry com contador).
 
 Exemplo de ação composável:
 
@@ -259,7 +466,33 @@ Exemplo de ação composável:
 }
 ```
 
-**`ifElse`** avalia uma comparação em runtime e executa o array de passos `then` ou `else`. O operando esquerdo deve resolver a partir de um único placeholder `{{context.*}}` ou `{{env.*}}`. Operadores suportados: `eq`, `gt`, `gte`, `lt`, `lte` e `exists` (verifica se o valor esquerdo está definido e não vazio). Quando ambos os operandos são números finitos, a comparação é numérica; caso contrário, os valores são comparados como strings. O array `else` é opcional.
+**`ifElse`** avalia uma condição em runtime e executa o array de passos `then` ou `else`. O array `else` é opcional. Uma condição simples usa `left`, `operator` e `right`:
+
+| Operador | Verdadeiro quando | `right` |
+| --- | --- | --- |
+| `eq`, `neq`, `gt`, `gte`, `lt`, `lte` | A comparação é verdadeira. Quando os dois valores são números finitos, a comparação é numérica; caso contrário, como strings. | obrigatório |
+| `exists` | `left` está definido e não vazio. Um placeholder que ocupa o campo inteiro e não tem valor conta como inexistente (o passo não falha). | — |
+| `contains` | `left` é uma lista com um item igual a `right`, ou um texto que contém `right`. Itens da lista são comparados como números quando os dois lados são números ou texto numérico, senão como texto (`null` e booleanos nunca são iguais a `0` ou `1`). | obrigatório |
+| `in` | `right` é uma lista com um item igual a `left` (uma lista no JSON ou uma lista `{{context.*}}`), ou um texto que contém `left`. Itens da lista são comparados como em `contains`. | obrigatório |
+| `matches` | `left` corresponde à regex JavaScript em `right`. `flags` opcional: `i`, `m`, `s`, `u`. | obrigatório |
+| `fileExists`, `dirExists` | `left` é o caminho de um arquivo / pasta existente. Caminhos relativos partem do diretório de trabalho do runner. Um placeholder que ocupa o campo inteiro sem valor, ou um caminho que não pode ser lido (sem acesso, caminho inválido), conta como inexistente. | — |
+
+No editor da UI, `left` deve ser um único placeholder `{{context.*}}` ou `{{env.*}}`, exceto em `fileExists` e `dirExists`, onde é um caminho que pode conter placeholders.
+
+Para combinar condições, use `condition` no lugar de `left`/`operator`/`right`. Cada nó é `{ "and": [...] }`, `{ "or": [...] }`, `{ "not": {...} }` ou uma condição simples. `and` para na primeira condição falsa e `or` na primeira verdadeira, então as condições seguintes não são resolvidas (uma variável ausente nelas não faz o passo falhar).
+
+```json
+{
+  "action": "ifElse",
+  "condition": {
+    "and": [
+      { "left": "C:\\workspaces\\{{context.ticket}}", "operator": "dirExists" },
+      { "not": { "left": "{{context.fileName}}", "operator": "matches", "right": "plan", "flags": "i" } }
+    ]
+  },
+  "then": [{ "action": "shell", "command": "echo workspace pronto" }]
+}
+```
 
 Exemplo:
 
@@ -313,6 +546,8 @@ Todos os campos string dos passos aceitam interpolação:
 
 - `{{context.algum.campo}}` para ler valores produzidos por passos anteriores.
 - `{{env.VARIAVEL}}` para ler variáveis de ambiente da máquina.
+
+Um placeholder sem valor (`undefined` ou `null`) faz o passo falhar. Adicione `??` e um valor padrão para usar no lugar: `{{context.nome ?? 'visitante'}}`, `{{env.PORT ?? 8080}}`. O padrão é um único literal: uma string entre aspas (`'texto'` ou `"texto"`), um número, `true`, `false` ou `[]`. Ele só é usado quando o valor está ausente, não quando é `""`, `0` ou `false`. Quando o placeholder ocupa o campo inteiro, o padrão mantém o tipo (`{{context.retries ?? 3}}` é o número `3`); dentro de um texto maior ele é inserido como texto. Um padrão inválido é informado quando a configuração é validada. Um padrão não é registrado como segredo (apenas um valor real de env é). Casos úteis: `"list": "{{context.items ?? []}}"` faz o `forEach` rodar zero vezes quando `items` nunca foi definido (o padrão de `list` precisa ser `[]`), e `"left": "{{context.ticket ?? ''}}"` com `contains` ou `matches` faz o `ifElse` seguir pelo `else` em vez de falhar (`exists`, `fileExists` e `dirExists` já tratam um valor ausente como falso).
 
 Exemplo:
 
@@ -467,6 +702,9 @@ O ShellForge é uma ferramenta de automação para usuários avançados. Vários
 
 - `as-admin`, `hidden` e passos `shell` do action-runner podem executar comandos arbitrários.
 - Passos `writeFile` podem criar ou sobrescrever arquivos em qualquer local onde sua conta tenha permissão de escrita.
+- Passos `readFile` podem ler qualquer arquivo que sua conta consiga ler e colocar o conteúdo no contexto da ação.
+- Passos `copyPath` e `deletePath` podem substituir ou apagar arquivos e pastas em que sua conta pode gravar. `deletePath` recusa raízes de unidade, sua pasta pessoal (e as pastas acima dela) e as principais pastas de sistema do Windows, mas qualquer coisa dentro delas pode ser apagada.
+- Expressões `transform` rodam em um contexto `vm` do Node.js sem acesso a `process`, arquivos ou rede, mas `vm` não é uma barreira de segurança: use apenas expressões em que você confia.
 - Ações personalizadas expostas na CLI via aliases no `$PROFILE` rodam da mesma forma que invocar o `action-runner` manualmente.
 - Perfis de navegador em `.shellforge-browser-profiles/` podem armazenar cookies e dados de sessão.
 

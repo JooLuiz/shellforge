@@ -11,6 +11,7 @@ export const IPC_CHANNELS = {
   scheduledTasksPrivileges: "scheduledTasks:privileges",
   customActionsRun: "customActions:run",
   browserProfilesList: "browserProfiles:list",
+  pathsProtectedDeleteTargets: "paths:protectedDeleteTargets",
   themeSet: "theme:set",
   localeSync: "locale:sync",
   localeGet: "locale:get",

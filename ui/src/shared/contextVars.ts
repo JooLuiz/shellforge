@@ -1,5 +1,6 @@
 import type { ActionStep, ContextValidationWarning, StepPath } from "./types";
 import { inferContextVariablesBeforeStep } from "./contextVarInference";
+import { getForEachFailureVariableName, getLoopVariableNames } from "./loopVariables";
 import {
   collectStepsWithPaths,
   NESTED_STEP_ARRAY_KEY_SET,
@@ -7,7 +8,8 @@ import {
 
 export { inferContextVariablesBeforeStep } from "./contextVarInference";
 
-const CONTEXT_PLACEHOLDER_REGEX = /\{\{\s*context\.([a-zA-Z0-9_.-]+)\s*\}\}/g;
+// Group 2 is an optional "?? default" ({{context.x ?? 'fallback'}}), see commands/action-runner/templateDefault.js.
+const CONTEXT_PLACEHOLDER_REGEX = /\{\{\s*context\.([a-zA-Z0-9_.-]+)\s*(\?\?[^}]*)?\}\}/g;
 
 function flattenStepStringFields(
   input: unknown,
@@ -47,9 +49,11 @@ function collectVariablesProducedByStep(step: ActionStep): string[] {
     producedVariables.push(step.storeAs.trim());
   }
 
-  if (step.action === "forEach" || step.action === "forEachElement") {
-    producedVariables.push("item");
-    producedVariables.push("index");
+  producedVariables.push(...getLoopVariableNames(step));
+
+  const failureVariableName = getForEachFailureVariableName(step);
+  if (failureVariableName) {
+    producedVariables.push(failureVariableName);
   }
 
   if (step.action === "getArguments") {
@@ -89,6 +93,10 @@ function collectWarningsForStepAtPath(
     const matches = entry.value.matchAll(CONTEXT_PLACEHOLDER_REGEX);
     for (const match of matches) {
       const referencedVariable = match[1];
+      // A reference with a default may legitimately be missing.
+      if (match[2] !== undefined) {
+        continue;
+      }
       const rootVariable = referencedVariable.split(".")[0];
       if (!availableVariables.has(rootVariable)) {
         warnings.push({

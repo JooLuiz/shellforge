@@ -129,3 +129,39 @@ test("interpolateStep throws when a context variable has no value", () => {
     /variable "\{\{context\.nonexistent\.path\}\}" has no value/
   );
 });
+
+test("interpolateStep registers env values as secrets for log redaction", () => {
+  const { redactSecrets, clearSecrets } = require("../secretRegistry");
+  const envKey = "SF_INTERPOLATE_SECRET_TEST";
+  process.env[envKey] = "resolved-secret-value";
+
+  try {
+    const interpolatedStep = interpolateStep({ command: `use {{env.${envKey}}}` }, {});
+
+    assert.equal(interpolatedStep.command, "use resolved-secret-value");
+    assert.equal(redactSecrets(interpolatedStep.command), "use ***");
+  } finally {
+    delete process.env[envKey];
+    clearSecrets();
+  }
+});
+
+test("interpolateStep masks only env names listed in secretEnv", () => {
+  const { redactSecrets, clearSecrets, initSecretEnv } = require("../secretRegistry");
+  process.env.SF_LISTED_SECRET = "listed-secret-value";
+  process.env.SF_PLAIN_VALUE = "plain-env-value";
+  initSecretEnv(["SF_LISTED_SECRET"]);
+
+  try {
+    const interpolatedStep = interpolateStep(
+      { command: "{{env.SF_LISTED_SECRET}} {{env.SF_PLAIN_VALUE}}" },
+      {}
+    );
+
+    assert.equal(redactSecrets(interpolatedStep.command), "*** plain-env-value");
+  } finally {
+    delete process.env.SF_LISTED_SECRET;
+    delete process.env.SF_PLAIN_VALUE;
+    clearSecrets();
+  }
+});

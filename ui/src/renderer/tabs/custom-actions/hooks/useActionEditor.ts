@@ -18,12 +18,14 @@ import {
   type FlowValidationBannerItem,
   type FlowValidationSeverity,
 } from "../utils/flowValidationUtils";
+import { collectEnvNames } from "../utils/secretEnvUtils";
 import { getActionSteps } from "../utils/stepUtils";
 import { useEditorLifecycle, useStepMutations } from "./useEditorLifecycle";
 import { useEditorPersistence } from "./useEditorPersistence";
 import { useEditorValidation } from "./useEditorValidation";
 import { useFlowGraph } from "./useFlowGraph";
 import { useFlowScope } from "./useFlowScope";
+import { useProtectedDeletePaths } from "./useProtectedDeletePaths";
 import { useSelectedStep } from "./useSelectedStep";
 
 interface UseActionEditorInput {
@@ -66,7 +68,10 @@ export interface UseActionEditorResult {
   setSelectedStepPath: (nextPath: StepPath | null) => void;
   updateActionName: (nextActionName: string) => void;
   updateBrowserProfile: (nextProfile: string) => void;
+  updateSecretEnv: (nextEnvNames: string[] | null) => void;
   updateSelectedStep: (updater: StepUpdater) => void;
+  /** Env names referenced as {{env.NAME}} anywhere in the action's steps. */
+  usedEnvNames: string[];
 }
 
 export function useActionEditor({
@@ -82,6 +87,7 @@ export function useActionEditor({
   const [isSavingEditor, setIsSavingEditor] = useState(false);
   const [lastSavedSnapshot, setLastSavedSnapshot] = useState("");
   const [editorErrorMessage, setEditorErrorMessage] = useState<string | null>(null);
+  const protectedDeletePaths = useProtectedDeletePaths();
   const [jsonDraftByFieldId, setJsonDraftByFieldId] = useState<Record<string, string>>({});
   const [jsonErrorByFieldId, setJsonErrorByFieldId] = useState<Record<string, string>>({});
   const [showValidationFeedback, setShowValidationFeedback] = useState(false);
@@ -122,6 +128,7 @@ export function useActionEditor({
     editorErrorMessage,
     editorMode,
     editorOriginalActionName,
+    protectedDeletePaths,
     selectedStepPath,
     showValidationFeedback,
   });
@@ -154,6 +161,7 @@ export function useActionEditor({
     deleteSelectedStep,
     updateActionName,
     updateBrowserProfile,
+    updateSecretEnv,
     updateSelectedStep,
   } = useStepMutations({
     editorDraft,
@@ -175,6 +183,7 @@ export function useActionEditor({
     editorSaveStatus,
     isSavingEditor,
     onSave,
+    protectedDeletePaths,
     setEditorDraft,
     setEditorErrorMessage,
     setEditorOriginalActionName,
@@ -186,6 +195,11 @@ export function useActionEditor({
 
   const hasBrowserSteps = useMemo(
     () => actionUsesBrowserSteps(currentEditorActionSteps),
+    [currentEditorActionSteps],
+  );
+
+  const usedEnvNames = useMemo(
+    () => collectEnvNames(currentEditorActionSteps),
     [currentEditorActionSteps],
   );
 
@@ -229,6 +243,8 @@ export function useActionEditor({
     setSelectedStepPath,
     updateActionName,
     updateBrowserProfile,
+    updateSecretEnv,
     updateSelectedStep,
+    usedEnvNames,
   };
 }

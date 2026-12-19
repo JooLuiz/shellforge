@@ -51,6 +51,33 @@ test("forEachElement runtime allows wait sub-step", async () => {
   );
 });
 
+test("forEachElement runtime allows log sub-step and logs once per element", async () => {
+  const page = createMockPage([
+    { index: 0, text: "entry-1" },
+    { index: 1, text: "entry-2" },
+  ]);
+  const resources = createMockResources(page);
+  const calls = [];
+  resources.actionName = "scrape";
+  resources.logMessage = (level, name, text) => calls.push({ level, name, text });
+
+  await handleForEachElement(
+    resources,
+    {
+      action: "forEachElement",
+      selector: ".row",
+      steps: [{ action: "log", level: "warn", message: "row for {{context.user}}" }],
+    },
+    () => {},
+    { user: "ana" }
+  );
+
+  assert.deepEqual(calls, [
+    { level: "warn", name: "scrape", text: "row for ana" },
+    { level: "warn", name: "scrape", text: "row for ana" },
+  ]);
+});
+
 test("forEachElement runtime allows apiRequest sub-step", async () => {
   const page = createMockPage([{ index: 0, text: "entry-1" }]);
   const resources = createMockResources(page);

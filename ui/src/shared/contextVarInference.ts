@@ -1,13 +1,20 @@
 import type { ActionStep, StepPath } from "./types";
+import { getForEachFailureVariableName, getLoopVariableNames } from "./loopVariables";
 
 interface BlockScope {
-  includeItemIndex: boolean;
+  /** Loop variables the enclosing forEach/forEachElement exposes (e.g. item/index or ticket/ticketIndex). */
+  loopVariables: string[];
   includeErrorMessage: boolean;
 }
 
 const EMPTY_BLOCK_SCOPE: BlockScope = {
-  includeItemIndex: false,
+  loopVariables: [],
   includeErrorMessage: false,
+};
+
+const ERROR_MESSAGE_SCOPE: BlockScope = {
+  loopVariables: [],
+  includeErrorMessage: true,
 };
 
 function stepPathToKey(path: StepPath): string {
@@ -38,6 +45,12 @@ function collectVariablesProducedByStepBase(step: ActionStep): string[] {
     producedVariables.push(step.storeAs.trim());
   }
 
+  // Set after the loop ends, so it is visible to later steps (not to the loop's own sub-steps).
+  const failureVariableName = getForEachFailureVariableName(step);
+  if (failureVariableName) {
+    producedVariables.push(failureVariableName);
+  }
+
   if (step.action === "getArguments") {
     if (Array.isArray(step.required)) {
       step.required
@@ -62,10 +75,7 @@ function collectVariablesProducedByStepBase(step: ActionStep): string[] {
 }
 
 function applyBlockScopeVariables(variables: Set<string>, scope: BlockScope): void {
-  if (scope.includeItemIndex) {
-    variables.add("item");
-    variables.add("index");
-  }
+  scope.loopVariables.forEach((variableName) => variables.add(variableName));
 
   if (scope.includeErrorMessage) {
     variables.add("errorMessage");
@@ -104,14 +114,16 @@ function walkSequentialSteps(
       return true;
     }
 
-    addStepVariables(variables, step);
-
+    // A block step's own outputs (e.g. forEach storeFailuresAs) exist only after it ends, so they
+    // are not visible to its sub-steps.
     if (isStrictPrefixPath(currentPath, targetPath)) {
       const reachedTarget = walkIntoBlockStep(step, currentPath, targetPath, variables);
       if (reachedTarget) {
         return true;
       }
     }
+
+    addStepVariables(variables, step);
   }
 
   return false;
@@ -134,26 +146,17 @@ function walkTryCatchBlock(
 
   if (nestedLaneKey === "catch") {
     walkSequentialSteps(trySteps, blockPath, "try", targetPath, variables, EMPTY_BLOCK_SCOPE);
-    return walkSequentialSteps(catchSteps, blockPath, "catch", targetPath, variables, {
-      includeItemIndex: false,
-      includeErrorMessage: true,
-    });
+    return walkSequentialSteps(catchSteps, blockPath, "catch", targetPath, variables, ERROR_MESSAGE_SCOPE);
   }
 
   if (nestedLaneKey === "finally") {
     walkSequentialSteps(trySteps, blockPath, "try", targetPath, variables, EMPTY_BLOCK_SCOPE);
 
     if (catchSteps.length > 0) {
-      walkSequentialSteps(catchSteps, blockPath, "catch", targetPath, variables, {
-        includeItemIndex: false,
-        includeErrorMessage: true,
-      });
+      walkSequentialSteps(catchSteps, blockPath, "catch", targetPath, variables, ERROR_MESSAGE_SCOPE);
     }
 
-    return walkSequentialSteps(finallySteps, blockPath, "finally", targetPath, variables, {
-      includeItemIndex: false,
-      includeErrorMessage: true,
-    });
+    return walkSequentialSteps(finallySteps, blockPath, "finally", targetPath, variables, ERROR_MESSAGE_SCOPE);
   }
 
   return false;
@@ -193,7 +196,7 @@ function walkIntoBlockStep(
       "steps",
       targetPath,
       variables,
-      { includeItemIndex: true, includeErrorMessage: false },
+      { loopVariables: getLoopVariableNames(blockStep), includeErrorMessage: false },
     );
   }
 
