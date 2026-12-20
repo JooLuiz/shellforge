@@ -5,6 +5,7 @@ import {
   RESERVED_CONTEXT_NAMES,
 } from "../../../../shared/loopVariables";
 import type { ActionEditorValidationIssue } from "./actionEditorValidation";
+import { findTemplateDefaultIssue } from "./templateDefaultValidation";
 
 // Mirrors commands/action-runner/controlFlowValidators.js (validateForEachAs, the list default check
 // and storeFailuresAs).
@@ -34,11 +35,12 @@ function validateForEachAs(step: ActionStep, stepPath: StepPath): ActionEditorVa
   return [];
 }
 
-// The runner needs an array, so a list fallback can only be [].
+// The runner needs an array, so a list fallback can only be []. Skipped when templateDefaultValidation
+// already reports the list (missing path, invalid default, brace), which the runner checks first.
 function validateForEachListDefault(step: ActionStep, stepPath: StepPath): ActionEditorValidationIssue[] {
   const match = typeof step.list === "string" ? step.list.trim().match(WHOLE_TEMPLATE_DEFAULT_REGEX) : null;
 
-  if (!match || match[1].trim() === LIST_DEFAULT) {
+  if (!match || match[1].trim() === LIST_DEFAULT || findTemplateDefaultIssue(step.list) !== null) {
     return [];
   }
 

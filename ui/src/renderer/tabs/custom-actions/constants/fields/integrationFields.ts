@@ -59,6 +59,7 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       type: "object",
       hint: "Fields sent as a form-encoded body (application/x-www-form-urlencoded), e.g. for an OAuth token request. Use instead of Body (JSON); a Content-Type header, if set, must be form-encoded. To build the fields in an earlier step, set form to one {{context.*}} placeholder in the JSON config",
       example: "grant_type: refresh_token",
+      allowsPlaceholder: true,
       visibleWhen: (step: ActionStep) => sendsBody(step) || step.form !== undefined,
     },
     {

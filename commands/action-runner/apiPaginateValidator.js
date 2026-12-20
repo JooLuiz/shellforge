@@ -38,6 +38,10 @@ function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function readMethod(step) {
+  return (typeof step.method === "string" ? step.method : "GET").toUpperCase();
+}
+
 function findPathIssue(paginate) {
   for (const key of PATH_KEYS) {
     const value = paginate[key];
@@ -75,8 +79,7 @@ function findTokenIssue(step, paginate) {
       return '"paginate.tokenIn": "body" can\'t be used with "form"; send the token in the query ("tokenIn": "query")';
     }
 
-    const method = (typeof step.method === "string" ? step.method : "GET").toUpperCase();
-    if (METHODS_WITHOUT_BODY.includes(method)) {
+    if (METHODS_WITHOUT_BODY.includes(readMethod(step))) {
       return `"paginate.tokenIn": "body" requires a method that sends a body (not ${METHODS_WITHOUT_BODY.join(", ")})`;
     }
 
@@ -112,6 +115,11 @@ function findPaginateIssue(step) {
 
   if (!isPlainObject(paginate)) {
     return '"paginate" must be an object like { "tokenPath": "nextPageToken", "tokenParam": "nextPageToken" }';
+  }
+
+  // HEAD returns no body, so the first page would always fail as "not JSON".
+  if (readMethod(step) === "HEAD") {
+    return '"paginate" can\'t be used with method HEAD (it returns no body)';
   }
 
   const unknownKey = Object.keys(paginate).find((key) => !PAGINATE_KEYS.includes(key));

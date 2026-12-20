@@ -54,4 +54,13 @@ describe("paginate step validation", () => {
     expect(issueOf({ ...TOKEN, tokenIn: "body" }, { method: "POST", form: "{{context.f}}" })?.message).toMatch(/can't be used with Form fields/);
     expect(issueOf({ ...TOKEN }, { method: "POST", form: { q: "x" } })).toBeNull();
   });
+
+  it("rejects paginate with method HEAD in any case", () => {
+    for (const method of ["HEAD", "head", "Head"]) {
+      const issue = issueOf({ ...TOKEN }, { method });
+      expect(issue?.fieldKey).toBe("paginate");
+      expect(issue?.message).toMatch(/can't be used with method HEAD/);
+    }
+    expect(issueOf({ type: "link" }, { method: "GET" })).toBeNull();
+  });
 });

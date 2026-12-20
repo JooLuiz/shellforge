@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ActionEditorDraft, ActionStep, AppConfig } from "../../../../shared/types";
+import type { ActionStep, AppConfig } from "../../../../shared/types";
+import type { ActionEditorDraft } from "../types";
 import { validateActionEditorDraft } from "./actionEditorValidation";
 
 const baseConfig = { actionRunner: {} } as unknown as AppConfig;

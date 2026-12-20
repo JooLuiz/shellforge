@@ -16,13 +16,14 @@
 
 /**
  * Role: Saves an apiRequest response body to a file ("saveTo", or "saveToDir" + "fileName").
- * The body is streamed to a ".part" file next to the target and renamed into place, so a failed
+ * The body is streamed to a ".part" file in the target's folder and renamed into place, so a failed
  * or timed-out download never leaves a half-written target behind.
  * Not in this file: Sending the request (apiRequestHandler.js) and config validation (apiRequestValidator.js).
- * Key dependencies: Node.js fs, path and stream modules, stepRetry.markNotRetryable.
+ * Key dependencies: Node.js crypto, fs, path and stream modules, stepRetry.markNotRetryable.
  * See also: action-runner/handlers/apiRequestHandler.js, action-runner/handlers/writeFileHandler.js
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { Readable } = require("node:stream");
@@ -159,8 +160,12 @@ function resolveSaveTarget(step) {
   return targetPath;
 }
 
+/**
+ * A short random ".part" name in the target's folder. It doesn't repeat the target's name, so a
+ * long (but valid) file name can't push the part file past the file name length limit.
+ */
 function buildPartFilePath(targetPath) {
-  return `${targetPath}.${process.pid}-${Date.now()}.part`;
+  return path.join(path.dirname(targetPath), `.${crypto.randomBytes(8).toString("hex")}.part`);
 }
 
 /**

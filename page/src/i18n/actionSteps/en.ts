@@ -4,7 +4,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
   title: "Action Steps",
   subtitle: "Complete reference for every step type and parameter.",
   introInterpolation:
-    "String fields support {{context.path}} (values from earlier steps) and {{env.VARIABLE_NAME}} (environment variables). Add ?? and a default for missing values: {{context.name ?? 'guest'}} (a quoted string, a number, true, false or []).",
+    "String fields support {{context.path}} (values from earlier steps) and {{env.VARIABLE_NAME}} (environment variables). Add ?? and a default for missing values: {{context.name ?? 'guest'}} (a quoted string, a number, true, false or []). A quoted default can't contain { or }.",
   introNested:
     "Nested step arrays: steps (forEach, forEachElement), try/catch/finally (tryCatch), then/else (ifElse).",
   introBrowserProfile:
@@ -34,12 +34,12 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     },
     apiRequest: {
       summary: "HTTP request with optional response stored as { status, headers, body }.",
-      notes: "Send form-encoded data with form instead of body. Download the response to a file with saveTo (a full path) or saveToDir + fileName (a name from data, kept inside the folder); storeAs then also has path, bytes and saved, and body is null after a save.",
+      notes: "Send form-encoded data with form instead of body. Download the response to a file with saveTo (a full path) or saveToDir + fileName (a name from data, kept inside the folder); storeAs then also has path, bytes and saved, and body is null after a save. The body is written to a temporary .part file in the same folder and renamed when complete. paginate can't be used with method HEAD.",
     },
     setVariable: { summary: "Store a resolved value into runtime context." },
     shell: {
       summary: "Run PowerShell (default) or custom shell commands.",
-      notes: "storeAs shape: { stdout, stderr, exitCode }. With outputFormat (json, lines, text) it also has parsed; outputFormat requires storeAs.",
+      notes: "storeAs shape: { stdout, stderr, exitCode }. With outputFormat (json, lines, text) it also has parsed; outputFormat requires storeAs. A cwd that doesn't exist fails with \"working directory not found\" (retried). env names can't be empty or contain =. A missing shell program is not retried (detected only without shellArgs).",
     },
     getArguments: { summary: "Map CLI or parent args into context with required/optional/defaults." },
     invokeAction: {
@@ -67,15 +67,15 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     },
     listPaths: {
       summary: "List a folder's files and/or folders whose name matches a pattern, as { path, name, type, relativePath } entries.",
-      notes: "Windows paths only (WSL paths not supported yet). pattern matches names only (* and ?), case-insensitive by default. recursive walks subfolders up to maxDepth; links and junctions are listed but not walked into. contains keeps folders that hold that exact name (e.g. .git). A missing folder fails unless optional is true (then [] is stored).",
+      notes: "Windows paths only (WSL paths not supported yet). pattern matches names only (* and ?), case-insensitive by default. recursive walks subfolders up to maxDepth; links and junctions are listed but not walked into. contains keeps folders that hold that exact name (e.g. .git; no * or ?, also when it comes from a template). A missing folder fails unless optional is true (then [] is stored).",
     },
     copyPath: {
       summary: "Copy a file or folder to an exact destination path, skipping excluded names (e.g. node_modules).",
-      notes: "Windows paths only. Links and junctions are copied as links. Existing files are replaced unless overwrite is false (then an existing destination fails the step). A folder copy is not atomic, so overwrite: false can't be combined with retry.",
+      notes: "Windows paths only. Links and junctions are copied as links. Existing files are replaced unless overwrite is false (then an existing destination fails the step). A folder copy is not atomic, so overwrite: false can't be combined with retry. On Windows, file and relative folder symlinks need Developer Mode or admin rights; a permission error when creating one (no Developer Mode, or a folder that isn't writable) fails the step at once with a hint (or add the link's name to exclude). Junctions don't need it.",
     },
     deletePath: {
       summary: "Delete a file, folder or link at a full path (drive letter or \\\\server\\share).",
-      notes: "A non-empty folder needs recursive: true. A missing path fails unless optional is true. Links and junctions are removed as links, never their target. Drive and share roots, the home folder and the folders above it, and the Windows, Program Files and ProgramData folders are refused, also when reached through a short name or a junction.",
+      notes: "A non-empty folder needs recursive: true. A missing path fails unless optional is true. Links and junctions are removed as links, never their target. Drive and share roots (including \\\\?\\UNC\\host\\share), the home folder and the folders above it, and the Windows, Program Files and ProgramData folders are refused, also when reached through a short name, a junction, an admin share (\\\\host\\C$\\…, \\\\?\\UNC\\host\\C$\\…) or a \\\\?\\C:\\ path.",
     },
     createDir: { summary: "Create a folder and any missing parent folders (an existing folder is fine)." },
     readFile: {
@@ -118,14 +118,14 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     command: "Single shell command",
     commands: "Shell commands run in sequence",
     shellArgs: "Extra arguments for shell binary",
-    cwd: "Working directory",
+    cwd: "Working directory (a missing folder fails the step)",
     shell: "Shell executable (default powershell.exe)",
     ignoreExitCode: "Continue when exit code is non-zero",
     maxBuffer: "Max stdout/stderr buffer in bytes",
     outputFormat: "shell: parse stdout into storeAs.parsed — json, lines, or text",
     format: "readFile: text (default), json, or lines",
     encoding: "readFile: Node.js file encoding — utf8 (default), utf16le, latin1, ascii",
-    env: "Environment variables for the command — masking of {{env.*}} values follows the action's secretEnv setting",
+    env: "Environment variables for the command — masking of {{env.*}} values follows the action's secretEnv setting; names can't be empty or contain =",
     forwardEnvToWsl: "Also forward env keys to WSL via WSLENV (requires env)",
     secret: "Hide the stored value in later logs",
     expression: "transform: one JavaScript expression that reads context (not interpolated)",
@@ -134,7 +134,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     saveTo: "apiRequest: stream the response body to this file path (folders created, file overwritten; nothing written on an HTTP error)",
     saveToDir: "apiRequest: folder to save the response body in, under fileName",
     fileName: "apiRequest: file name inside saveToDir — a name only, without folders or \\ / : * ? \" < > |",
-    paginate: "apiRequest: request every page and join the items into storeAs.items — type token (tokenPath, tokenParam, tokenIn query/body) or link (Link header rel=\"next\"), itemsPath, stopPath, maxPages (default 100), onMaxPages fail/stop",
+    paginate: "apiRequest: request every page and join the items into storeAs.items — type token (tokenPath, tokenParam, tokenIn query/body) or link (Link header rel=\"next\"), itemsPath, stopPath, maxPages (default 100), onMaxPages fail/stop; not with method HEAD",
     required: "Required argument names",
     optional: "getArguments: optional argument names; readFile: store null instead of failing when the file is missing; listPaths: store [] when the folder is missing; deletePath: skip a missing path",
     defaults: "Fallback values for optional args",
@@ -142,7 +142,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     args: "Arguments passed to child action",
     continueOnError: "invokeAction: keep the parent running if the child fails; forEach: run every item even when one fails",
     storeFailuresAs: "forEach: store the failed items as [{ index, item, error }] (requires continueOnError)",
-    retry: "Run the step again when it fails: times = retries after the first attempt (2 = up to 3 attempts), delayMs (default 1000), backoff fixed/linear/exponential, maxDelayMs",
+    retry: "Run the step again when it fails: times = retries after the first attempt (2 = up to 3 attempts), delayMs (default 1000), backoff fixed/linear/exponential, maxDelayMs; config errors (missing variable, missing shell program, invalid shell input) fail at once",
     message: "fail: error message; log: text to print — supports interpolation",
     level: "log: debug, info (default), warn or error",
     path: "File path — prefer absolute paths; relative paths resolve from the runner's working directory, which depends on how the action is started",
@@ -153,7 +153,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     type: "listPaths: file, dir or any (default)",
     recursive: "listPaths: also list subfolders; deletePath: required to delete a non-empty folder",
     maxDepth: "listPaths: folder levels to list with recursive (1–100; 1 = only the folder's own entries)",
-    contains: "listPaths: keep only folders that directly contain this exact name (e.g. .git; not . or ..)",
+    contains: "listPaths: keep only folders that directly contain this exact name (e.g. .git; not . or .., no * or ?)",
     caseSensitive: "listPaths: match pattern case-sensitively (default: ignore case)",
     from: "copyPath: file or folder to copy",
     to: "copyPath: exact destination path",

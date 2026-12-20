@@ -43,6 +43,8 @@ export interface StepFieldDefinition {
   removeWhenEmpty?: boolean;
   /** For boolean fields: the value the runner uses when the key is unset (default false). */
   defaultBoolean?: boolean;
+  /** For object fields: the runner also accepts one placeholder string, shown read-only. */
+  allowsPlaceholder?: boolean;
 }
 
 export interface ActionEditorDraft {

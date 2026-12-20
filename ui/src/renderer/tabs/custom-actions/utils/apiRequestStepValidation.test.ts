@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ActionEditorDraft, ActionStep, AppConfig } from "../../../../shared/types";
+import type { ActionStep, AppConfig } from "../../../../shared/types";
+import type { ActionEditorDraft } from "../types";
 import { validateActionEditorDraft } from "./actionEditorValidation";
 
 const baseConfig = { actionRunner: {} } as unknown as AppConfig;
@@ -39,5 +40,13 @@ describe("apiRequest step validation", () => {
 
   it("rejects a non-array value", () => {
     expect(hasSecretPathsIssue({ secret: true, secretPaths: "access_token" })).toBe(true);
+  });
+
+  it("accepts an empty form field value (sent as field=) but not an empty name", () => {
+    const formIssues = (form: Record<string, unknown>) =>
+      validateApiRequestStep({ method: "POST", form }).filter((issue) => issue.fieldKey === "form");
+
+    expect(formIssues({ grant_type: "refresh_token", scope: "" })).toEqual([]);
+    expect(formIssues({ " ": "x" })).toHaveLength(1);
   });
 });

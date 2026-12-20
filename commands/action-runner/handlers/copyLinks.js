@@ -78,8 +78,28 @@ function copyLinkEntry(sourcePath, destPath, overwrite) {
   }
 
   const linkTarget = fs.readlinkSync(sourcePath);
-  fs.symlinkSync(linkTarget, destPath, readLinkType(sourcePath, linkTarget));
+  createLink(linkTarget, destPath, readLinkType(sourcePath, linkTarget));
   return true;
+}
+
+/**
+ * fs.symlinkSync, except EPERM on a file or folder symlink fails at once with a hint: retrying won't
+ * grant the right. libuv maps both a missing symlink right (Developer Mode or admin rights on Windows)
+ * and access denied to EPERM, so the hint names both. A junction never needs the right, so its EPERM
+ * (e.g. access denied on the folder) is passed through and stays retryable.
+ */
+function createLink(linkTarget, destPath, linkType) {
+  try {
+    fs.symlinkSync(linkTarget, destPath, linkType);
+  } catch (error) {
+    if (error?.code !== "EPERM" || linkType === "junction") {
+      throw error;
+    }
+    throw notRetryablePathError(
+      ACTION,
+      `can't create link "${destPath}": permission denied (symlinks need Developer Mode or admin rights on Windows, or the folder isn't writable; or add the link's name to "exclude")`
+    );
+  }
 }
 
 module.exports = {

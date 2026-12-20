@@ -173,3 +173,19 @@ test("transform falls back to the default timeout for missing or invalid values"
   assert.equal(runTransformExpression("1 + 1", {}, undefined), 2);
   assert.equal(runTransformExpression("1 + 1", {}, -5), 2);
 });
+
+test("transform reports a context that is not JSON-serializable", () => {
+  const circular = { name: "loop" };
+  circular.self = circular;
+  const expectError = (pattern) => (error) => pattern.test(error.message) && error.cause !== undefined;
+
+  assert.throws(() => run("1", { big: 10n }), expectError(/^\[Action Runner\] transform: context is not JSON-serializable: .*BigInt/));
+  assert.throws(() => run("1", circular), expectError(/^\[Action Runner\] transform: context is not JSON-serializable: .*circular/i));
+  assert.throws(() => run("1", { toJSON: () => { throw "plain"; } }), /context is not JSON-serializable: plain$/);
+  assert.throws(() => run("1", { toJSON: () => undefined }), /context is not JSON-serializable: it has no JSON form$/);
+});
+
+test("transform treats a missing context as an empty object", () => {
+  assert.deepEqual(runTransformExpression("context", null, GENEROUS_TIMEOUT_MS), {});
+  assert.deepEqual(runTransformExpression("context", undefined, GENEROUS_TIMEOUT_MS), {});
+});

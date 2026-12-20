@@ -94,7 +94,24 @@ function validateShellStep(step, actionName, stepIndex) {
 
     if (!hasOnlyScalarValues) {
       throw new Error(
-        formatStepError(actionName, stepIndex, 'shell "env" must be an object of string values')
+        formatStepError(
+          actionName,
+          stepIndex,
+          'shell "env" must be an object of string, number or boolean values'
+        )
+      );
+    }
+
+    // An empty name makes the process fail to start; "=" can't be part of an env name.
+    const invalidEnvKey = Object.keys(step.env).find((envKey) => envKey === "" || envKey.includes("="));
+
+    if (invalidEnvKey !== undefined) {
+      throw new Error(
+        formatStepError(
+          actionName,
+          stepIndex,
+          `shell "env" names must not be empty or contain "=" (got "${invalidEnvKey}")`
+        )
       );
     }
   }

@@ -26,10 +26,15 @@ const { exec } = require("node:child_process");
 const { registerSecret, registerSecretValue } = require("../secretRegistry");
 const { parseOutput } = require("../parseOutput");
 const { hasStepEnv, buildProcessEnv } = require("./shellEnv");
-const { DEFAULT_MAX_BUFFER, buildFailureMessage, resolveExitCode } = require("./shellFailure");
+const {
+  DEFAULT_MAX_BUFFER,
+  NOT_FOUND_ERROR_CODE,
+  buildFailureMessage,
+  buildFailureReason,
+  isMissingWorkingDirectory,
+  resolveExitCode,
+} = require("./shellFailure");
 const { markNotRetryable } = require("../stepRetry");
-
-const SHELL_NOT_FOUND_CODE = "ENOENT";
 
 function resolveCommand(step) {
   if (typeof step.command === "string" && step.command.length > 0) {
@@ -47,15 +52,34 @@ function executeCommand(command, options) {
   const startedAt = Date.now();
 
   return new Promise((resolve, reject) => {
-    exec(command, options, (error, stdout, stderr) => {
-      if (error) {
-        reject({ error, stdout, stderr, elapsedMs: Date.now() - startedAt });
-        return;
-      }
+    try {
+      exec(command, options, (error, stdout, stderr) => {
+        if (error) {
+          reject({ error, stdout, stderr, elapsedMs: Date.now() - startedAt });
+          return;
+        }
 
-      resolve({ stdout, stderr, exitCode: 0 });
-    });
+        resolve({ stdout, stderr, exitCode: 0 });
+      });
+    } catch (error) {
+      // exec throws at once for an empty env name (EINVAL) or a NUL byte (ERR_INVALID_ARG_VALUE).
+      // Keep the usual shape so storeAs still gets { stdout, stderr, exitCode }.
+      reject({ error, stdout: "", stderr: "", elapsedMs: Date.now() - startedAt, invalidInput: true });
+    }
   });
+}
+
+// Bad input and a missing shell program can't be fixed by retrying.
+// A missing cwd can (a network drive may come back), so it stays retryable.
+function isNotRetryable(executionError, step) {
+  if (executionError.invalidInput === true) {
+    return true;
+  }
+
+  return (
+    executionError.error?.code === NOT_FOUND_ERROR_CODE &&
+    !isMissingWorkingDirectory(executionError.error, step)
+  );
 }
 
 function buildExecOptions(step, resolvedCommand) {
@@ -144,6 +168,15 @@ function buildStoredResult(step, result, logInfo, { lenient }) {
   }
 }
 
+// A failure with no exit code (bad input, spawn error, timeout, signal) is stored as exitCode 1;
+// log why so it isn't silent. buildFailureReason masks secrets; stderr is already logged by
+// logOutput, so only the reason is shown. A plain exit code needs no line.
+function logIgnoredFailureReason(logInfo, executionError, step) {
+  if (typeof executionError.error?.code !== "number") {
+    logInfo(`Ignoring shell failure: ${buildFailureReason(executionError, step)}`);
+  }
+}
+
 async function handleShell(_resources, step, logInfo, runtimeContext) {
   const resolvedCommand = resolveCommand(step);
   const { command: finalCommand, options: execOptions } = buildExecOptions(step, resolvedCommand);
@@ -163,6 +196,7 @@ async function handleShell(_resources, step, logInfo, runtimeContext) {
     if (step.ignoreExitCode === true) {
       registerSecretOutput(step, executionError.stdout);
       logOutput(logInfo, executionError.stdout, executionError.stderr);
+      logIgnoredFailureReason(logInfo, executionError, step);
 
       if (hasStoreAs(step)) {
         const failureResult = {
@@ -180,8 +214,7 @@ async function handleShell(_resources, step, logInfo, runtimeContext) {
     const failure = new Error(buildFailureMessage(executionError, step), {
       cause: executionError,
     });
-    // The shell program doesn't exist: retrying can't fix that.
-    throw executionError.error?.code === SHELL_NOT_FOUND_CODE ? markNotRetryable(failure) : failure;
+    throw isNotRetryable(executionError, step) ? markNotRetryable(failure) : failure;
   }
 
   // Outside the try: a parse error must fail the step as itself, not as a shell failure.

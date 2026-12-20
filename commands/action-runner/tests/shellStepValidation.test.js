@@ -24,7 +24,7 @@ test("normalizeSteps rejects shell env that is not a plain object", () => {
   for (const invalidEnv of [null, "TOKEN=1", ["TOKEN"]]) {
     assert.throws(
       () => normalizeShellStep({ env: invalidEnv }),
-      /shell "env" must be an object of string values/
+      /shell "env" must be an object of string, number or boolean values/
     );
   }
 });
@@ -32,8 +32,17 @@ test("normalizeSteps rejects shell env that is not a plain object", () => {
 test("normalizeSteps rejects shell env with non-scalar values", () => {
   assert.throws(
     () => normalizeShellStep({ env: { NESTED: { value: "x" } } }),
-    /shell "env" must be an object of string values/
+    /shell "env" must be an object of string, number or boolean values/
   );
+});
+
+test("normalizeSteps rejects shell env names that are empty or contain =", () => {
+  for (const invalidEnv of [{ "": "x" }, { "A=B": "x" }]) {
+    assert.throws(
+      () => normalizeShellStep({ env: invalidEnv }),
+      /shell "env" names must not be empty or contain "="/
+    );
+  }
 });
 
 test("normalizeSteps rejects non-boolean forwardEnvToWsl", () => {

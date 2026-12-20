@@ -41,7 +41,7 @@ describe("getActionSettingsState", () => {
     expect(state.summary).toBe("Profile: none");
   });
 
-  it("reports an error only for a setting that applies", () => {
+  it("reports a setting's error", () => {
     const secretEnvError = { secretEnv: "error" as const };
 
     expect(
@@ -49,11 +49,32 @@ describe("getActionSettingsState", () => {
         createInput({ secretEnv: ["A", "a"], draftFieldValidationState: secretEnvError }),
       ).hasError,
     ).toBe(true);
-    expect(
-      getActionSettingsState(
-        createInput({ draftFieldValidationState: { browserProfile: "error" } }),
-      ).hasError,
-    ).toBe(false);
+  });
+
+  it("keeps an invalid browser profile visible after the browser steps are removed", () => {
+    const state = getActionSettingsState(
+      createInput({ draftFieldValidationState: { browserProfile: "error" } }),
+    );
+
+    expect(state.showsBrowserProfile).toBe(true);
+    expect(state.hasAnySetting).toBe(true);
+    expect(state.hasError).toBe(true);
+  });
+
+  it("keeps a browser profile with a value visible without browser steps", () => {
+    const state = getActionSettingsState(createInput({ browserProfile: "work" }));
+
+    expect(state.showsBrowserProfile).toBe(true);
+    expect(state.summary).toBe("Profile: work");
+  });
+
+  it("keeps an invalid (non-list) secretEnv visible without {{env.*}} use", () => {
+    const state = getActionSettingsState(
+      createInput({ draftFieldValidationState: { secretEnv: "error" } }),
+    );
+
+    expect(state.showsMasking).toBe(true);
+    expect(state.hasError).toBe(true);
   });
 });
 

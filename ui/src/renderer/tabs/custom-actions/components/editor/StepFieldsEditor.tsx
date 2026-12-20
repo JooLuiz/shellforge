@@ -212,6 +212,7 @@ export function StepFieldsEditor({
           return (
             <ObjectFieldEditor
               key={fieldDefinition.key}
+              allowsPlaceholder={fieldDefinition.allowsPlaceholder}
               availableVariables={contextVariables}
               fieldKey={fieldDefinition.key}
               hint={fieldDefinition.hint}

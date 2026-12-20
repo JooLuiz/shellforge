@@ -16,7 +16,8 @@
 
 /**
  * Role: Rejects templates with an invalid "?? default" when the config is validated, so the error
- * shows up before the action runs instead of mid-run.
+ * shows up before the action runs instead of mid-run. This includes a quoted default holding "{" or
+ * "}": the template pattern stops at "}", so such text would silently stay literal at run time.
  * Not in this file: Default parsing (templateDefault.js) and runtime interpolation (interpolateContext.js).
  * Key dependencies: templateDefault.findInvalidTemplateDefault, stepFieldValidators.formatStepError.
  * See also: action-runner/normalizeSteps.js
@@ -37,6 +38,42 @@ const RAW_FIELDS_BY_ACTION = {
   transform: new Set(["expression"]),
 };
 
+// A {{context.*}}/{{env.*}} placeholder whose "??" is followed by a quoted default, plus any "}}" after it.
+const QUOTED_DEFAULT_REGEX = /\{\{\s*(?:context|env)\.[^}]*?\?\?\s*('[^']*'|"[^"]*")(\s*\}\})?/g;
+const BRACE_CHARACTERS = /[{}]/;
+
+function findBraceInDefaultString(text) {
+  for (const [placeholderText, quotedDefault] of text.matchAll(QUOTED_DEFAULT_REGEX)) {
+    if (BRACE_CHARACTERS.test(quotedDefault)) {
+      return `default values can't contain "{" or "}": "${placeholderText}"`;
+    }
+  }
+
+  return null;
+}
+
+/** Error message for the first quoted default holding "{" or "}" (searched deeply), or null. */
+function findBraceInDefault(value) {
+  if (typeof value === "string") {
+    return findBraceInDefaultString(value);
+  }
+
+  const children = Array.isArray(value)
+    ? value
+    : value !== null && typeof value === "object"
+      ? Object.values(value)
+      : [];
+
+  for (const child of children) {
+    const errorMessage = findBraceInDefault(child);
+    if (errorMessage) {
+      return errorMessage;
+    }
+  }
+
+  return null;
+}
+
 function validateTemplateDefaults(step, actionName, stepIndex) {
   const rawFields = RAW_FIELDS_BY_ACTION[step.action];
 
@@ -45,7 +82,7 @@ function validateTemplateDefaults(step, actionName, stepIndex) {
       continue;
     }
 
-    const errorMessage = findInvalidTemplateDefault(fieldValue);
+    const errorMessage = findInvalidTemplateDefault(fieldValue) ?? findBraceInDefault(fieldValue);
     if (errorMessage) {
       throw new Error(formatStepError(actionName, stepIndex, `"${fieldKey}": ${errorMessage}`));
     }

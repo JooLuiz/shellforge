@@ -26,11 +26,15 @@ export function readBrowserProfileValue(editorDraft: ActionEditorDraft): string 
 
 /** Which action-level settings apply to the draft, their summary, and whether any is invalid. */
 export function getActionSettingsState(input: ActionSettingsInput): ActionSettingsState {
-  const showsBrowserProfile = input.hasBrowserSteps;
-  const showsMasking = input.usedEnvNames.length > 0 || input.secretEnv !== null;
-  const hasError =
-    (showsBrowserProfile && input.draftFieldValidationState.browserProfile === "error") ||
-    (showsMasking && input.draftFieldValidationState.secretEnv === "error");
+  // A setting stays visible while it has a value or an error (e.g. after its last browser step or
+  // {{env.*}} was removed), so an error that blocks Save can always be seen and fixed.
+  const hasBrowserProfileError = input.draftFieldValidationState.browserProfile === "error";
+  const hasSecretEnvError = input.draftFieldValidationState.secretEnv === "error";
+  const showsBrowserProfile =
+    input.hasBrowserSteps || input.browserProfile.length > 0 || hasBrowserProfileError;
+  const showsMasking =
+    input.usedEnvNames.length > 0 || input.secretEnv !== null || hasSecretEnvError;
+  const hasError = hasBrowserProfileError || hasSecretEnvError;
 
   const summary = [
     showsBrowserProfile ? `Profile: ${input.browserProfile || "none"}` : null,

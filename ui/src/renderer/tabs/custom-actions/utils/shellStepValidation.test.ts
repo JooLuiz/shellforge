@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ActionEditorDraft, ActionStep, AppConfig } from "../../../../shared/types";
+import type { ActionStep, AppConfig } from "../../../../shared/types";
+import type { ActionEditorDraft } from "../types";
 import { validateActionEditorDraft } from "./actionEditorValidation";
 
 const baseConfig = { actionRunner: {} } as unknown as AppConfig;
@@ -50,5 +51,13 @@ describe("shell step validation", () => {
     const issues = validateShellStep({ env: { HTTP_PROXY: "" }, forwardEnvToWsl: true });
 
     expect(issues).toEqual([]);
+  });
+
+  it("rejects env names that are empty or contain =", () => {
+    for (const env of [{ "": "a" }, { "A=B": "a" }]) {
+      const issues = validateShellStep({ env });
+
+      expect(issues.filter((issue) => issue.fieldKey === "env")).toHaveLength(1);
+    }
   });
 });

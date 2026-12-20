@@ -76,6 +76,17 @@ test("onMaxPages must be fail or stop", () => {
   assert.throws(() => validate(apiStep({ ...TOKEN, onMaxPages: "warn" })), /"paginate.onMaxPages" must be one of: fail, stop/);
 });
 
+test("paginate can't be used with method HEAD, in any case", () => {
+  for (const method of ["HEAD", "head", "Head"]) {
+    assert.throws(
+      () => validate(apiStep({ ...TOKEN }, { method })),
+      /"paginate" can't be used with method HEAD \(it returns no body\)/
+    );
+  }
+  assert.throws(() => validate(apiStep({ type: "link" }, { method: "head" })), /method HEAD/);
+  assert.doesNotThrow(() => validate(apiStep({ ...TOKEN }, { method: "get" })));
+});
+
 test("the error names the action and step", () => {
   assert.throws(() => validate(apiStep({ type: "nope" })), /paginate-test.*step 1|step 1.*paginate-test/i);
 });

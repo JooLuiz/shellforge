@@ -34,13 +34,16 @@ function toErrorMessage(error) {
   return String(error);
 }
 
-/** Short label for a list entry, or null for objects/arrays (too long to read in a summary line). */
+/**
+ * Short label for a list entry, or null for objects/arrays (too long to read in a summary line).
+ * Secrets are masked before truncating, so a cut-off secret can't leak its first characters.
+ */
 function describeItem(item) {
   if (!LABELED_ITEM_TYPES.has(typeof item)) {
     return null;
   }
 
-  const label = String(item);
+  const label = redactSecrets(String(item));
   return label.length > MAX_ITEM_LABEL_LENGTH
     ? `${label.slice(0, MAX_ITEM_LABEL_LENGTH - 3)}...`
     : label;

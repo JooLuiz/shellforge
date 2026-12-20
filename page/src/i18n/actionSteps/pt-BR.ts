@@ -4,7 +4,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
   title: "Passos de ação",
   subtitle: "Referência completa de cada tipo de passo e parâmetro.",
   introInterpolation:
-    "Campos string suportam {{context.caminho}} (valores de passos anteriores) e {{env.NOME_VARIAVEL}} (variáveis de ambiente). Adicione ?? e um padrão para valores ausentes: {{context.nome ?? 'visitante'}} (uma string entre aspas, um número, true, false ou []).",
+    "Campos string suportam {{context.caminho}} (valores de passos anteriores) e {{env.NOME_VARIAVEL}} (variáveis de ambiente). Adicione ?? e um padrão para valores ausentes: {{context.nome ?? 'visitante'}} (uma string entre aspas, um número, true, false ou []). Um padrão entre aspas não pode conter { ou }.",
   introNested:
     "Arrays aninhados: steps (forEach, forEachElement), try/catch/finally (tryCatch), then/else (ifElse).",
   introBrowserProfile:
@@ -39,12 +39,12 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     },
     apiRequest: {
       summary: "Requisição HTTP com resposta opcional em { status, headers, body }.",
-      notes: "Envie dados de formulário com form em vez de body. Baixe a resposta para um arquivo com saveTo (caminho completo) ou saveToDir + fileName (nome vindo dos dados, mantido dentro da pasta); o storeAs então também tem path, bytes e saved, e body fica null depois de salvar.",
+      notes: "Envie dados de formulário com form em vez de body. Baixe a resposta para um arquivo com saveTo (caminho completo) ou saveToDir + fileName (nome vindo dos dados, mantido dentro da pasta); o storeAs então também tem path, bytes e saved, e body fica null depois de salvar. O corpo é gravado em um arquivo .part temporário na mesma pasta e renomeado ao terminar. paginate não pode ser usado com o método HEAD.",
     },
     setVariable: { summary: "Armazena valor resolvido no contexto de execução." },
     shell: {
       summary: "Executa PowerShell (padrão) ou shell personalizado.",
-      notes: "Formato storeAs: { stdout, stderr, exitCode }. Com outputFormat (json, lines, text) também inclui parsed; outputFormat exige storeAs.",
+      notes: "Formato storeAs: { stdout, stderr, exitCode }. Com outputFormat (json, lines, text) também inclui parsed; outputFormat exige storeAs. Um cwd inexistente falha com \"working directory not found\" (é repetido). Nomes de env não podem ser vazios nem conter =. Um programa de shell ausente não é repetido (detectado só sem shellArgs).",
     },
     getArguments: {
       summary: "Mapeia argumentos CLI ou do pai para o contexto com required/optional/defaults.",
@@ -74,15 +74,15 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     },
     listPaths: {
       summary: "Lista arquivos e/ou pastas de uma pasta cujo nome corresponde a um padrão, como entradas { path, name, type, relativePath }.",
-      notes: "Apenas caminhos do Windows (caminhos do WSL ainda não são suportados). pattern compara apenas nomes (* e ?), sem diferenciar maiúsculas por padrão. recursive percorre subpastas até maxDepth; links e junctions são listados mas não percorridos. contains mantém pastas que contêm aquele nome exato (ex.: .git). Uma pasta inexistente falha, a menos que optional seja true (então [] é guardado).",
+      notes: "Apenas caminhos do Windows (caminhos do WSL ainda não são suportados). pattern compara apenas nomes (* e ?), sem diferenciar maiúsculas por padrão. recursive percorre subpastas até maxDepth; links e junctions são listados mas não percorridos. contains mantém pastas que contêm aquele nome exato (ex.: .git; sem * ou ?, inclusive quando vem de um template). Uma pasta inexistente falha, a menos que optional seja true (então [] é guardado).",
     },
     copyPath: {
       summary: "Copia um arquivo ou pasta para um caminho de destino exato, ignorando nomes excluídos (ex.: node_modules).",
-      notes: "Apenas caminhos do Windows. Links e junctions são copiados como links. Arquivos existentes são substituídos, a menos que overwrite seja false (então um destino existente falha o passo). A cópia de uma pasta não é atômica, por isso overwrite: false não pode ser combinado com retry.",
+      notes: "Apenas caminhos do Windows. Links e junctions são copiados como links. Arquivos existentes são substituídos, a menos que overwrite seja false (então um destino existente falha o passo). A cópia de uma pasta não é atômica, por isso overwrite: false não pode ser combinado com retry. No Windows, symlinks de arquivo e de pasta relativos exigem o Modo de Desenvolvedor ou direitos de administrador; um erro de permissão ao criar um (sem o Modo de Desenvolvedor, ou uma pasta sem permissão de escrita) falha o passo na hora com uma dica (ou adicione o nome do link em exclude). Junctions não precisam dele.",
     },
     deletePath: {
       summary: "Apaga um arquivo, pasta ou link em um caminho completo (letra de unidade ou \\\\servidor\\compartilhamento).",
-      notes: "Uma pasta com conteúdo precisa de recursive: true. Um caminho inexistente falha, a menos que optional seja true. Links e junctions são removidos como links, nunca o destino. Raízes de unidade e de compartilhamento, a pasta pessoal e as pastas acima dela e as pastas Windows, Program Files e ProgramData são recusadas, também quando alcançadas por um nome curto ou uma junction.",
+      notes: "Uma pasta com conteúdo precisa de recursive: true. Um caminho inexistente falha, a menos que optional seja true. Links e junctions são removidos como links, nunca o destino. Raízes de unidade e de compartilhamento (inclusive \\\\?\\UNC\\host\\share), a pasta pessoal e as pastas acima dela e as pastas Windows, Program Files e ProgramData são recusadas, também quando alcançadas por um nome curto, uma junction, um compartilhamento administrativo (\\\\host\\C$\\…, \\\\?\\UNC\\host\\C$\\…) ou um caminho \\\\?\\C:\\.",
     },
     createDir: { summary: "Cria uma pasta e as pastas pai que faltam (uma pasta existente não é erro)." },
     readFile: {
@@ -125,14 +125,14 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     command: "Comando shell único",
     commands: "Comandos shell em sequência",
     shellArgs: "Argumentos extras para o binário shell",
-    cwd: "Diretório de trabalho",
+    cwd: "Diretório de trabalho (uma pasta inexistente falha o passo)",
     shell: "Executável shell (padrão powershell.exe)",
     ignoreExitCode: "Continuar com código de saída diferente de zero",
     maxBuffer: "Buffer máximo stdout/stderr em bytes",
     outputFormat: "shell: interpreta o stdout em storeAs.parsed — json, lines ou text",
     format: "readFile: text (padrão), json ou lines",
     encoding: "readFile: codificação Node.js do arquivo — utf8 (padrão), utf16le, latin1, ascii",
-    env: "Variáveis de ambiente do comando — o mascaramento de valores de {{env.*}} segue a configuração secretEnv da ação",
+    env: "Variáveis de ambiente do comando — o mascaramento de valores de {{env.*}} segue a configuração secretEnv da ação; nomes não podem ser vazios nem conter =",
     forwardEnvToWsl: "Também encaminha as chaves de env ao WSL via WSLENV (requer env)",
     secret: "Oculta o valor armazenado nos logs seguintes",
     expression: "transform: uma expressão JavaScript que lê context (não é interpolada)",
@@ -141,7 +141,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     saveTo: "apiRequest: grava o corpo da resposta neste caminho de arquivo (cria as pastas e sobrescreve o arquivo; nada é gravado em erro HTTP)",
     saveToDir: "apiRequest: pasta onde salvar o corpo da resposta, com o nome em fileName",
     fileName: "apiRequest: nome do arquivo dentro de saveToDir — apenas o nome, sem pastas nem \\ / : * ? \" < > |",
-    paginate: "apiRequest: pede todas as páginas e junta os itens em storeAs.items — type token (tokenPath, tokenParam, tokenIn query/body) ou link (header Link rel=\"next\"), itemsPath, stopPath, maxPages (padrão 100), onMaxPages fail/stop",
+    paginate: "apiRequest: pede todas as páginas e junta os itens em storeAs.items — type token (tokenPath, tokenParam, tokenIn query/body) ou link (header Link rel=\"next\"), itemsPath, stopPath, maxPages (padrão 100), onMaxPages fail/stop; não funciona com o método HEAD",
     required: "Nomes de argumentos obrigatórios",
     optional: "getArguments: nomes de argumentos opcionais; readFile: armazena null em vez de falhar quando o arquivo não existe; listPaths: armazena [] quando a pasta não existe; deletePath: ignora um caminho inexistente",
     defaults: "Valores padrão para args opcionais",
@@ -149,7 +149,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     args: "Argumentos passados à ação filha",
     continueOnError: "invokeAction: manter a ação pai executando se a filha falhar; forEach: executar todos os itens mesmo se um falhar",
     storeFailuresAs: "forEach: armazena os itens com falha como [{ index, item, error }] (exige continueOnError)",
-    retry: "Executa o passo de novo quando ele falha: times = repetições depois da primeira tentativa (2 = até 3 tentativas), delayMs (padrão 1000), backoff fixed/linear/exponential, maxDelayMs",
+    retry: "Executa o passo de novo quando ele falha: times = repetições depois da primeira tentativa (2 = até 3 tentativas), delayMs (padrão 1000), backoff fixed/linear/exponential, maxDelayMs; erros de configuração (variável ausente, programa de shell ausente, entrada de shell inválida) falham na hora",
     message: "fail: mensagem de erro; log: texto a imprimir — suporta interpolação",
     level: "log: debug, info (padrão), warn ou error",
     path: "Caminho do arquivo — prefira caminhos absolutos; caminhos relativos partem do diretório de trabalho do runner, que depende de como a ação é iniciada",
@@ -160,7 +160,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     type: "listPaths: file, dir ou any (padrão)",
     recursive: "listPaths: também lista subpastas; deletePath: necessário para apagar uma pasta com conteúdo",
     maxDepth: "listPaths: níveis de pasta a listar com recursive (1–100; 1 = apenas as entradas da própria pasta)",
-    contains: "listPaths: mantém apenas pastas que contêm diretamente este nome exato (ex.: .git; não . ou ..)",
+    contains: "listPaths: mantém apenas pastas que contêm diretamente este nome exato (ex.: .git; não . ou .., sem * ou ?)",
     caseSensitive: "listPaths: diferencia maiúsculas de minúsculas no pattern (padrão: não diferencia)",
     from: "copyPath: arquivo ou pasta a copiar",
     to: "copyPath: caminho de destino exato",

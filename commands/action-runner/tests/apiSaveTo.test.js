@@ -109,6 +109,28 @@ test("a failed download removes the .part file and keeps the existing target", a
   assert.deepStrictEqual(listPartFiles(directoryPath), []);
 });
 
+test("saveToDir saves a 255-character file name through a short .part file", async (testContext) => {
+  const directoryPath = makeTempDir(testContext);
+  const fileName = `${"n".repeat(251)}.bin`;
+  const partPaths = [];
+  const createWriteStream = fs.createWriteStream;
+  testContext.mock.method(fs, "createWriteStream", (filePath, ...rest) => {
+    partPaths.push(filePath);
+    return createWriteStream(filePath, ...rest);
+  });
+  mockFetch(testContext, () => new Response("long", { status: 200 }));
+  const step = { url: "https://files.test/long", saveToDir: directoryPath, fileName, storeAs: "download" };
+  const runtimeContext = {};
+
+  await handleApiRequest({}, step, noopLogInfo, runtimeContext);
+
+  assert.strictEqual(fs.readFileSync(path.join(directoryPath, fileName), "utf8"), "long");
+  assert.strictEqual(partPaths.length, 1);
+  assert.strictEqual(path.dirname(partPaths[0]), directoryPath);
+  assert.match(path.basename(partPaths[0]), /^\.[0-9a-f]{16}\.part$/);
+  assert.deepStrictEqual(listPartFiles(directoryPath), []);
+});
+
 test("an HTTP error throws and writes nothing", async (testContext) => {
   const directoryPath = makeTempDir(testContext);
   const targetPath = path.join(directoryPath, "missing.png");

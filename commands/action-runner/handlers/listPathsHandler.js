@@ -31,6 +31,8 @@ const DEFAULT_PATTERN = "*";
 const DEFAULT_TYPE = "any";
 // "." and ".." exist in every folder, so "contains" would match everything.
 const DOT_NAMES = new Set([".", ".."]);
+// "contains" is an exact name, not a pattern.
+const WILDCARD_CHARACTERS = /[*?]/;
 
 /** A name-only value (pattern, contains) resolved from a template is checked again here. */
 function readNameOption(step, key, fallback) {
@@ -46,6 +48,10 @@ function readNameOption(step, key, fallback) {
 
   if (key === "contains" && DOT_NAMES.has(value)) {
     throw notRetryablePathError(ACTION, '"contains" must be a real file or folder name, not "." or ".."');
+  }
+
+  if (key === "contains" && WILDCARD_CHARACTERS.test(value)) {
+    throw notRetryablePathError(ACTION, '"contains" must be one exact file or folder name, without "*" or "?"');
   }
 
   return value;

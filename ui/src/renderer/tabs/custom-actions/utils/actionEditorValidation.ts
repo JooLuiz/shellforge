@@ -18,6 +18,7 @@ import { validateIfElseStepFields } from "./ifElseStepValidation";
 import { validateRetryStepFields } from "./retryStepValidation";
 import { validatePaginationStepFields } from "./paginationStepValidation";
 import { validatePathStepFields } from "./pathStepValidation";
+import { validateTemplateDefaultFields } from "./templateDefaultValidation";
 
 export interface ActionEditorValidationIssue {
   stepPath: StepPath;
@@ -179,6 +180,7 @@ export function validateActionEditorDraft(
     issues.push(...validateRetryStepFields(step, path));
     issues.push(...validatePaginationStepFields(step, path));
     issues.push(...validatePathStepFields(step, path, protectedDeletePaths));
+    issues.push(...validateTemplateDefaultFields(step, path));
 
     if (step.action === "invokeAction") {
       issues.push(...validateInvokeActionArgs(step, path, config.actionRunner));
@@ -209,8 +211,11 @@ export function validateActionEditorDraft(
     fieldDefinitions
       .filter((fieldDefinition) => fieldDefinition.type === "object")
       .forEach((fieldDefinition) => {
-        // An empty shell env value is valid: it clears that variable for the command.
-        const allowEmptyValues = isShellStep && fieldDefinition.key === "env";
+        // An empty shell env value is valid: it clears that variable for the command. An empty
+        // apiRequest form value is sent as "field=".
+        const allowEmptyValues =
+          (isShellStep && fieldDefinition.key === "env") ||
+          (step.action === "apiRequest" && fieldDefinition.key === "form");
         issues.push(
           ...validateObjectFieldEntries(
             step,

@@ -71,4 +71,21 @@ describe("forEach step validation", () => {
     });
     expect(forEachIssueKeys({ list: ["?? 'x'"] })).toEqual([]);
   });
+
+  it("reports one list issue for a ?? problem the runner finds before the [] rule", () => {
+    const listMessages = (list: unknown) => {
+      const draft = {
+        actionName: "MyAction",
+        actionConfig: { steps: [{ action: "forEach", list, steps: [{ action: "wait", ms: 1 }] }] },
+        customActionUi: { availableOnCLI: false, aliases: [] },
+      } as unknown as ActionEditorDraft;
+      return validateActionEditorDraft(draft, baseConfig).map((issue) => `${issue.fieldKey}: ${issue.message}`);
+    };
+
+    expect(listMessages(["{{context.x ?? bad}}"])).toEqual([expect.stringMatching(/^list: Invalid default/)]);
+    expect(listMessages("{{context. ?? []}}")).toEqual([expect.stringMatching(/^list: Missing path/)]);
+    expect(listMessages("{{context.x ?? bad}}")).toEqual([expect.stringMatching(/^list: Invalid default/)]);
+    expect(listMessages("{{context.x ?? '{'}}")).toEqual([expect.stringMatching(/^list: Default values can't/)]);
+    expect(listMessages("{{context.x ?? 'abc'}}")).toEqual(["list: List default must be [] (e.g. {{context.items ?? []}})."]);
+  });
 });

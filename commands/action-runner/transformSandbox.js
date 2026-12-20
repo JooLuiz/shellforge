@@ -155,11 +155,26 @@ function runScript(script, sandboxContext, timeoutMs, timeoutMessage) {
   }
 }
 
+/** The context as JSON; a BigInt, a circular reference or a throwing toJSON fails the step clearly. */
+function serializeContext(contextData) {
+  let contextJson;
+  try {
+    contextJson = JSON.stringify(contextData ?? {});
+  } catch (error) {
+    throw transformError(`context is not JSON-serializable: ${error?.message ?? String(error)}`, error);
+  }
+
+  if (typeof contextJson !== "string") {
+    throw transformError("context is not JSON-serializable: it has no JSON form");
+  }
+  return contextJson;
+}
+
 /** Evaluates `expression` against a JSON copy of `contextData` and returns host-realm plain data. */
 function runTransformExpression(expression, contextData, timeoutMs) {
   const effectiveTimeoutMs = resolveTimeoutMs(timeoutMs);
   const expressionScript = compileForRun(expression);
-  const sandboxContext = createSandbox(JSON.stringify(contextData ?? {}));
+  const sandboxContext = createSandbox(serializeContext(contextData));
 
   // Setup and expression share one budget, so a step never runs longer than timeoutMs.
   const setupStartedAt = performance.now();

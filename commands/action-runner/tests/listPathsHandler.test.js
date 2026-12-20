@@ -110,6 +110,27 @@ test('listPaths rejects contains "." or ".." resolved at run time', async () => 
   });
 });
 
+test('listPaths rejects contains with "*" or "?" resolved at run time', async () => {
+  await withTempDir(async (root) => {
+    writeTree(root, { "repo/.git/HEAD": "" });
+    for (const contains of ["*.git", ".gi?", "*"]) {
+      await assert.rejects(
+        list({ path: root, contains }),
+        (error) =>
+          error.message === '[Action Runner] listPaths: "contains" must be one exact file or folder name, without "*" or "?"' &&
+          isNotRetryable(error)
+      );
+    }
+  });
+});
+
+test("listPaths still allows * and ? in pattern resolved at run time", async () => {
+  await withTempDir(async (root) => {
+    writeTree(root, { "a1.txt": "" });
+    assert.deepEqual(relativePaths(await list({ path: root, pattern: "a?.*" })), ["a1.txt"]);
+  });
+});
+
 test("listPaths logs the count", async () => {
   await withTempDir(async (root) => {
     writeTree(root, { "a.txt": "" });

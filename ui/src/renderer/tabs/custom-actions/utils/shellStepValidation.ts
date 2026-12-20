@@ -26,6 +26,16 @@ export function validateShellStepFields(
         message: "Environment variables: values must be text, numbers, or booleans.",
       });
     }
+
+    // Empty names are reported by the shared object-entry check; "=" can't be part of an env name.
+    const keyWithEquals = isRecord(envValue) ? Object.keys(envValue).find((envKey) => envKey.includes("=")) : undefined;
+    if (keyWithEquals !== undefined) {
+      issues.push({
+        stepPath,
+        fieldKey: "env",
+        message: `Environment variables: name "${keyWithEquals}" can't contain "=".`,
+      });
+    }
   }
 
   const envEntryCount = isRecord(envValue) ? Object.keys(envValue).length : 0;

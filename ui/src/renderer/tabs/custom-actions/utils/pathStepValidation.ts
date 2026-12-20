@@ -1,14 +1,16 @@
 import type { ActionStep, ProtectedDeletePaths, StepPath } from "../../../../shared/types";
 import type { ActionEditorValidationIssue } from "./actionEditorValidation";
-import { findProtectedDeletePathIssue } from "./protectedDeletePath";
+import { findProtectedDeletePathIssue, toAdminShareDriveForm } from "./protectedDeletePath";
 
 // Mirrors commands/action-runner/pathStepValidators.js and listPathsValidator.js. The deletePath
 // home-folder and system-folder list comes from the main process (useProtectedDeletePaths).
 const PATH_SEPARATOR = /[\\/]/;
 const WILDCARD_CHARACTERS = /[*?]/;
 const DOT_NAMES = new Set([".", ".."]);
-const WINDOWS_ABSOLUTE_PATH = /^([a-zA-Z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/;
-const WINDOWS_ROOT_PATH = /^([a-zA-Z]:[\\/]*|\\\\[^\\/]+[\\/][^\\/]+[\\/]*)$/;
+// Same patterns as commands/action-runner/pathSafety.js isFullyQualifiedPath ("\tmp" is refused).
+const WINDOWS_DRIVE_PATH = /^[A-Za-z]:[\\/]/;
+const WINDOWS_UNC_PATH = /^[\\/]{2}[^\\/]+[\\/]+[^\\/]+/;
+const WINDOWS_ROOT_PATH = /^([a-zA-Z]:[\\/]*|[\\/]{2}[^\\/]+[\\/]+[^\\/]+[\\/]*)$/;
 const MAX_LIST_DEPTH = 100;
 
 type IssueAdder = (fieldKey: string, message: string) => void;
@@ -70,18 +72,25 @@ function validateListPaths(step: ActionStep, addIssue: IssueAdder): void {
   }
 }
 
-function validateCopyPath(step: ActionStep, addIssue: IssueAdder): void {
-  requireFields(step, [["from", "From"], ["to", "To"]], addIssue);
+function validateExclude(exclude: unknown, addIssue: IssueAdder): void {
+  if (exclude === undefined) {
+    return;
+  }
 
-  if (Array.isArray(step.exclude) && step.exclude.some(isNameWithSeparator)) {
+  // One message at a time: entry type first, then spaces, then separators.
+  const isNonEmptyText = (pattern: unknown): boolean => typeof pattern === "string" && pattern.length > 0;
+  if (!Array.isArray(exclude) || !exclude.every(isNonEmptyText)) {
+    addIssue("exclude", "Exclude names: every entry must be a non-empty name or pattern.");
+  } else if (exclude.some((pattern: string) => pattern !== pattern.trim())) {
+    addIssue("exclude", "Exclude names can't start or end with spaces.");
+  } else if (exclude.some(isNameWithSeparator)) {
     addIssue("exclude", 'Exclude names match names only: remove "/" and "\\".');
   }
+}
 
-  const hasSurroundingSpaces = (pattern: unknown): boolean =>
-    typeof pattern === "string" && pattern.length > 0 && pattern !== pattern.trim();
-  if (Array.isArray(step.exclude) && step.exclude.some(hasSurroundingSpaces)) {
-    addIssue("exclude", "Exclude names can't start or end with spaces.");
-  }
+function validateCopyPath(step: ActionStep, addIssue: IssueAdder): void {
+  requireFields(step, [["from", "From"], ["to", "To"]], addIssue);
+  validateExclude(step.exclude, addIssue);
 
   if (step.overwrite === false && step.retry !== undefined) {
     addIssue("overwrite", "Overwrite false can't be used with Retry on failure (a partial copy would make every retry fail).");
@@ -100,13 +109,14 @@ function validateDeletePath(
     return;
   }
 
-  const trimmedPath = String(targetPath).trim();
-  if (!WINDOWS_ABSOLUTE_PATH.test(trimmedPath)) {
+  // Not trimmed: the runner checks the path as written, so " C:\x" is not a full path there.
+  const rawPath = String(targetPath);
+  if (!WINDOWS_DRIVE_PATH.test(rawPath) && !WINDOWS_UNC_PATH.test(rawPath)) {
     addIssue("path", "Path must be absolute (e.g. C:\\folder\\file.txt).");
-  } else if (WINDOWS_ROOT_PATH.test(trimmedPath)) {
+  } else if (WINDOWS_ROOT_PATH.test(rawPath) || WINDOWS_ROOT_PATH.test(toAdminShareDriveForm(rawPath))) {
     addIssue("path", "Deleting a drive or share root is not allowed.");
   } else {
-    const protectedIssue = findProtectedDeletePathIssue(trimmedPath, protectedPaths);
+    const protectedIssue = findProtectedDeletePathIssue(rawPath, protectedPaths);
     if (protectedIssue) {
       addIssue("path", protectedIssue);
     }

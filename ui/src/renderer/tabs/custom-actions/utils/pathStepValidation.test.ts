@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ActionEditorDraft, ActionStep, AppConfig, ProtectedDeletePaths } from "../../../../shared/types";
+import type { ActionStep, AppConfig, ProtectedDeletePaths } from "../../../../shared/types";
+import type { ActionEditorDraft } from "../types";
 import { validateActionEditorDraft } from "./actionEditorValidation";
 import { createEmptyStep } from "./stepUtils";
 import { summarizeStep } from "./stepSummary";
@@ -53,6 +54,44 @@ describe("path step validation", () => {
     expect(issueKeys({ action: "deletePath", path: "\\tmp" })).toEqual(["path"]);
   });
 
+  it("checks the deletePath path as written, with the runner's patterns", () => {
+    expect(issueKeys({ action: "deletePath", path: " C:/temp/x" })).toEqual(["path"]);
+    expect(issueKeys({ action: "deletePath", path: "//server/share/x" })).toEqual([]);
+    expect(issueKeys({ action: "deletePath", path: "//server/share/" })).toEqual(["path"]);
+    expect(issueKeys({ action: "deletePath", path: "\\\\server\\\\share\\x" })).toEqual([]);
+  });
+
+  it("treats admin-share paths like their drive form", () => {
+    const messageFor = (targetPath: string) =>
+      validateStep({ action: "deletePath", path: targetPath }, PROTECTED_PATHS).map((issue) => issue.message);
+
+    expect(messageFor("\\\\localhost\\C$\\Users\\alice")).toEqual([expect.stringMatching(/home folder/)]);
+    expect(messageFor("//PC1/c$/windows")).toEqual([expect.stringMatching(/system folder/)]);
+    expect(messageFor("\\\\?\\UNC\\host\\C$\\Program Files\\")).toEqual([expect.stringMatching(/system folder/)]);
+    expect(messageFor("\\\\?\\C:\\Windows")).toEqual([expect.stringMatching(/system folder/)]);
+    expect(messageFor("\\\\localhost\\C$\\Users\\alice\\.cache")).toEqual([]);
+    expect(messageFor("\\\\localhost\\C$")).toEqual([expect.stringMatching(/drive or share root/)]);
+    expect(messageFor("\\\\?\\UNC\\host\\d$\\")).toEqual([expect.stringMatching(/drive or share root/)]);
+  });
+
+  it("treats device UNC paths like their plain UNC form", () => {
+    const messageFor = (targetPath: string) =>
+      validateStep({ action: "deletePath", path: targetPath }, PROTECTED_PATHS).map((issue) => issue.message);
+
+    for (const rootPath of [
+      "\\\\?\\UNC\\host\\share",
+      "\\\\?\\UNC\\host\\share\\",
+      "\\\\.\\UNC\\host\\share",
+      "//?/UNC/host/share/",
+      "//./unc/host/share",
+    ]) {
+      expect(messageFor(rootPath)).toEqual([expect.stringMatching(/drive or share root/)]);
+    }
+    expect(messageFor("\\\\?\\UNC\\host\\share\\sub")).toEqual([]);
+    expect(messageFor("\\\\.\\UNC\\host\\share\\sub")).toEqual([]);
+    expect(messageFor("\\\\?\\UNC\\host\\C$\\Users\\alice")).toEqual([expect.stringMatching(/home folder/)]);
+  });
+
   it("refuses the home folder, its parents and system folders once the list is loaded", () => {
     const messageFor = (targetPath: string) =>
       validateStep({ action: "deletePath", path: targetPath }, PROTECTED_PATHS).map((issue) => issue.message);
@@ -72,6 +111,8 @@ describe("path step validation", () => {
     expect(issueKeys({ ...base, maxDepth: 2 })).toEqual(["maxDepth"]);
     expect(issueKeys({ ...base, recursive: true, maxDepth: 0 })).toEqual(["maxDepth"]);
     expect(issueKeys({ ...base, contains: "*.git" })).toEqual(["contains"]);
+    expect(issueKeys({ ...base, contains: ".gi?" })).toEqual(["contains"]);
+    expect(issueKeys({ ...base, contains: "{{context.marker}}" })).toEqual([]);
     expect(issueKeys({ ...base, contains: "." })).toEqual(["contains"]);
     expect(issueKeys({ ...base, contains: ".." })).toEqual(["contains"]);
     expect(issueKeys({ ...base, contains: ".git", type: "file" })).toEqual(["contains"]);
@@ -82,6 +123,9 @@ describe("path step validation", () => {
     expect(issueKeys({ ...base, exclude: ["a\\b"] })).toEqual(["exclude"]);
     expect(issueKeys({ ...base, exclude: [" node_modules"] })).toEqual(["exclude"]);
     expect(issueKeys({ ...base, exclude: ["*.log "] })).toEqual(["exclude"]);
+    expect(issueKeys({ ...base, exclude: ["node_modules", ""] })).toEqual(["exclude"]);
+    expect(issueKeys({ ...base, exclude: [3] })).toEqual(["exclude"]);
+    expect(issueKeys({ ...base, exclude: "node_modules" })).toEqual(["exclude"]);
     expect(issueKeys({ ...base, overwrite: false, retry: { times: 2 } })).toEqual(["overwrite"]);
   });
 

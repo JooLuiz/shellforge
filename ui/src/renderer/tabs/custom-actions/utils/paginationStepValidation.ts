@@ -10,7 +10,7 @@ import {
   TOKEN_IN_VALUES,
   TOKEN_ONLY_KEYS,
 } from "../constants/pagination";
-import { hasFormConfig, METHODS_WITHOUT_BODY } from "./apiFormStepValidation";
+import { hasFormConfig, METHODS_WITHOUT_BODY, readStepMethod } from "./apiFormStepValidation";
 import { isRecord } from "./stepUtils";
 
 // Mirrors commands/action-runner/apiPaginateValidator.js: one issue at a time, in the same order.
@@ -63,8 +63,7 @@ function findTokenIssue(step: ActionStep, paginate: Record<string, unknown>): Pa
       return issueFor("paginate.tokenIn", "Sending the token in the body can't be used with Form fields; send it in the query.");
     }
 
-    const method = (typeof step.method === "string" ? step.method : "GET").toUpperCase();
-    if (METHODS_WITHOUT_BODY.includes(method)) {
+    if (METHODS_WITHOUT_BODY.includes(readStepMethod(step))) {
       return issueFor("paginate.tokenIn", `Sending the token in the body needs a method with a body (not ${METHODS_WITHOUT_BODY.join(", ")}).`);
     }
 
@@ -101,6 +100,11 @@ function findPaginateIssue(step: ActionStep): PaginateIssue | null {
 
   if (!isRecord(paginate)) {
     return issueFor("paginate", 'Pagination must be an object like { "tokenPath": "nextPageToken", "tokenParam": "nextPageToken" }.');
+  }
+
+  // HEAD returns no body, so the first page would always fail as "not JSON".
+  if (readStepMethod(step) === "HEAD") {
+    return issueFor("paginate", "Pagination can't be used with method HEAD (it returns no body).");
   }
 
   const unknownKey = Object.keys(paginate).find((key) => !(PAGINATE_KEYS as readonly string[]).includes(key));

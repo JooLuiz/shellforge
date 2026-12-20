@@ -3,34 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { handleForEachElement } = require("../handlers/browserHandlers/forEachElementHandler");
-
-function createMockPage(validEntries) {
-  return {
-    async evaluate(_evaluateFn, ...args) {
-      if (args.length === 4) {
-        return validEntries;
-      }
-
-      return undefined;
-    },
-  };
-}
-
-function createMockResources(page) {
-  let activePage = page;
-
-  return {
-    async getBrowser() {
-      return {};
-    },
-    async getPage() {
-      return activePage;
-    },
-    setPage(nextPage) {
-      activePage = nextPage;
-    },
-  };
-}
+const { createMockPage, createMockResources } = require("./forEachElementTestUtils");
 
 test("forEachElement runtime allows wait sub-step", async () => {
   const page = createMockPage([{ index: 0, text: "entry-1" }]);
@@ -220,112 +193,107 @@ test("forEachElement supports navigate browser sub-step", async () => {
   assert.deepEqual(navigatedUrls, ["https://example.com/item"]);
 });
 
-test("forEachElement excludes entries matching excludeTextPatterns", async () => {
-  const page = {
-    async evaluate(evaluateFn, ...args) {
-      if (args.length === 4) {
-        global.document = {
-          querySelectorAll: () => [
-            {
-              setAttribute: () => {},
-              textContent: "skip-me",
-              querySelector: () => ({ textContent: "skip-me" }),
-              style: {},
-              closest: () => null,
-            },
-            {
-              setAttribute: () => {},
-              textContent: "keep-me",
-              querySelector: () => ({ textContent: "keep-me" }),
-              style: {},
-              closest: () => null,
-            },
-          ],
-        };
-
-        return evaluateFn(...args);
-      }
-
-      if (args.length === 2) {
-        global.document = {
-          querySelectorAll: () => [{ setAttribute: () => {} }],
-        };
-        return evaluateFn(...args);
-      }
-
-      return undefined;
-    },
+test("forEachElement retries a failing sub-step per its retry config and logs with the sub-step prefix", async () => {
+  const page = createMockPage([{ index: 0, text: "entry-1" }]);
+  let attempts = 0;
+  page.isClosed = () => false;
+  page.goto = async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      throw new Error("net::ERR_TIMED_OUT");
+    }
   };
-  const resources = createMockResources(page);
   const logMessages = [];
 
   await handleForEachElement(
-    resources,
+    createMockResources(page),
     {
       action: "forEachElement",
       selector: ".row",
-      excludeTextPatterns: ["skip"],
-      steps: [{ action: "wait", ms: 1 }],
+      steps: [{ action: "navigate", url: "https://example.com", retry: { times: 1, delayMs: 0 } }],
     },
     (message) => logMessages.push(message),
     {}
   );
 
-  assert.match(logMessages.join("\n"), /Found 1 valid element\(s\) to process/);
+  assert.equal(attempts, 2);
+  assert.ok(logMessages.includes("  Sub-step 1: navigate"));
+  assert.ok(logMessages.some((line) => line.startsWith("  Sub-step 1 (navigate) - [warn] Sub-step 1 (navigate) attempt 1/2 failed")));
+  assert.ok(logMessages.includes("  Sub-step 1 (navigate) - succeeded on attempt 2/2"));
 });
 
-test("forEachElement clickSelector clicks nested target including svg parent fallback", async () => {
-  let clickedTarget = null;
-  global.SVGElement = function SVGElement() {};
-  const svgTarget = Object.create(global.SVGElement.prototype);
-  svgTarget.click = () => {
-    clickedTarget = "svg-child";
-  };
-  svgTarget.parentElement = {
-    click: () => {
-      clickedTarget = "svg-parent";
-    },
+test("forEachElement does not retry a sub-step whose template cannot be resolved", async () => {
+  const page = createMockPage([{ index: 0, text: "entry-1" }]);
+  let gotoCalls = 0;
+  page.goto = async () => {
+    gotoCalls += 1;
   };
 
-  const page = {
-    async evaluate(evaluateFn, ...args) {
-      if (args.length === 4) {
-        return [{ index: 0, text: "entry-1" }];
-      }
+  await assert.rejects(
+    handleForEachElement(
+      createMockResources(page),
+      {
+        action: "forEachElement",
+        selector: ".row",
+        steps: [{ action: "navigate", url: "{{context.missing}}", retry: { times: 3, delayMs: 0 } }],
+      },
+      () => {},
+      {}
+    ),
+    (error) => error.retryable === false && /missing/.test(error.message)
+  );
+  assert.equal(gotoCalls, 0);
+});
 
-      if (args.length === 1 && args[0] === ".action-button") {
-        global.document = {
-          querySelector: () => ({
-            querySelector: () => svgTarget,
-          }),
-        };
-
-        return evaluateFn(args[0]);
-      }
-
-      if (args.length === 2) {
-        global.document = {
-          querySelectorAll: () => [{ setAttribute: () => {} }],
-        };
-        return evaluateFn(...args);
-      }
-
-      return undefined;
-    },
-  };
+test("forEachElement interpolates sub-steps per element with the latest context", async () => {
+  const page = createMockPage([
+    { index: 0, text: "a" },
+    { index: 1, text: "b" },
+  ]);
+  const urls = [];
+  page.isClosed = () => false;
+  page.goto = async (url) => urls.push(url);
+  const runtimeContext = { n: 1 };
   const resources = createMockResources(page);
+  resources.actionName = "loop";
+  resources.logMessage = () => {
+    runtimeContext.n += 1;
+  };
 
   await handleForEachElement(
     resources,
     {
       action: "forEachElement",
       selector: ".row",
-      clickSelector: ".action-button",
-      steps: [{ action: "wait", ms: 1 }],
+      steps: [
+        { action: "navigate", url: "https://x.test/{{context.n}}" },
+        { action: "log", message: "bump" },
+      ],
     },
+    () => {},
+    runtimeContext
+  );
+
+  assert.deepEqual(urls, ["https://x.test/1", "https://x.test/2"]);
+});
+
+test("forEachElement clears the marker on, and keeps, the page a sub-step switched to", async () => {
+  const firstPage = createMockPage([{ index: 0, text: "entry-1" }]);
+  const popupCalls = [];
+  const popup = {
+    isClosed: () => false,
+    evaluate: async (_fn, ...args) => popupCalls.push(args.length),
+  };
+  const resources = createMockResources(firstPage);
+  resources.logMessage = () => resources.setPage(popup);
+
+  await handleForEachElement(
+    resources,
+    { action: "forEachElement", selector: ".row", steps: [{ action: "log", message: "open popup" }] },
     () => {},
     {}
   );
 
-  assert.equal(clickedTarget, "svg-parent");
+  assert.deepEqual(popupCalls, [0]);
+  assert.equal(await resources.getPage(), popup);
 });
