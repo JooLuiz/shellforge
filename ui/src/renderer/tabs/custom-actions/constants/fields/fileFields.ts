@@ -1,4 +1,5 @@
 import type { StepFieldDefinition } from "../../types";
+import { wslFields } from "./wslFields";
 
 export const fileStepFields: Record<string, StepFieldDefinition[]> = {
   writeFile: [
@@ -7,7 +8,7 @@ export const fileStepFields: Record<string, StepFieldDefinition[]> = {
       label: "Path",
       type: "string",
       supportsInterpolation: true,
-      hint: "Absolute path of the file to write",
+      hint: "Absolute path of the file to write (Windows, or with Run in WSL a WSL path such as /home/me/STATUS.md)",
       example: "C:\\output\\report.txt",
     },
     {
@@ -37,6 +38,7 @@ export const fileStepFields: Record<string, StepFieldDefinition[]> = {
       hint: "Variable name to store the written file path",
       example: "reportPath",
     },
+    ...wslFields(),
   ],
   readFile: [
     {
@@ -44,7 +46,7 @@ export const fileStepFields: Record<string, StepFieldDefinition[]> = {
       label: "Path",
       type: "string",
       supportsInterpolation: true,
-      hint: "Absolute path of the file to read",
+      hint: "Absolute path of the file to read (Windows, or with Run in WSL a WSL path such as /home/me/ticket.json)",
       example: "C:\\output\\report.json",
     },
     {
@@ -83,5 +85,6 @@ export const fileStepFields: Record<string, StepFieldDefinition[]> = {
       type: "boolean",
       hint: "Hide this file's content in later logs",
     },
+    ...wslFields(),
   ],
 };

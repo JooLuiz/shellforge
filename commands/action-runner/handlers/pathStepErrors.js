@@ -24,6 +24,7 @@
 const path = require("node:path");
 const { markNotRetryable } = require("../stepRetry");
 const { isPermanentFileError } = require("../fileErrorCodes");
+const { resolveFileTarget } = require("../wsl/wslPaths");
 
 function notRetryablePathError(action, message) {
   return markNotRetryable(new Error(`[Action Runner] ${action}: ${message}`));
@@ -59,8 +60,24 @@ function resolveStepPath(value, action, fieldName) {
   throw notRetryablePathError(action, `"${fieldName}" must be a non-empty path${hint}`);
 }
 
+/**
+ * Like resolveStepPath, but on Windows a WSL path ("/home/x", "\\wsl.localhost\Ubuntu\x") becomes a
+ * WSL target and "/mnt/c/x" becomes "C:\x" (wslPaths.js). Returns { kind: "native", path } or
+ * { kind: "wsl", path, distro, ... }. A bad "wslDistro" is a config error, not retried.
+ */
+function resolveStepTarget(step, fieldName, action) {
+  resolveStepPath(step[fieldName], action, fieldName);
+  const { target, issue } = resolveFileTarget(step[fieldName], { wsl: step.wsl, wslDistro: step.wslDistro });
+
+  if (issue) {
+    throw notRetryablePathError(action, issue);
+  }
+  return target;
+}
+
 module.exports = {
   notRetryablePathError,
   toPathStepError,
   resolveStepPath,
+  resolveStepTarget,
 };

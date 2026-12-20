@@ -18,19 +18,25 @@
  * Role: "copyPath" step: copies a file or a whole folder to the exact destination path "to"
  * (like `cp -a from/. to/`), skipping entries whose name matches "exclude" (e.g. node_modules).
  * Links and junctions are copied as links (handlers/copyLinks.js). A folder copy is not atomic:
- * a failure can leave a partial copy behind.
+ * a failure can leave a partial copy behind. On Windows, two WSL paths in the same distro are
+ * copied inside WSL (wsl/wslCopyPath.js); copying between Windows and WSL is refused.
  * Not in this file: Validation (pathStepValidators.js, retryValidator.js) and name matching (nameMatcher.js).
- * Key dependencies: Node.js fs (cpSync) and path modules, nameMatcher, pathStepErrors.
+ * Key dependencies: Node.js fs (cpSync) and path modules, nameMatcher, pathStepErrors, wslPaths, wslCopyPath.
  * See also: action-runner/handlers/listPathsHandler.js
  */
 
 const fs = require("node:fs");
 const path = require("node:path");
 const { buildAnyNameMatcher, hasPathSeparator } = require("../nameMatcher");
-const { resolveStepPath, notRetryablePathError, toPathStepError } = require("./pathStepErrors");
+const { resolveStepTarget, notRetryablePathError, toPathStepError } = require("./pathStepErrors");
 const { copyLinkEntry } = require("./copyLinks");
+const { describeLocation, displayPath } = require("../wsl/wslPaths");
+const { copyPathInWsl } = require("../wsl/wslCopyPath");
 
 const ACTION = "copyPath";
+// Patterns travel one per line to the WSL copy, so control characters are refused everywhere.
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS = /[\u0000-\u001f]/;
 
 /** Patterns may come from templates, so they are checked again once resolved. */
 function readExcludePatterns(step) {
@@ -42,13 +48,17 @@ function readExcludePatterns(step) {
     Array.isArray(step.exclude) &&
     step.exclude.every(
       (pattern) =>
-        typeof pattern === "string" && pattern.length > 0 && pattern === pattern.trim() && !hasPathSeparator(pattern)
+        typeof pattern === "string" &&
+        pattern.length > 0 &&
+        pattern === pattern.trim() &&
+        !hasPathSeparator(pattern) &&
+        !CONTROL_CHARACTERS.test(pattern)
     );
 
   if (!isNameList) {
     throw notRetryablePathError(
       ACTION,
-      '"exclude" must be a list of file or folder names (no "/", "\\" or surrounding spaces)'
+      '"exclude" must be a list of file or folder names (no "/", "\\", control characters or surrounding spaces)'
     );
   }
 
@@ -91,11 +101,56 @@ function describeCounts({ excluded, links }, sourceType) {
   return notes.length > 0 ? ` (${notes.join(", ")})` : "";
 }
 
+/**
+ * Both paths must be in the same place: Windows, or the same WSL distro (a distro named by one
+ * "\\wsl.localhost\<distro>\..." path applies to the other). Returns the WSL distro (null = default).
+ */
+function resolveSharedDistro(fromTarget, toTarget) {
+  const fromDistro = fromTarget.distro ?? null;
+  const toDistro = toTarget.distro ?? null;
+  const sameKind = fromTarget.kind === toTarget.kind;
+  const distrosAgree = fromDistro === null || toDistro === null || fromDistro.toLowerCase() === toDistro.toLowerCase();
+
+  if (!sameKind || !distrosAgree) {
+    throw notRetryablePathError(
+      ACTION,
+      `copying between ${describeLocation(fromTarget)} and ${describeLocation(toTarget)} paths isn't supported: "${displayPath(fromTarget)}" -> "${displayPath(toTarget)}"`
+    );
+  }
+
+  return fromDistro ?? toDistro;
+}
+
 async function handleCopyPath(_resources, step, logInfo, runtimeContext) {
-  const fromPath = resolveStepPath(step.from, ACTION, "from");
-  const toPath = resolveStepPath(step.to, ACTION, "to");
+  const fromTarget = resolveStepTarget(step, "from", ACTION);
+  const toTarget = resolveStepTarget(step, "to", ACTION);
+  const distro = resolveSharedDistro(fromTarget, toTarget);
   const overwrite = step.overwrite !== false;
-  const isExcluded = buildAnyNameMatcher(readExcludePatterns(step));
+  const excludePatterns = readExcludePatterns(step);
+
+  if (fromTarget.kind === "wsl") {
+    const fromPath = displayPath(fromTarget);
+    const toPath = displayPath(toTarget);
+    const sourceType = await copyPathInWsl(fromTarget, toTarget, { exclude: excludePatterns, overwrite, distro, timeoutMs: step.timeout });
+    logInfo(`Copied ${sourceType} ${fromPath} to ${toPath}`);
+    storeDestination(step, runtimeContext, logInfo, toPath);
+    return null;
+  }
+
+  copyNativePath(fromTarget.path, toTarget.path, { excludePatterns, overwrite }, logInfo);
+  storeDestination(step, runtimeContext, logInfo, toTarget.path);
+  return null;
+}
+
+function storeDestination(step, runtimeContext, logInfo, toPath) {
+  if (typeof step.storeAs === "string" && step.storeAs.length > 0) {
+    runtimeContext[step.storeAs] = toPath;
+    logInfo(`Stored destination path in context.${step.storeAs}`);
+  }
+}
+
+function copyNativePath(fromPath, toPath, { excludePatterns, overwrite }, logInfo) {
+  const isExcluded = buildAnyNameMatcher(excludePatterns);
   const sourceType = readSourceType(fromPath);
 
   if (!overwrite && destinationExists(toPath)) {
@@ -137,13 +192,6 @@ async function handleCopyPath(_resources, step, logInfo, runtimeContext) {
   }
 
   logInfo(`Copied ${sourceType} ${fromPath} to ${toPath}${describeCounts(counts, sourceType)}`);
-
-  if (typeof step.storeAs === "string" && step.storeAs.length > 0) {
-    runtimeContext[step.storeAs] = toPath;
-    logInfo(`Stored destination path in context.${step.storeAs}`);
-  }
-
-  return null;
 }
 
 module.exports = {

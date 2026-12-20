@@ -543,6 +543,59 @@
           "append": true
         }
       ]
+    },
+    "prepare-wsl-workspace": {
+      "steps": [
+        {
+          "action": "getArguments",
+          "required": ["ticket"]
+        },
+        {
+          "action": "createDir",
+          "wslDistro": "Ubuntu",
+          "path": "/home/me/workspaces/{{context.ticket}}/jira-data/attachments"
+        },
+        {
+          "action": "listPaths",
+          "wslDistro": "Ubuntu",
+          "path": "/home/me/templates",
+          "type": "dir",
+          "contains": ".git",
+          "storeAs": "repos"
+        },
+        {
+          "action": "forEach",
+          "list": "{{context.repos}}",
+          "as": "repo",
+          "steps": [
+            {
+              "action": "ifElse",
+              "left": "\\\\wsl.localhost\\Ubuntu\\home\\me\\workspaces\\{{context.ticket}}\\{{context.repo.name}}\\.git",
+              "operator": "dirExists",
+              "then": [
+                { "action": "log", "message": "Reusing existing copy of {{context.repo.name}}" }
+              ],
+              "else": [
+                {
+                  "action": "copyPath",
+                  "wslDistro": "Ubuntu",
+                  "from": "{{context.repo.path}}",
+                  "to": "/home/me/workspaces/{{context.ticket}}/{{context.repo.name}}",
+                  "exclude": ["node_modules"],
+                  "timeout": 600000
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "action": "deletePath",
+          "wslDistro": "Ubuntu",
+          "path": "/home/me/.npm/_cacache",
+          "recursive": true,
+          "optional": true
+        }
+      ]
     }
   }
 }

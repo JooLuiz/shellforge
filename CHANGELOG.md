@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- WSL paths in the path steps (`createDir`, `listPaths`, `copyPath`, `deletePath`), `readFile`, `writeFile`, `apiRequest` `saveTo`/`saveToDir` and `ifElse` `fileExists`/`dirExists`. On Windows, a step that opts in with `wsl: true` (or a `wslDistro`) handles paths starting with a single `/` (e.g. `/home/me/repos`) inside WSL through `wsl.exe`, so Linux files keep their permissions and links and nothing goes through the `\\wsl.localhost` file share. `\\wsl.localhost\<distro>\...` / `\\wsl$\<distro>\...` paths always run inside WSL (the only WSL form in `ifElse`, which has no `wsl` option). Without the opt-in, `/foo` still means `C:\foo`. Results and logs use the form you wrote. On an opted-in step, `/mnt/<drive>/...` paths are treated as the Windows path (`/mnt/c/x` is `C:\x`) with the Windows rules. Each WSL step takes about half a second to a second to start `wsl.exe`.
+  - `copyPath` copies within one WSL distro with `tar` (`exclude` still matches names case-insensitively at any depth; links are kept as links; timestamps and permissions are kept; names starting with `-` are copied as plain files, never read as `tar` options). Copying between Windows and WSL paths, or between two distros, is refused (at load time for literal paths).
+  - `deletePath` refuses `/`, top-level folders, `/home/<name>`, `/mnt/<name>`, the WSL home folder and the folders above it, after resolving links, and anything that really lives on a Windows drive (delete it through its Windows path).
+  - `listPaths` returns entries as POSIX paths (or `\\wsl.localhost\...` paths when the folder was written that way, sorted like a Windows listing); only `find`'s own messages are logged as skipped folders; `contains` does not look inside linked folders.
+  - A missing `wsl.exe` or an unknown distro fails the step at once, without retries; `ifElse` `fileExists`/`dirExists` fail the step instead of taking the else branch.
+  - `apiRequest` downloads to a temporary file first and moves it into WSL once complete; errors name your `saveTo` path, and the temporary file is always removed.
+- `wsl` option on those steps (except `ifElse`): `true` makes `/...` paths WSL paths in your default distro; a Windows path on such a step is an error, and so is `wsl: false` with a `wslDistro`.
+- `wslDistro` option on those steps (except `ifElse`): opts in to WSL and picks the distro for `/...` paths (default: your default distro). It must be a distro name, can't be used with a Windows path, must match the distro of a `\\wsl.localhost\<distro>\...` path, and on `apiRequest` needs `saveTo` or `saveToDir`.
+- `timeout` option (milliseconds) on the path steps, `readFile` and `writeFile`: stops a WSL run that takes longer (e.g. `wsl.exe` stuck starting) with a retryable error. On `apiRequest`, `timeout` also limits the move of a saved file into WSL. No effect on Windows paths.
+- Custom action editor: **Run in WSL** on those steps, plus **WSL distro** and **Timeout (ms)** once the step uses WSL; WSL paths are checked in `deletePath` (including `/mnt/<drive>` through a `\\wsl.localhost` path) and `copyPath`.
+
+### Changed
+
+- On Windows, `\\wsl.localhost\...` and `\\wsl$\...` paths in the steps above now run inside WSL instead of going through the Windows file share.
+- `copyPath` `exclude` entries can't contain control characters (e.g. a newline).
+- `ifElse` conditions are evaluated one leaf at a time with `await` (needed for WSL path checks); `and`/`or` still stop at the first deciding condition.
+
 ## [1.2.1] - 2026-12-20
 
 ### Fixed

@@ -67,15 +67,15 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     },
     listPaths: {
       summary: "List a folder's files and/or folders whose name matches a pattern, as { path, name, type, relativePath } entries.",
-      notes: "Windows paths only (WSL paths not supported yet). pattern matches names only (* and ?), case-insensitive by default. recursive walks subfolders up to maxDepth; links and junctions are listed but not walked into. contains keeps folders that hold that exact name (e.g. .git; no * or ?, also when it comes from a template). A missing folder fails unless optional is true (then [] is stored).",
+      notes: "Windows or WSL paths (/home/... with wsl: true, or \\\\wsl.localhost\\<distro>\\...; wslDistro picks the distro). pattern matches names only (* and ?), case-insensitive by default. recursive walks subfolders up to maxDepth; links and junctions are listed but not walked into. contains keeps folders that hold that exact name (e.g. .git; no * or ?, also when it comes from a template). A missing folder fails unless optional is true (then [] is stored).",
     },
     copyPath: {
       summary: "Copy a file or folder to an exact destination path, skipping excluded names (e.g. node_modules).",
-      notes: "Windows paths only. Links and junctions are copied as links. Existing files are replaced unless overwrite is false (then an existing destination fails the step). A folder copy is not atomic, so overwrite: false can't be combined with retry. On Windows, file and relative folder symlinks need Developer Mode or admin rights; a permission error when creating one (no Developer Mode, or a folder that isn't writable) fails the step at once with a hint (or add the link's name to exclude). Junctions don't need it.",
+      notes: "Both paths on Windows, or both in the same WSL distro (copying between Windows and WSL fails; inside WSL folders are copied with tar). Links and junctions are copied as links. Existing files are replaced unless overwrite is false (then an existing destination fails the step). A folder copy is not atomic, so overwrite: false can't be combined with retry. On Windows, file and relative folder symlinks need Developer Mode or admin rights; a permission error when creating one (no Developer Mode, or a folder that isn't writable) fails the step at once with a hint (or add the link's name to exclude). Junctions don't need it.",
     },
     deletePath: {
-      summary: "Delete a file, folder or link at a full path (drive letter or \\\\server\\share).",
-      notes: "A non-empty folder needs recursive: true. A missing path fails unless optional is true. Links and junctions are removed as links, never their target. Drive and share roots (including \\\\?\\UNC\\host\\share), the home folder and the folders above it, and the Windows, Program Files and ProgramData folders are refused, also when reached through a short name, a junction, an admin share (\\\\host\\C$\\…, \\\\?\\UNC\\host\\C$\\…) or a \\\\?\\C:\\ path.",
+      summary: "Delete a file, folder or link at a full path (drive letter, \\\\server\\share or a WSL path).",
+      notes: "A non-empty folder needs recursive: true. A missing path fails unless optional is true. Links and junctions are removed as links, never their target. Drive and share roots (including \\\\?\\UNC\\host\\share), the home folder and the folders above it, and the Windows, Program Files and ProgramData folders are refused, also when reached through a short name, a junction, an admin share (\\\\host\\C$\\…, \\\\?\\UNC\\host\\C$\\…) or a \\\\?\\C:\\ path. On WSL paths, /, top-level folders, /home/<name>, /mnt/<name>, the WSL home folder and the folders above it are refused, after resolving links.",
     },
     createDir: { summary: "Create a folder and any missing parent folders (an existing folder is fine)." },
     readFile: {
@@ -96,7 +96,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     iframe: "iframe containing the target element",
     waitForSelector: "Wait until this selector is visible",
     waitForNavigation: "Wait for page navigation after click",
-    timeout: "Max wait time in milliseconds",
+    timeout: "Max wait time in milliseconds (path steps, readFile, writeFile: only for runs inside WSL)",
     jsClick: "Click via JavaScript instead of simulated mouse",
     ms: "Pause duration in milliseconds",
     urlContains: "Wait until current URL contains substring",
@@ -127,6 +127,8 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     encoding: "readFile: Node.js file encoding — utf8 (default), utf16le, latin1, ascii",
     env: "Environment variables for the command — masking of {{env.*}} values follows the action's secretEnv setting; names can't be empty or contain =",
     forwardEnvToWsl: "Also forward env keys to WSL via WSLENV (requires env)",
+    wsl: "Path steps, readFile, writeFile, apiRequest saveTo: true makes /... paths WSL paths (default distro). Off, /x means C:\\x; \\\\wsl.localhost\\<distro>\\... paths always run in WSL",
+    wslDistro: "Path steps, readFile, writeFile, apiRequest saveTo: opts in to WSL and picks the distro for /... paths (default: your default distro); only with WSL paths",
     secret: "Hide the stored value in later logs",
     expression: "transform: one JavaScript expression that reads context (not interpolated)",
     timeoutMs: "transform: stop the expression after this many milliseconds (1–10000, default 1000)",

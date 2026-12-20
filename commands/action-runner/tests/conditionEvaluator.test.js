@@ -93,29 +93,30 @@ test("contains/in compare null and booleans as text, not as numbers", () => {
   assert.equal(evaluateCondition([" 2 "], "contains", 2), true);
 });
 
-test("evaluateConditionTree combines and/or/not", () => {
+test("evaluateConditionTree combines and/or/not", async () => {
   const leaf = (value) => ({ left: value, operator: "exists" });
   const evaluateLeaf = (node) => evaluateCondition(node.left, node.operator, node.right);
 
-  assert.equal(evaluateConditionTree({ and: [leaf("a"), leaf("b")] }, evaluateLeaf), true);
-  assert.equal(evaluateConditionTree({ and: [leaf("a"), leaf("")] }, evaluateLeaf), false);
-  assert.equal(evaluateConditionTree({ or: [leaf(""), leaf("b")] }, evaluateLeaf), true);
-  assert.equal(evaluateConditionTree({ not: leaf("") }, evaluateLeaf), true);
+  assert.equal(await evaluateConditionTree({ and: [leaf("a"), leaf("b")] }, evaluateLeaf), true);
+  assert.equal(await evaluateConditionTree({ and: [leaf("a"), leaf("")] }, evaluateLeaf), false);
+  assert.equal(await evaluateConditionTree({ or: [leaf(""), leaf("b")] }, evaluateLeaf), true);
+  assert.equal(await evaluateConditionTree({ or: [leaf(""), leaf(null)] }, evaluateLeaf), false);
+  assert.equal(await evaluateConditionTree({ not: leaf("") }, evaluateLeaf), true);
   assert.equal(
-    evaluateConditionTree({ and: [leaf("a"), { not: { or: [leaf(""), leaf(null)] } }] }, evaluateLeaf),
+    await evaluateConditionTree({ and: [leaf("a"), { not: { or: [leaf(""), leaf(null)] } }] }, evaluateLeaf),
     true
   );
 });
 
-test("evaluateConditionTree short-circuits and/or", () => {
+test("evaluateConditionTree short-circuits and/or, also with async leaves", async () => {
   const visited = [];
-  const evaluateLeaf = (node) => {
+  const evaluateLeaf = async (node) => {
     visited.push(node.left);
     return node.left === "yes";
   };
 
-  evaluateConditionTree({ or: [{ left: "yes" }, { left: "never" }] }, evaluateLeaf);
-  evaluateConditionTree({ and: [{ left: "no" }, { left: "never" }] }, evaluateLeaf);
+  await evaluateConditionTree({ or: [{ left: "yes" }, { left: "never" }] }, evaluateLeaf);
+  await evaluateConditionTree({ and: [{ left: "no" }, { left: "never" }] }, evaluateLeaf);
 
   assert.deepEqual(visited, ["yes", "no"]);
 });

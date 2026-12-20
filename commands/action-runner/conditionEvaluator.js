@@ -194,20 +194,31 @@ function evaluateCondition(leftValue, operator, rightValue, flags) {
 }
 
 /**
- * Walks an and/or/not tree. evaluateLeaf(leaf) returns a boolean for a { left, operator, ... } node.
+ * Walks an and/or/not tree. evaluateLeaf(leaf) returns a boolean (or a promise of one, e.g. a
+ * fileExists check inside WSL) for a { left, operator, ... } node. Leaves run one after another:
  * "and" stops at the first false leaf and "or" at the first true one, so later leaves are not resolved.
  */
-function evaluateConditionTree(node, evaluateLeaf) {
+async function evaluateConditionTree(node, evaluateLeaf) {
   if (Array.isArray(node.and)) {
-    return node.and.every((childNode) => evaluateConditionTree(childNode, evaluateLeaf));
+    for (const childNode of node.and) {
+      if (!(await evaluateConditionTree(childNode, evaluateLeaf))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   if (Array.isArray(node.or)) {
-    return node.or.some((childNode) => evaluateConditionTree(childNode, evaluateLeaf));
+    for (const childNode of node.or) {
+      if (await evaluateConditionTree(childNode, evaluateLeaf)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   if (node.not !== undefined) {
-    return !evaluateConditionTree(node.not, evaluateLeaf);
+    return !(await evaluateConditionTree(node.not, evaluateLeaf));
   }
 
   return evaluateLeaf(node);
