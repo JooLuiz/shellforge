@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
@@ -38,10 +38,17 @@ function extractNodeRuntimeZip(zipPath, destinationDirectoryPath) {
   fs.rmSync(temporaryExtractDirectoryPath, { recursive: true, force: true });
   fs.mkdirSync(temporaryExtractDirectoryPath, { recursive: true });
 
-  execSync(
-    `powershell -NoProfile -Command "Expand-Archive -LiteralPath '${zipPath.replace(/'/g, "''")}' -DestinationPath '${temporaryExtractDirectoryPath.replace(/'/g, "''")}' -Force"`,
-    { stdio: "inherit" },
-  );
+  // Windows' bundled bsdtar extracts zip files. Call it by full path: the tar on PATH may be
+  // Git's GNU tar (no zip support), and Expand-Archive breaks when Windows PowerShell inherits
+  // PowerShell 7's module path (as on GitHub-hosted runners).
+  const systemTarPath = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+  execFileSync(systemTarPath, ["-xf", zipPath, "-C", temporaryExtractDirectoryPath], {
+    stdio: "inherit",
+  });
+
+  if (!fs.existsSync(path.join(extractedRootDirectoryPath, "node.exe"))) {
+    throw new Error(`Node runtime archive did not extract to "${extractedRootDirectoryPath}".`);
+  }
 
   fs.rmSync(destinationDirectoryPath, { recursive: true, force: true });
   fs.cpSync(extractedRootDirectoryPath, destinationDirectoryPath, { recursive: true });
