@@ -30,6 +30,7 @@ describe("transform step validation", () => {
   it("rejects {{context.*}} and {{env.*}} templates in the expression", () => {
     expect(transformIssueKeys({ expression: "{{context.items}}.length" })).toEqual(["expression"]);
     expect(transformIssueKeys({ expression: "'{{ env.TOKEN }}'" })).toEqual(["expression"]);
+    expect(transformIssueKeys({ expression: "'{{date.now}}'" })).toEqual(["expression"]);
   });
 
   it("checks the timeout range", () => {

@@ -25,7 +25,7 @@ const { formatStepError } = require("./stepFieldValidators");
 const { compileExpression, MAX_TIMEOUT_MS } = require("./transformSandbox");
 
 // Expressions are not interpolated: a template would paste a value into source code.
-const TEMPLATE_IN_EXPRESSION_REGEX = /\{\{\s*(context|env)\./;
+const TEMPLATE_IN_EXPRESSION_REGEX = /\{\{\s*(context|env|date)\./;
 
 function validateTransformStep(step, actionName, stepIndex) {
   if (typeof step.expression !== "string" || step.expression.trim().length === 0) {
@@ -37,7 +37,7 @@ function validateTransformStep(step, actionName, stepIndex) {
       formatStepError(
         actionName,
         stepIndex,
-        'transform "expression" cannot use {{...}} templates; read values directly, e.g. context.issues'
+        'transform "expression" cannot use {{...}} templates; read values directly, e.g. context.issues or new Date()'
       )
     );
   }

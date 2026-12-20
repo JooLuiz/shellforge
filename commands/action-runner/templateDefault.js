@@ -15,7 +15,7 @@
 "use strict";
 
 /**
- * Role: Template syntax helpers: the {{scope.path}} pattern and the optional "?? default" part
+ * Role: Template syntax helpers: the {{scope.path}} pattern (scopes context, env and date) and the optional "?? default" part
  * ({{context.x ?? 'fallback'}}). A default is one literal: a quoted string, a number, true, false or [].
  * Not in this file: Value lookup and secret registration (interpolateContext.js), step errors
  * (templateDefaultValidator.js).
@@ -23,7 +23,8 @@
  * See also: action-runner/interpolateContext.js, action-runner/templateDefaultValidator.js
  */
 
-const TEMPLATE_REGEX = /\{\{\s*(context|env)\.([^}]+)\s*\}\}/g;
+const TEMPLATE_REGEX = /\{\{\s*(context|env|date)\.([^}]+)\s*\}\}/g;
+// Only context/env: used for forEach "list", which a {{date.*}} value can never be.
 const WHOLE_TEMPLATE_REGEX = /^\{\{\s*(context|env)\.([^}]+)\s*\}\}$/;
 const DEFAULT_SEPARATOR = "??";
 const NUMBER_LITERAL_REGEX = /^-?\d+(\.\d+)?$/;

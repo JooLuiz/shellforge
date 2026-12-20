@@ -4,7 +4,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
   title: "Action Steps",
   subtitle: "Complete reference for every step type and parameter.",
   introInterpolation:
-    "String fields support {{context.path}} (values from earlier steps) and {{env.VARIABLE_NAME}} (environment variables). Add ?? and a default for missing values: {{context.name ?? 'guest'}} (a quoted string, a number, true, false or []). A quoted default can't contain { or }.",
+    "String fields support {{context.path}} (values from earlier steps) and {{env.VARIABLE_NAME}} (environment variables). {{date.now}}, {{date.localNow}}, {{date.today}}, {{date.time}} and {{date.timestamp}} insert the current date or time (read once per step; local values use the machine's time zone). Add ?? and a default for missing values: {{context.name ?? 'guest'}} (a quoted string, a number, true, false or []). A quoted default can't contain { or }; date values take no default.",
   introNested:
     "Nested step arrays: steps (forEach, forEachElement), try/catch/finally (tryCatch), then/else (ifElse).",
   introBrowserProfile:
@@ -165,7 +165,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     excludeTextPatterns: "Skip elements whose text matches patterns",
     clickSelector: "Sub-selector to click within each element",
     skipIfPositionMatch: "Skip element when bounding-box matches",
-    left: "Left operand — a {{context.*}} or {{env.*}} placeholder, or a path for fileExists/dirExists",
+    left: "Left operand — a {{context.*}}, {{env.*}} or {{date.*}} placeholder, or a path for fileExists/dirExists",
     operator: "Comparison operator",
     right: "Right operand (not used by exists, fileExists, dirExists)",
     flags: "matches: regex flags (i, m, s, u)",

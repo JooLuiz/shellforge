@@ -3,7 +3,7 @@ import type { ActionEditorValidationIssue } from "./actionEditorValidation";
 
 // Mirrors commands/action-runner/transformStepValidator.js. The syntax check runs in the runner's
 // validation when the config is saved (it needs node:vm), so it is not repeated here.
-const TEMPLATE_IN_EXPRESSION_REGEX = /\{\{\s*(context|env)\./;
+const TEMPLATE_IN_EXPRESSION_REGEX = /\{\{\s*(context|env|date)\./;
 const MAX_TIMEOUT_MS = 10000;
 
 export function validateTransformStepFields(
@@ -19,7 +19,7 @@ export function validateTransformStepFields(
     issues.push({
       stepPath,
       fieldKey: "expression",
-      message: "Expression cannot use {{...}} templates; read values directly, e.g. context.issues.",
+      message: "Expression cannot use {{...}} templates; read values directly, e.g. context.issues or new Date().",
     });
   }
 

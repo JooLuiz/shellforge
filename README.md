@@ -501,7 +501,7 @@ Example of a composable action:
 | `matches` | `left` matches the JavaScript regex in `right`. Optional `flags`: `i`, `m`, `s`, `u`. | required |
 | `fileExists`, `dirExists` | `left` is the path of an existing file / folder. Relative paths resolve from the runner's working directory. A whole-field placeholder with no value, or a path that can't be read (no access, invalid path), counts as not existing. | — |
 
-In the UI editor, `left` must be a single `{{context.*}}` or `{{env.*}}` placeholder, except for `fileExists` and `dirExists`, where it is a path that can contain placeholders.
+In the UI editor, `left` must be a single `{{context.*}}`, `{{env.*}}` or `{{date.*}}` placeholder, except for `fileExists` and `dirExists`, where it is a path that can contain placeholders.
 
 To combine conditions, use `condition` instead of `left`/`operator`/`right`. Each node is `{ "and": [...] }`, `{ "or": [...] }`, `{ "not": {...} }` or a single condition. `and` stops at the first false condition and `or` at the first true one, so later conditions are not resolved (a missing variable there does not fail the step).
 
@@ -570,8 +570,21 @@ All string fields in steps support interpolation:
 
 - `{{context.some.path}}` reads values produced by earlier steps.
 - `{{env.VARIABLE_NAME}}` reads environment variables from your machine.
+- `{{date.*}}` inserts the current date or time (see **Date values** below).
 
 A placeholder whose value is missing (`undefined` or `null`) fails the step. Add `??` and a default to use instead: `{{context.name ?? 'guest'}}`, `{{env.PORT ?? 8080}}`. The default is one literal: a quoted string (`'text'` or `"text"`), a number, `true`, `false` or `[]`. It is used only when the value is missing, not when it is `""`, `0` or `false`. When the placeholder is the whole field, the default keeps its type (`{{context.retries ?? 3}}` is the number `3`); inside a longer string it is inserted as text. An invalid default is reported when the config is validated, and so is a quoted default containing `{` or `}` (e.g. `{{context.x ?? '{}'}}`), which can't be used. A default is not registered as a secret (only a real env value is). Useful cases: `"list": "{{context.items ?? []}}"` runs a `forEach` zero times when `items` was never set (a `list` default must be `[]`), and `"left": "{{context.ticket ?? ''}}"` with `contains` or `matches` makes `ifElse` take the `else` branch instead of failing (`exists`, `fileExists` and `dirExists` already treat a missing value as false).
+
+**Date values:** `{{date.*}}` takes one of these keys:
+
+| Placeholder | Value | Example |
+| --- | --- | --- |
+| `{{date.now}}` | UTC date and time (ISO 8601) | `2026-12-20T14:03:05.123Z` |
+| `{{date.localNow}}` | Local date and time with the UTC offset | `2026-12-20T11:03:05.123-03:00` |
+| `{{date.today}}` | Local date | `2026-12-20` |
+| `{{date.time}}` | Local time | `11:03:05` |
+| `{{date.timestamp}}` | Milliseconds since 1970-01-01 UTC | `1797775385123` |
+
+Local values use the time zone of the machine running the action (the `TZ` environment variable overrides it). The clock is read once per step, so every `{{date.*}}` in one step (and every condition of one `ifElse`) shows the same moment, and a step retried with `retry` keeps the value of its first attempt (for `invokeAction`, that covers its `args`; the child action's steps read the clock again on each attempt); the next step reads the clock again. `{{date.timestamp}}` is a number when it is the whole field and text inside a longer string. An unknown key (e.g. `{{date.week}}`) and a `??` default (a date always has a value) are reported when the config is validated. Date values are not secrets and can't be used as a `forEach` `list`. For date math (week or month ranges, other formats), use `Date` in a `transform` step, e.g. `"expression": "new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)"`. Example: `{ "action": "writeFile", "path": "C:\\work\\STATUS.md", "content": "- {{date.localNow}} planned\n", "append": true }`.
 
 Example:
 
