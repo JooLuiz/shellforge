@@ -18,15 +18,18 @@
  * Role: "deletePath" step: deletes a file, a link or a folder ("recursive" for one with contents).
  * The path must be a full path (drive letter or \\server\share) and not a protected folder
  * (pathSafety.js). A link or junction is removed as a link: the folder it points to is never touched.
+ * On Windows a WSL path (wsl/wslPaths.js) is deleted inside WSL with its own guard (wsl/wslPathOps.js).
  * Not in this file: Validation (pathStepValidators.js) and the protected-folder rules (pathSafety.js).
- * Key dependencies: Node.js fs and path modules, pathSafety, pathStepErrors.
+ * Key dependencies: Node.js fs and path modules, pathSafety, pathStepErrors, wslPaths, wslPathOps.
  * See also: action-runner/handlers/createDirHandler.js
  */
 
 const fs = require("node:fs");
 const path = require("node:path");
 const { findProtectedPathIssue, isFullyQualifiedPath } = require("../pathSafety");
-const { notRetryablePathError, toPathStepError } = require("./pathStepErrors");
+const { notRetryablePathError, resolveStepTarget, toPathStepError } = require("./pathStepErrors");
+const { displayPath } = require("../wsl/wslPaths");
+const { deletePathInWsl } = require("../wsl/wslPathOps");
 
 const ACTION = "deletePath";
 // Same meaning as readFile: only these mean "nothing is there".
@@ -98,9 +101,29 @@ function storeResult(step, runtimeContext, logInfo, result) {
   }
 }
 
-async function handleDeletePath(_resources, step, logInfo, runtimeContext) {
-  const targetPath = resolveDeleteTarget(step.path);
+/** Deletes a Windows path; returns the entry type, or null when nothing was there. */
+function deleteNativePath(targetPath, recursive) {
   const entryType = readEntryType(targetPath);
+  if (entryType !== null) {
+    removeEntry(targetPath, entryType, recursive);
+  }
+  return entryType;
+}
+
+async function handleDeletePath(_resources, step, logInfo, runtimeContext) {
+  const target = resolveStepTarget(step, "path", ACTION);
+  const recursive = step.recursive === true;
+  let targetPath;
+  let entryType;
+
+  if (target.kind === "wsl") {
+    targetPath = displayPath(target);
+    entryType = await deletePathInWsl(target, { recursive, timeoutMs: step.timeout });
+  } else {
+    // A "/mnt/c/..." path was translated to "C:\..." and gets the Windows checks.
+    targetPath = resolveDeleteTarget(target.fromMnt ? target.path : step.path);
+    entryType = deleteNativePath(targetPath, recursive);
+  }
 
   if (entryType === null) {
     if (step.optional !== true) {
@@ -112,7 +135,6 @@ async function handleDeletePath(_resources, step, logInfo, runtimeContext) {
     return null;
   }
 
-  removeEntry(targetPath, entryType, step.recursive === true);
   logInfo(`Deleted ${entryType} ${targetPath}`);
   storeResult(step, runtimeContext, logInfo, { path: targetPath, deleted: true, type: entryType });
 

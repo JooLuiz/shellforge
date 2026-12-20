@@ -1,5 +1,6 @@
 import type { ActionStep } from "../../../../../shared/types";
 import type { StepFieldDefinition } from "../../types";
+import { wslFields } from "./wslFields";
 
 // Mirrors commands/action-runner/pathStepValidators.js and listPathsValidator.js.
 export const pathStepFields: Record<string, StepFieldDefinition[]> = {
@@ -9,7 +10,7 @@ export const pathStepFields: Record<string, StepFieldDefinition[]> = {
       label: "Folder",
       type: "string",
       supportsInterpolation: true,
-      hint: "Absolute path of the folder to list (Windows paths)",
+      hint: "Absolute path of the folder to list (Windows, or with Run in WSL a WSL path such as /home/me/repos)",
       example: "C:\\jira\\attachments",
     },
     {
@@ -72,6 +73,7 @@ export const pathStepFields: Record<string, StepFieldDefinition[]> = {
       hint: "Variable for the list of { path, name, type, relativePath } entries",
       example: "plans",
     },
+    ...wslFields(),
   ],
   copyPath: [
     {
@@ -79,7 +81,7 @@ export const pathStepFields: Record<string, StepFieldDefinition[]> = {
       label: "From",
       type: "string",
       supportsInterpolation: true,
-      hint: "Absolute path of the file or folder to copy",
+      hint: "Absolute path of the file or folder to copy (Windows, or with Run in WSL a WSL path such as /home/me/repo; both paths in the same place)",
       example: "C:\\templates\\repo",
     },
     {
@@ -111,6 +113,7 @@ export const pathStepFields: Record<string, StepFieldDefinition[]> = {
       hint: "Variable name to store the destination path",
       example: "workspacePath",
     },
+    ...wslFields(),
   ],
   deletePath: [
     {
@@ -118,7 +121,7 @@ export const pathStepFields: Record<string, StepFieldDefinition[]> = {
       label: "Path",
       type: "string",
       supportsInterpolation: true,
-      hint: "Absolute path of the file, folder or link to delete. Drive roots, the home folder and system folders are refused",
+      hint: "Absolute path of the file, folder or link to delete (Windows, or with Run in WSL a WSL path such as /home/me/.cache/x). Drive roots, home folders, system folders and top-level WSL folders are refused",
       example: "C:\\Users\\me\\AppData\\Local\\Temp\\my-cache",
     },
     {
@@ -140,6 +143,7 @@ export const pathStepFields: Record<string, StepFieldDefinition[]> = {
       hint: "Variable for { path, deleted, type }",
       example: "deleteResult",
     },
+    ...wslFields(),
   ],
   createDir: [
     {
@@ -147,7 +151,7 @@ export const pathStepFields: Record<string, StepFieldDefinition[]> = {
       label: "Path",
       type: "string",
       supportsInterpolation: true,
-      hint: "Absolute path of the folder to create (missing parents are created; an existing folder is fine)",
+      hint: "Absolute path of the folder to create, Windows or WSL (missing parents are created; an existing folder is fine)",
       example: "C:\\jira\\TICKET-1\\attachments",
     },
     {
@@ -157,5 +161,6 @@ export const pathStepFields: Record<string, StepFieldDefinition[]> = {
       hint: "Variable name to store the folder path",
       example: "ticketFolder",
     },
+    ...wslFields(),
   ],
 };

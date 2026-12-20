@@ -137,7 +137,7 @@ async function sendRequest(
   const response = await fetch(requestUrl, requestOptions);
 
   if (saveTarget && response.ok) {
-    const saved = await saveResponseToFile(response, saveTarget);
+    const saved = await saveResponseToFile(response, saveTarget, { timeoutMs: step.timeout });
     logInfo(`Saved ${saved.bytes} bytes to ${saved.path}`);
     return buildPageResult(response, requestUrl, null, saved);
   }
@@ -176,7 +176,7 @@ function buildStoredValue(page, saveTarget) {
     return storedValue;
   }
 
-  return { ...storedValue, path: saveTarget, bytes: page.saved?.bytes ?? 0, saved: page.saved !== null };
+  return { ...storedValue, path: saveTarget.path, bytes: page.saved?.bytes ?? 0, saved: page.saved !== null };
 }
 
 async function handleApiRequest(resources, step, logInfo, runtimeContext) {

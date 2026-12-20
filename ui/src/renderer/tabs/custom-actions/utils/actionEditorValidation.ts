@@ -18,6 +18,7 @@ import { validateIfElseStepFields } from "./ifElseStepValidation";
 import { validateRetryStepFields } from "./retryStepValidation";
 import { validatePaginationStepFields } from "./paginationStepValidation";
 import { validatePathStepFields } from "./pathStepValidation";
+import { validateWslStepFields } from "./wslStepValidation";
 import { validateTemplateDefaultFields } from "./templateDefaultValidation";
 
 export interface ActionEditorValidationIssue {
@@ -180,6 +181,7 @@ export function validateActionEditorDraft(
     issues.push(...validateRetryStepFields(step, path));
     issues.push(...validatePaginationStepFields(step, path));
     issues.push(...validatePathStepFields(step, path, protectedDeletePaths));
+    issues.push(...validateWslStepFields(step, path));
     issues.push(...validateTemplateDefaultFields(step, path));
 
     if (step.action === "invokeAction") {

@@ -83,4 +83,6 @@ function buildProcessEnv(step, baseEnv = process.env, platform = process.platfor
 module.exports = {
   hasStepEnv,
   buildProcessEnv,
+  findEnvKey,
+  mergeWslEnv,
 };

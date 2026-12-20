@@ -54,6 +54,7 @@ const {
   validateCopyPathStep,
 } = require("./pathStepValidators");
 const { validateListPathsStep } = require("./listPathsValidator");
+const { validateWslStepOptions } = require("./wslStepOptionsValidator");
 
 const LEGACY_FIELDS = [
   "url",
@@ -127,6 +128,7 @@ function validateStep(step, actionName, stepIndex) {
   validateSecretPaths(step, actionName, stepIndex);
   validateRetry(step, actionName, stepIndex);
   validatePaginate(step, actionName, stepIndex);
+  validateWslStepOptions(step, actionName, stepIndex);
 
   if (step.action === "setWebStorage") {
     validateSetWebStorageStep(step, actionName, stepIndex);

@@ -27,6 +27,12 @@ const path = require("node:path");
 const { formatStepError } = require("./stepFieldValidators");
 const { hasPathSeparator } = require("./nameMatcher");
 const { findProtectedPathIssue, isFullyQualifiedPath } = require("./pathSafety");
+const { classifyPath, describeLocation, stepUsesWsl } = require("./wsl/wslPaths");
+const { findWslDeletePathIssue } = require("./wsl/wslPathSafety");
+
+// Exclude patterns travel one per line to the WSL copy.
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS = /[\u0000-\u001f]/;
 
 function isTemplateText(value) {
   return typeof value === "string" && value.includes("{{");
@@ -63,25 +69,56 @@ function validateCreateDirStep(step, actionName, stepIndex) {
   validatePathFields(step, ["path"], actionName, stepIndex);
 }
 
-/** Returns why a template-free deletePath path is refused, or null. Shared with the editor rules. */
-function findDeletePathIssue(rawPath) {
+/**
+ * Returns why a template-free deletePath path is refused, or null. Shared with the editor rules.
+ * On Windows a WSL path gets the WSL rules and "/mnt/c/..." the Windows rules for "C:\...".
+ * `step` supplies the "wsl" / "wslDistro" opt-in for "/..." paths.
+ */
+function findDeletePathIssue(rawPath, step = {}) {
   if (isTemplateText(rawPath)) {
     return null;
   }
 
-  if (!isFullyQualifiedPath(rawPath)) {
-    return `deletePath "path" must be a full path with a drive letter or \\\\server\\share: "${rawPath}"`;
+  const options = { useWsl: stepUsesWsl(step) };
+  const target = typeof rawPath === "string" ? classifyPath(rawPath, undefined, options) : null;
+  if (target?.kind === "wsl") {
+    const wslIssue = findWslDeletePathIssue(target.path);
+    return wslIssue ? `deletePath ${wslIssue}: "${rawPath}"` : null;
   }
 
-  const protectedIssue = findProtectedPathIssue(path.resolve(rawPath));
+  const windowsPath = target?.fromMnt ? target.path : rawPath;
+  if (!isFullyQualifiedPath(windowsPath)) {
+    return `deletePath "path" must be a full path with a drive letter or \\\\server\\share, or a WSL path (/home/... with "wsl": true): "${rawPath}"`;
+  }
+
+  const protectedIssue = findProtectedPathIssue(path.resolve(windowsPath));
   return protectedIssue ? `deletePath ${protectedIssue}: "${rawPath}"` : null;
+}
+
+/** Literal copyPath paths must be in the same place (Windows, or one WSL distro). */
+function findCopyLocationIssue(step) {
+  if ([step.from, step.to].some(isTemplateText)) {
+    return null;
+  }
+
+  const options = { useWsl: stepUsesWsl(step) };
+  const fromTarget = classifyPath(step.from, undefined, options);
+  const toTarget = classifyPath(step.to, undefined, options);
+  const fromDistro = fromTarget.distro ?? null;
+  const toDistro = toTarget.distro ?? null;
+  const distrosAgree = fromDistro === null || toDistro === null || fromDistro.toLowerCase() === toDistro.toLowerCase();
+
+  if (fromTarget.kind === toTarget.kind && distrosAgree) {
+    return null;
+  }
+  return `copyPath can't copy between ${describeLocation(fromTarget)} and ${describeLocation(toTarget)} paths`;
 }
 
 function validateDeletePathStep(step, actionName, stepIndex) {
   validatePathFields(step, ["path"], actionName, stepIndex);
   validateBooleanFields(step, ["recursive", "optional"], actionName, stepIndex);
 
-  const issue = findDeletePathIssue(step.path);
+  const issue = findDeletePathIssue(step.path, step);
   if (issue) {
     throw new Error(formatStepError(actionName, stepIndex, issue));
   }
@@ -99,6 +136,7 @@ function validateExcludePatterns(step, actionName, stepIndex) {
         typeof pattern === "string" &&
         pattern.length > 0 &&
         pattern === pattern.trim() &&
+        !CONTROL_CHARACTERS.test(pattern) &&
         (isTemplateText(pattern) || !hasPathSeparator(pattern))
     );
 
@@ -117,6 +155,11 @@ function validateCopyPathStep(step, actionName, stepIndex) {
   validatePathFields(step, ["from", "to"], actionName, stepIndex);
   validateBooleanFields(step, ["overwrite"], actionName, stepIndex);
   validateExcludePatterns(step, actionName, stepIndex);
+
+  const locationIssue = findCopyLocationIssue(step);
+  if (locationIssue) {
+    throw new Error(formatStepError(actionName, stepIndex, locationIssue));
+  }
 }
 
 module.exports = {

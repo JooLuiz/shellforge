@@ -63,6 +63,9 @@ test("deletePath rejects relative and protected literal paths at load time", () 
     // Drive-relative: Windows would put it on the current drive.
     assert.throws(() => validate({ action: "deletePath", path: "\\tmp\\x" }), /must be a full path/);
     assert.throws(() => validate({ action: "deletePath", path: "/tmp/x" }), /must be a full path/);
+    // With "wsl": true, "/..." is a WSL path: allowed below a top-level folder, refused at the top.
+    assert.doesNotThrow(() => validate({ action: "deletePath", path: "/tmp/x", wsl: true }));
+    assert.throws(() => validate({ action: "deletePath", path: "/tmp", wsl: true }), /top-level WSL folder/);
   }
   assert.throws(() => validate({ action: "deletePath", path: os.homedir() }), /home folder/);
   assert.throws(() => validate({ action: "deletePath", path: path.parse(process.cwd()).root }), /drive or share root/);

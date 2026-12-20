@@ -16,6 +16,7 @@
 
 /**
  * Role: Resolves and evaluates an ifElse condition (one leaf or an and/or/not tree) and runs then/else.
+ * fileExists/dirExists on a WSL path are checked inside WSL (pathTypeCheck.js).
  * Not in this file: Operator logic (conditionEvaluator.js) and step validation (ifElseValidator.js).
  * Key dependencies: interpolateContext (condition fields arrive raw), resources.runSteps for branches.
  * See also: action-runner/conditionEvaluator.js, action-runner/runSteps.js
@@ -23,6 +24,7 @@
 
 const { interpolateStep } = require("../interpolateContext");
 const { evaluateCondition, evaluateConditionTree } = require("../conditionEvaluator");
+const { evaluateConditionWithWsl } = require("../pathTypeCheck");
 const { operatorNeedsRight } = require("../conditionOperators");
 const { redactSecrets } = require("../secretRegistry");
 
@@ -49,14 +51,14 @@ function buildRootCondition(step) {
  * false); other operators still fail.
  */
 function createLeafEvaluator(runtimeContext, logInfo) {
-  return (leaf) => {
+  return async (leaf) => {
     const operator = leaf.operator;
     const resolvedLeaf = interpolateStep(
       { left: leaf.left, right: leaf.right, flags: leaf.flags },
       runtimeContext,
       { allowMissing: !operatorNeedsRight(operator) }
     );
-    const result = evaluateCondition(resolvedLeaf.left, operator, resolvedLeaf.right, resolvedLeaf.flags);
+    const result = await evaluateConditionWithWsl(resolvedLeaf.left, operator, resolvedLeaf.right, resolvedLeaf.flags);
     const rightText = operatorNeedsRight(operator) ? ` ${formatLoggedValue(resolvedLeaf.right)}` : "";
 
     logInfo(`Condition "${formatLoggedValue(resolvedLeaf.left)}" ${operator}${rightText} → ${result}`);
@@ -79,7 +81,7 @@ async function handleIfElse(resources, step, logInfo, runtimeContext) {
   const elseSteps = Array.isArray(step.else) ? step.else : [];
   const isCombined = step.condition !== undefined;
 
-  const conditionResult = evaluateConditionTree(
+  const conditionResult = await evaluateConditionTree(
     buildRootCondition(step),
     createLeafEvaluator(runtimeContext ?? {}, logInfo)
   );

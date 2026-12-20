@@ -1,5 +1,6 @@
 import type { ActionStep } from "../../../../../shared/types";
 import type { StepFieldDefinition } from "../../types";
+import { wslFields } from "./wslFields";
 
 function sendsBody(step: ActionStep): boolean {
   const method = (typeof step.method === "string" ? (step.method as string) : "GET").toUpperCase();
@@ -75,7 +76,7 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       type: "string",
       supportsInterpolation: true,
       removeWhenEmpty: true,
-      hint: "Full file path to stream the response body to (e.g. a download). Parent folders are created and an existing file is overwritten. Nothing is written on an HTTP error. For a file name from the response, use Save to folder and File name instead",
+      hint: "Full file path to stream the response body to (e.g. a download), Windows or WSL (/home/... with Run in WSL). Parent folders are created and an existing file is overwritten. Nothing is written on an HTTP error. For a file name from the response, use Save to folder and File name instead",
       example: "C:\\Downloads\\report.pdf",
       visibleWhen: (step: ActionStep) => step.saveToDir === undefined,
     },
@@ -99,6 +100,11 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       example: "{{context.att.filename}}",
       visibleWhen: (step: ActionStep) => step.saveToDir !== undefined || step.fileName !== undefined,
     },
+    ...wslFields({
+      visibleWhen: (step: ActionStep) =>
+        step.saveTo !== undefined || step.saveToDir !== undefined || step.wsl !== undefined || step.wslDistro !== undefined,
+      withTimeout: false,
+    }),
     {
       key: "secret",
       label: "Mask stored value",

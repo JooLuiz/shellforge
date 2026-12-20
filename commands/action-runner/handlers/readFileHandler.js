@@ -17,14 +17,18 @@
 /**
  * Role: Reads a file into the runtime context as text, JSON or a list of lines.
  * Not in this file: Writing files (writeFileHandler.js) and the parsing rules (parseOutput.js).
- * Key dependencies: Node.js path module, readFileHelpers for reading, decoding and secret masking.
+ * On Windows a WSL path (wsl/wslPaths.js) is read inside WSL (wsl/wslFileOps.js).
+ * Key dependencies: readFileHelpers for reading, decoding and secret masking; wslStepTarget, wslFileOps.
  * See also: action-runner/handlers/writeFileHandler.js, action-runner/parseOutput.js
  */
 
-const path = require("node:path");
 const { parseOutput } = require("../parseOutput");
 const { readFileBufferOrNull, decodeFileBuffer, registerFileSecret } = require("./readFileHelpers");
+const { displayPath } = require("../wsl/wslPaths");
+const { readFileInWsl } = require("../wsl/wslFileOps");
+const { resolveFileStepTarget } = require("../wsl/wslStepTarget");
 
+const ERROR_PREFIX = "[Action Runner] readFile:";
 const DEFAULT_FORMAT = "text";
 const DEFAULT_ENCODING = "utf8";
 
@@ -32,10 +36,27 @@ function resolveFormat(step) {
   return typeof step.format === "string" && step.format.length > 0 ? step.format : DEFAULT_FORMAT;
 }
 
+/** A Buffer, or null when the file is missing. WSL errors keep their code in the message. */
+async function readTarget(target, filePath, timeoutMs) {
+  if (target.kind !== "wsl") {
+    return readFileBufferOrNull(target.path);
+  }
+
+  try {
+    return await readFileInWsl(target, ERROR_PREFIX, { timeoutMs });
+  } catch (error) {
+    if (typeof error.code !== "string") {
+      throw error;
+    }
+    throw new Error(`${ERROR_PREFIX} cannot read ${filePath}: ${error.code}`, { cause: error });
+  }
+}
+
 async function handleReadFile(_resources, step, logInfo, runtimeContext) {
-  const filePath = path.resolve(step.path);
+  const target = resolveFileStepTarget(step, "path", ERROR_PREFIX);
+  const filePath = displayPath(target);
   const format = resolveFormat(step);
-  const buffer = readFileBufferOrNull(filePath);
+  const buffer = await readTarget(target, filePath, step.timeout);
 
   if (buffer === null) {
     if (step.optional === true) {

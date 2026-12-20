@@ -17,28 +17,35 @@
 /**
  * Role: "createDir" step: creates a folder and any missing parents (an existing folder is fine).
  * Not in this file: Validation (pathStepValidators.js) and error wrapping (pathStepErrors.js).
- * Key dependencies: Node.js fs module, pathStepErrors.
+ * WSL paths (wsl/wslPaths.js) are created inside WSL (wsl/wslPathOps.js).
+ * Key dependencies: Node.js fs module, pathStepErrors, wslPaths, wslPathOps.
  * See also: action-runner/handlers/deletePathHandler.js, action-runner/handlers/copyPathHandler.js
  */
 
 const fs = require("node:fs");
-const { resolveStepPath, toPathStepError } = require("./pathStepErrors");
+const { resolveStepTarget, toPathStepError } = require("./pathStepErrors");
+const { displayPath } = require("../wsl/wslPaths");
+const { createDirInWsl } = require("../wsl/wslPathOps");
 
 const ACTION = "createDir";
 
-async function handleCreateDir(_resources, step, logInfo, runtimeContext) {
-  const folderPath = resolveStepPath(step.path, ACTION, "path");
-  let firstCreatedPath;
-
+/** Returns true when the folder was created, false when it already existed. */
+function createNativeDir(folderPath) {
   try {
     // Returns the first folder it created, or undefined when the folder already existed.
     // A file at that path fails with EEXIST, which is not retried.
-    firstCreatedPath = fs.mkdirSync(folderPath, { recursive: true });
+    return fs.mkdirSync(folderPath, { recursive: true }) !== undefined;
   } catch (error) {
     throw toPathStepError(ACTION, "create", folderPath, error);
   }
+}
 
-  logInfo(firstCreatedPath === undefined ? `Folder already exists: ${folderPath}` : `Created folder ${folderPath}`);
+async function handleCreateDir(_resources, step, logInfo, runtimeContext) {
+  const target = resolveStepTarget(step, "path", ACTION);
+  const folderPath = displayPath(target);
+  const created = target.kind === "wsl" ? await createDirInWsl(target, { timeoutMs: step.timeout }) : createNativeDir(target.path);
+
+  logInfo(created ? `Created folder ${folderPath}` : `Folder already exists: ${folderPath}`);
 
   if (typeof step.storeAs === "string" && step.storeAs.length > 0) {
     runtimeContext[step.storeAs] = folderPath;

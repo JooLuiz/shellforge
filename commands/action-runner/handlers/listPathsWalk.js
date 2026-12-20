@@ -126,4 +126,5 @@ function walkFolder(rootPath, options, onSkip) {
 
 module.exports = {
   walkFolder,
+  compareRelativePaths,
 };
