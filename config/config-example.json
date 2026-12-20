@@ -441,7 +441,7 @@
         },
         {
           "action": "log",
-          "message": "Processing {{context.ticketKeys.length}} ticket(s)"
+          "message": "{{date.today}} {{date.time}}: processing {{context.ticketKeys.length}} ticket(s)"
         },
         {
           "action": "tryCatch",
@@ -539,7 +539,7 @@
         {
           "action": "writeFile",
           "path": "{{context.workspace}}\\STATUS.md",
-          "content": "- workspace ready ({{context.repos.length}} repo(s))\n",
+          "content": "- {{date.localNow}} workspace ready ({{context.repos.length}} repo(s))\n",
           "append": true
         }
       ]

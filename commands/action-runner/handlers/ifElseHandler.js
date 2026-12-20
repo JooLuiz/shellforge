@@ -48,15 +48,16 @@ function buildRootCondition(step) {
 /**
  * Resolves one leaf's templates, then evaluates it. Operators without "right" (exists, fileExists,
  * dirExists) tolerate a missing whole-field placeholder (it resolves to undefined, so the leaf is
- * false); other operators still fail.
+ * false); other operators still fail. Every leaf uses the same `now`, so {{date.*}} values match
+ * across leaves (one clock read per step).
  */
-function createLeafEvaluator(runtimeContext, logInfo) {
+function createLeafEvaluator(runtimeContext, logInfo, now) {
   return async (leaf) => {
     const operator = leaf.operator;
     const resolvedLeaf = interpolateStep(
       { left: leaf.left, right: leaf.right, flags: leaf.flags },
       runtimeContext,
-      { allowMissing: !operatorNeedsRight(operator) }
+      { allowMissing: !operatorNeedsRight(operator), now }
     );
     const result = await evaluateConditionWithWsl(resolvedLeaf.left, operator, resolvedLeaf.right, resolvedLeaf.flags);
     const rightText = operatorNeedsRight(operator) ? ` ${formatLoggedValue(resolvedLeaf.right)}` : "";
@@ -83,7 +84,7 @@ async function handleIfElse(resources, step, logInfo, runtimeContext) {
 
   const conditionResult = await evaluateConditionTree(
     buildRootCondition(step),
-    createLeafEvaluator(runtimeContext ?? {}, logInfo)
+    createLeafEvaluator(runtimeContext ?? {}, logInfo, new Date())
   );
 
   if (isCombined) {

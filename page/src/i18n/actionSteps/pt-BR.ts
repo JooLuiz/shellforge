@@ -4,7 +4,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
   title: "Passos de ação",
   subtitle: "Referência completa de cada tipo de passo e parâmetro.",
   introInterpolation:
-    "Campos string suportam {{context.caminho}} (valores de passos anteriores) e {{env.NOME_VARIAVEL}} (variáveis de ambiente). Adicione ?? e um padrão para valores ausentes: {{context.nome ?? 'visitante'}} (uma string entre aspas, um número, true, false ou []). Um padrão entre aspas não pode conter { ou }.",
+    "Campos string suportam {{context.caminho}} (valores de passos anteriores) e {{env.NOME_VARIAVEL}} (variáveis de ambiente). {{date.now}}, {{date.localNow}}, {{date.today}}, {{date.time}} e {{date.timestamp}} inserem a data ou hora atual (lidas uma vez por passo; valores locais usam o fuso da máquina). Adicione ?? e um padrão para valores ausentes: {{context.nome ?? 'visitante'}} (uma string entre aspas, um número, true, false ou []). Um padrão entre aspas não pode conter { ou }; valores de data não aceitam padrão.",
   introNested:
     "Arrays aninhados: steps (forEach, forEachElement), try/catch/finally (tryCatch), then/else (ifElse).",
   introBrowserProfile:
@@ -172,7 +172,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     excludeTextPatterns: "Ignorar elementos cujo texto corresponda aos padrões",
     clickSelector: "Sub-seletor para clicar em cada elemento",
     skipIfPositionMatch: "Ignorar elemento quando bounding-box corresponder",
-    left: "Operando esquerdo — placeholder {{context.*}} ou {{env.*}}, ou um caminho para fileExists/dirExists",
+    left: "Operando esquerdo — placeholder {{context.*}}, {{env.*}} ou {{date.*}}, ou um caminho para fileExists/dirExists",
     operator: "Operador de comparação",
     right: "Operando direito (não usado por exists, fileExists, dirExists)",
     flags: "matches: flags da regex (i, m, s, u)",

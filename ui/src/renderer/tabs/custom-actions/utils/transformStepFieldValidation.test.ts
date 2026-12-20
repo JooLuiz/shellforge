@@ -24,7 +24,7 @@ describe("validateTransformStepFields", () => {
 
   it("rejects env templates with inner whitespace", () => {
     expect(messagesFor({ expression: "{{ env.TOKEN }}", storeAs: "t" })).toEqual([
-      "expression: Expression cannot use {{...}} templates; read values directly, e.g. context.issues.",
+      "expression: Expression cannot use {{...}} templates; read values directly, e.g. context.issues or new Date().",
     ]);
   });
 

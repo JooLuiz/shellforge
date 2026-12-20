@@ -1,12 +1,14 @@
 import type { ActionStep, StepPath } from "../../../../shared/types";
 import { NESTED_STEP_ARRAY_KEY_SET } from "../../../../shared/stepTreeTraversal";
 import type { ActionEditorValidationIssue } from "./actionEditorValidation";
+import { findDateTemplateIssue } from "./dateTemplateValidation";
 
 // Mirrors commands/action-runner/templateDefaultValidator.js and templateDefault.js: a "?? default"
 // must be one literal (a quoted string, a number, true, false or []), needs a path before "??", and a
 // quoted default can't hold "{" or "}" (the template pattern stops at "}", so it would stay literal).
+// {{date.*}} templates are checked first (dateTemplateValidation.ts): a known key and no "??".
 
-const TEMPLATE_REGEX = /\{\{\s*(context|env)\.([^}]+)\s*\}\}/g;
+const TEMPLATE_REGEX = /\{\{\s*(context|env|date)\.([^}]+)\s*\}\}/g;
 // A {{context.*}}/{{env.*}} placeholder whose "??" is followed by a quoted default, plus any "}}" after it.
 const QUOTED_DEFAULT_REGEX = /\{\{\s*(?:context|env)\.[^}]*?\?\?\s*('[^']*'|"[^"]*")(\s*\}\})?/g;
 const BRACE_CHARACTERS = /[{}]/;
@@ -35,6 +37,11 @@ function isDefaultLiteral(source: string): boolean {
 }
 
 function findTemplateIssueInString(text: string): string | null {
+  const dateIssue = findDateTemplateIssue(text);
+  if (dateIssue !== null) {
+    return dateIssue;
+  }
+
   for (const [templateText, , rawExpression] of text.matchAll(TEMPLATE_REGEX)) {
     const separatorIndex = rawExpression.indexOf(DEFAULT_SEPARATOR);
     if (separatorIndex === -1) {

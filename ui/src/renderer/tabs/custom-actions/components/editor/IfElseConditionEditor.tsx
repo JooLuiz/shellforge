@@ -67,7 +67,7 @@ export function IfElseConditionEditor({
           />
         ) : (
           <FieldHint
-            hint="Runtime value to compare — must be a single {{context.*}} or {{env.*}} placeholder"
+            hint="Runtime value to compare — must be a single {{context.*}}, {{env.*}} or {{date.*}} placeholder"
             example="{{context.retries}}"
           />
         )}

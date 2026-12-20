@@ -501,7 +501,7 @@ Exemplo de ação composável:
 | `matches` | `left` corresponde à regex JavaScript em `right`. `flags` opcional: `i`, `m`, `s`, `u`. | obrigatório |
 | `fileExists`, `dirExists` | `left` é o caminho de um arquivo / pasta existente. Caminhos relativos partem do diretório de trabalho do runner. Um placeholder que ocupa o campo inteiro sem valor, ou um caminho que não pode ser lido (sem acesso, caminho inválido), conta como inexistente. | — |
 
-No editor da UI, `left` deve ser um único placeholder `{{context.*}}` ou `{{env.*}}`, exceto em `fileExists` e `dirExists`, onde é um caminho que pode conter placeholders.
+No editor da UI, `left` deve ser um único placeholder `{{context.*}}`, `{{env.*}}` ou `{{date.*}}`, exceto em `fileExists` e `dirExists`, onde é um caminho que pode conter placeholders.
 
 Para combinar condições, use `condition` no lugar de `left`/`operator`/`right`. Cada nó é `{ "and": [...] }`, `{ "or": [...] }`, `{ "not": {...} }` ou uma condição simples. `and` para na primeira condição falsa e `or` na primeira verdadeira, então as condições seguintes não são resolvidas (uma variável ausente nelas não faz o passo falhar).
 
@@ -570,8 +570,21 @@ Todos os campos string dos passos aceitam interpolação:
 
 - `{{context.algum.campo}}` para ler valores produzidos por passos anteriores.
 - `{{env.VARIAVEL}}` para ler variáveis de ambiente da máquina.
+- `{{date.*}}` para inserir a data ou hora atual (veja **Valores de data** abaixo).
 
 Um placeholder sem valor (`undefined` ou `null`) faz o passo falhar. Adicione `??` e um valor padrão para usar no lugar: `{{context.nome ?? 'visitante'}}`, `{{env.PORT ?? 8080}}`. O padrão é um único literal: uma string entre aspas (`'texto'` ou `"texto"`), um número, `true`, `false` ou `[]`. Ele só é usado quando o valor está ausente, não quando é `""`, `0` ou `false`. Quando o placeholder ocupa o campo inteiro, o padrão mantém o tipo (`{{context.retries ?? 3}}` é o número `3`); dentro de um texto maior ele é inserido como texto. Um padrão inválido é informado quando a configuração é validada, assim como um padrão entre aspas que contém `{` ou `}` (ex.: `{{context.x ?? '{}'}}`), que não pode ser usado. Um padrão não é registrado como segredo (apenas um valor real de env é). Casos úteis: `"list": "{{context.items ?? []}}"` faz o `forEach` rodar zero vezes quando `items` nunca foi definido (o padrão de `list` precisa ser `[]`), e `"left": "{{context.ticket ?? ''}}"` com `contains` ou `matches` faz o `ifElse` seguir pelo `else` em vez de falhar (`exists`, `fileExists` e `dirExists` já tratam um valor ausente como falso).
+
+**Valores de data:** `{{date.*}}` aceita uma destas chaves:
+
+| Placeholder | Valor | Exemplo |
+| --- | --- | --- |
+| `{{date.now}}` | Data e hora em UTC (ISO 8601) | `2026-12-20T14:03:05.123Z` |
+| `{{date.localNow}}` | Data e hora locais com o deslocamento de UTC | `2026-12-20T11:03:05.123-03:00` |
+| `{{date.today}}` | Data local | `2026-12-20` |
+| `{{date.time}}` | Hora local | `11:03:05` |
+| `{{date.timestamp}}` | Milissegundos desde 1970-01-01 UTC | `1797775385123` |
+
+Os valores locais usam o fuso horário da máquina que executa a ação (a variável de ambiente `TZ` tem prioridade). O relógio é lido uma vez por passo: todos os `{{date.*}}` de um passo (e todas as condições de um `ifElse`) mostram o mesmo instante, e um passo repetido com `retry` mantém o valor da primeira tentativa (no `invokeAction`, isso vale para os `args`; os passos da ação filha leem o relógio de novo a cada tentativa); o passo seguinte lê o relógio de novo. `{{date.timestamp}}` é um número quando ocupa o campo inteiro e texto dentro de uma string maior. Uma chave desconhecida (ex.: `{{date.week}}`) e um padrão `??` (uma data sempre tem valor) são reportados na validação do config. Valores de data não são segredos e não podem ser usados como `list` de um `forEach`. Para cálculos com datas (intervalos de semana ou mês, outros formatos), use `Date` em um passo `transform`, ex.: `"expression": "new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)"`. Exemplo: `{ "action": "writeFile", "path": "C:\\work\\STATUS.md", "content": "- {{date.localNow}} planned\n", "append": true }`.
 
 Exemplo:
 
