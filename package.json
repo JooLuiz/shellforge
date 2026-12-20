@@ -1,6 +1,6 @@
 {
   "name": "shellforge",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "ShellForge - custom Windows PowerShell automation and commands",
   "license": "AGPL-3.0-only",
   "author": "João Luiz de Castro",
