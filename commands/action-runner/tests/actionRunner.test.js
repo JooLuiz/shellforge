@@ -218,3 +218,31 @@ test("ensureBrowserProfileDirectoryExists creates profile directory", () => {
 
   assert.equal(fs.existsSync(profileDirectory), true);
 });
+
+test("createInfoLogger redacts registered secrets before printing", () => {
+  const { createInfoLogger } = require("../action-runner");
+  const { registerSecret, clearSecrets } = require("../secretRegistry");
+  const originalConsoleLog = console.log;
+  const printedLines = [];
+
+  registerSecret("printed-secret-value");
+  console.log = (line) => printedLines.push(line);
+
+  try {
+    createInfoLogger(true)("token=printed-secret-value");
+  } finally {
+    console.log = originalConsoleLog;
+    clearSecrets();
+  }
+
+  assert.equal(printedLines.length, 1);
+  assert.match(printedLines[0], /token=\*\*\*/);
+  assert.doesNotMatch(printedLines[0], /printed-secret-value/);
+});
+
+test("createResources is still exported from action-runner after the module split", () => {
+  const { createResources } = require("../action-runner");
+  const { createResources: directCreateResources } = require("../createResources");
+
+  assert.equal(createResources, directCreateResources);
+});

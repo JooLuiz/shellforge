@@ -1,9 +1,7 @@
-import type { ActionConfig, ActionStep, AppConfig, StepPath } from "../../../../shared/types";
+import type { ActionConfig, ActionStep, AppConfig, ProtectedDeletePaths, StepPath } from "../../../../shared/types";
 import { STEP_FIELD_DEFINITIONS } from "../constants";
 import type { ActionEditorDraft } from "../types";
 import { collectRequiredArgs } from "./actionConfigUtils";
-import { isValidIfElseLeftOperand } from "./ifElseConditionUtils";
-import { IF_ELSE_OPERATORS, isIfElseOperator } from "./ifElseOperators";
 import { getStepAtPath } from "./stepPath";
 import {
   buildSelfInvocationTokens,
@@ -11,6 +9,16 @@ import {
 } from "./shellSelfInvocationUtils";
 import { collectStepsWithPaths } from "../../../../shared/stepTreeTraversal";
 import { getActionSteps, isRecord } from "./stepUtils";
+import { validateShellStepFields } from "./shellStepValidation";
+import { validateApiRequestStepFields } from "./apiRequestStepValidation";
+import { validateTransformStepFields } from "./transformStepValidation";
+import { validateLogStepFields } from "./logStepValidation";
+import { validateForEachStepFields } from "./forEachStepValidation";
+import { validateIfElseStepFields } from "./ifElseStepValidation";
+import { validateRetryStepFields } from "./retryStepValidation";
+import { validatePaginationStepFields } from "./paginationStepValidation";
+import { validatePathStepFields } from "./pathStepValidation";
+import { validateTemplateDefaultFields } from "./templateDefaultValidation";
 
 export interface ActionEditorValidationIssue {
   stepPath: StepPath;
@@ -40,45 +48,12 @@ function resolveShellFieldKey(step: ActionStep): string {
   return step.commands !== undefined ? "commands" : "command";
 }
 
-function validateIfElseStep(step: ActionStep, stepPath: StepPath): ActionEditorValidationIssue[] {
-  const issues: ActionEditorValidationIssue[] = [];
-  const leftOperand = typeof step.left === "string" ? step.left : "";
-
-  if (!isValidIfElseLeftOperand(leftOperand)) {
-    issues.push({
-      stepPath,
-      fieldKey: "left",
-      message:
-        'ifElse "Compare value" must be a single {{context.*}} or {{env.*}} placeholder.',
-    });
-  }
-
-  const operator = typeof step.operator === "string" ? step.operator : "";
-  if (!isIfElseOperator(operator)) {
-    issues.push({
-      stepPath,
-      fieldKey: "operator",
-      message: `ifElse operator must be one of: ${IF_ELSE_OPERATORS.join(", ")}.`,
-    });
-  } else if (operator !== "exists") {
-    const rightOperand = typeof step.right === "string" ? step.right.trim() : "";
-    if (rightOperand.length === 0) {
-      issues.push({
-        stepPath,
-        fieldKey: "right",
-        message: 'ifElse requires a value in "Compare against" unless operator is "Exists".',
-      });
-    }
-  }
-
-  return issues;
-}
-
 function validateObjectFieldEntries(
   step: ActionStep,
   stepPath: StepPath,
   fieldKey: string,
   fieldLabel: string,
+  allowEmptyValues = false,
 ): ActionEditorValidationIssue[] {
   const fieldValue = step[fieldKey];
   if (!isRecord(fieldValue)) {
@@ -97,7 +72,7 @@ function validateObjectFieldEntries(
       return;
     }
 
-    if (typeof entryValue === "string" && entryValue.trim().length === 0) {
+    if (!allowEmptyValues && typeof entryValue === "string" && entryValue.trim().length === 0) {
       issues.push({
         stepPath,
         fieldKey,
@@ -190,6 +165,7 @@ function validateSelfInvocation(
 export function validateActionEditorDraft(
   draft: ActionEditorDraft,
   config: AppConfig,
+  protectedDeletePaths?: ProtectedDeletePaths | null,
 ): ActionEditorValidationIssue[] {
   const rootSteps = getActionSteps(draft.actionConfig);
   const stepsWithPaths = collectStepsWithPaths(rootSteps, [], "steps");
@@ -197,25 +173,56 @@ export function validateActionEditorDraft(
 
   stepsWithPaths.forEach(({ step, path }) => {
     if (step.action === "ifElse") {
-      issues.push(...validateIfElseStep(step, path));
+      issues.push(...validateIfElseStepFields(step, path));
     }
 
     issues.push(...validateSelfInvocation(step, path, draft, config, rootSteps));
+    issues.push(...validateRetryStepFields(step, path));
+    issues.push(...validatePaginationStepFields(step, path));
+    issues.push(...validatePathStepFields(step, path, protectedDeletePaths));
+    issues.push(...validateTemplateDefaultFields(step, path));
 
     if (step.action === "invokeAction") {
       issues.push(...validateInvokeActionArgs(step, path, config.actionRunner));
+    }
+
+    const isShellStep = step.action === "shell";
+    if (isShellStep) {
+      issues.push(...validateShellStepFields(step, path));
+    }
+
+    if (step.action === "apiRequest") {
+      issues.push(...validateApiRequestStepFields(step, path));
+    }
+
+    if (step.action === "transform") {
+      issues.push(...validateTransformStepFields(step, path));
+    }
+
+    if (step.action === "forEach") {
+      issues.push(...validateForEachStepFields(step, path));
+    }
+
+    if (step.action === "log") {
+      issues.push(...validateLogStepFields(step, path));
     }
 
     const fieldDefinitions = STEP_FIELD_DEFINITIONS[step.action] ?? [];
     fieldDefinitions
       .filter((fieldDefinition) => fieldDefinition.type === "object")
       .forEach((fieldDefinition) => {
+        // An empty shell env value is valid: it clears that variable for the command. An empty
+        // apiRequest form value is sent as "field=".
+        const allowEmptyValues =
+          (isShellStep && fieldDefinition.key === "env") ||
+          (step.action === "apiRequest" && fieldDefinition.key === "form");
         issues.push(
           ...validateObjectFieldEntries(
             step,
             path,
             fieldDefinition.key,
             fieldDefinition.label,
+            allowEmptyValues,
           ),
         );
       });

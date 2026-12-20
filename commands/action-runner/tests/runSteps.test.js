@@ -87,3 +87,68 @@ test("runSteps resolves forEach list from context template reference", async () 
   assert.equal("item" in runtimeContext, false);
   assert.equal("index" in runtimeContext, false);
 });
+
+test("runSteps passes a transform expression to the handler without interpolation", async () => {
+  // Scenario: interpolating code would paste values into the source. The expression must arrive
+  // as written, while the step's other fields are still interpolated.
+  const resources = createIntegrationResources();
+  const runtimeContext = { name: "keys" };
+
+  const transformStep = {
+    action: "transform",
+    expression: "'{{context.name}}'.length",
+    storeAs: "{{context.name}}",
+  };
+
+  await runSteps(resources, [transformStep], () => {}, runtimeContext);
+
+  assert.equal(runtimeContext.keys, "{{context.name}}".length);
+  assert.equal(transformStep.expression, "'{{context.name}}'.length");
+});
+
+test("runSteps lets a nested forEach read the outer entry through as", async () => {
+  // Scenario: the outer loop names its entry "ticket", so the inner loop's item does not hide it.
+  const resources = createIntegrationResources();
+  const runtimeContext = { pairs: [] };
+
+  const parentStep = {
+    action: "forEach",
+    list: ["A", "B"],
+    as: "ticket",
+    steps: [
+      {
+        action: "forEach",
+        list: ["x", "y"],
+        steps: [
+          {
+            action: "setVariable",
+            source: "{{context.ticket}}{{context.ticketIndex}}-{{context.item}}{{context.index}}",
+            storeAs: "lastPair",
+          },
+        ],
+      },
+    ],
+  };
+
+  await runSteps(resources, [parentStep], () => {}, runtimeContext);
+
+  assert.equal(runtimeContext.lastPair, "B1-y1");
+  assert.equal("ticket" in runtimeContext, false);
+  assert.equal("ticketIndex" in runtimeContext, false);
+  assert.equal("item" in runtimeContext, false);
+});
+
+test("runSteps runs no iterations when a missing list falls back to []", async () => {
+  const resources = createIntegrationResources();
+  const runtimeContext = {};
+
+  const parentStep = {
+    action: "forEach",
+    list: "{{context.missingList ?? []}}",
+    steps: [{ action: "setVariable", source: "{{context.item}}", storeAs: "unused" }],
+  };
+
+  await runSteps(resources, [parentStep], () => {}, runtimeContext);
+
+  assert.equal("unused" in runtimeContext, false);
+});

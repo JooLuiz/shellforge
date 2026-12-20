@@ -30,8 +30,16 @@ const { handleInvokeAction } = require("./handlers/invokeActionHandler");
 const { handleTryCatch } = require("./handlers/tryCatchHandler");
 const { handleIfElse } = require("./handlers/ifElseHandler");
 const { handleWriteFile } = require("./handlers/writeFileHandler");
+const { handleReadFile } = require("./handlers/readFileHandler");
+const { handleListPaths } = require("./handlers/listPathsHandler");
+const { handleCopyPath } = require("./handlers/copyPathHandler");
+const { handleDeletePath } = require("./handlers/deletePathHandler");
+const { handleCreateDir } = require("./handlers/createDirHandler");
 const { handleForEach } = require("./handlers/forEachHandler");
 const { handleWait } = require("./handlers/waitHandler");
+const { handleTransform } = require("./handlers/transformHandler");
+const { handleFail } = require("./handlers/failHandler");
+const { handleLog } = require("./handlers/logHandler");
 
 const stepHandlers = {
   ...browserStepHandlers,
@@ -43,8 +51,16 @@ const stepHandlers = {
   tryCatch: handleTryCatch,
   ifElse: handleIfElse,
   writeFile: handleWriteFile,
+  readFile: handleReadFile,
+  listPaths: handleListPaths,
+  copyPath: handleCopyPath,
+  deletePath: handleDeletePath,
+  createDir: handleCreateDir,
   forEach: handleForEach,
   wait: handleWait,
+  transform: handleTransform,
+  fail: handleFail,
+  log: handleLog,
 };
 
 module.exports = {

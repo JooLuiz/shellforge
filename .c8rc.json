@@ -5,5 +5,5 @@
   "branches": 90,
   "statements": 90,
   "include": ["commands/action-runner/**/*.js"],
-  "exclude": ["**/*.test.js"]
+  "exclude": ["**/*.test.js", "commands/action-runner/tests/**"]
 }

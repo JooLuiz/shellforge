@@ -101,8 +101,8 @@ test("ifElse skips both branches when arrays are empty", async () => {
 
 test("evaluateCondition throws for unsupported operators", () => {
   assert.throws(
-    () => evaluateCondition("1", "contains", "1"),
-    /unsupported operator "contains"/
+    () => evaluateCondition("1", "between", "1"),
+    /unsupported operator "between"/
   );
 });
 

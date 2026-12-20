@@ -130,7 +130,13 @@
             "username": "your-email@example.com",
             "password": "{{env.API_PASSWORD}}"
           },
-          "storeAs": "tasksResponse"
+          "storeAs": "tasksResponse",
+          "retry": {
+            "times": 3,
+            "delayMs": 1000,
+            "backoff": "exponential",
+            "maxDelayMs": 5000
+          }
         },
         {
           "action": "setVariable",
@@ -379,6 +385,162 @@
               "continueOnError": true
             }
           ]
+        }
+      ]
+    },
+    "process-task-list": {
+      "steps": [
+        {
+          "action": "shell",
+          "command": "ConvertTo-Json -InputObject @('TASK-1', 'TASK-2') -Compress",
+          "outputFormat": "json",
+          "storeAs": "taskList"
+        },
+        {
+          "action": "forEach",
+          "list": "{{context.taskList.parsed}}",
+          "steps": [
+            {
+              "action": "readFile",
+              "path": "C:\\tasks\\task-{{context.item}}.json",
+              "format": "json",
+              "optional": true,
+              "storeAs": "taskDetails"
+            }
+          ]
+        }
+      ]
+    },
+    "list-open-tickets": {
+      "steps": [
+        {
+          "action": "readFile",
+          "path": "C:\\tasks\\tickets.json",
+          "format": "json",
+          "storeAs": "tickets"
+        },
+        {
+          "action": "transform",
+          "expression": "context.tickets.filter((ticket) => ticket.status !== 'Done').map((ticket) => ticket.key)",
+          "storeAs": "openKeys"
+        },
+        {
+          "action": "writeFile",
+          "path": "C:\\tasks\\open-tickets.json",
+          "content": "{{context.openKeys}}"
+        }
+      ]
+    },
+    "process-all-tickets": {
+      "steps": [
+        {
+          "action": "readFile",
+          "path": "C:\\tasks\\ticket-keys.txt",
+          "format": "lines",
+          "storeAs": "ticketKeys"
+        },
+        {
+          "action": "log",
+          "message": "Processing {{context.ticketKeys.length}} ticket(s)"
+        },
+        {
+          "action": "tryCatch",
+          "try": [
+            {
+              "action": "forEach",
+              "list": "{{context.ticketKeys}}",
+              "as": "ticket",
+              "continueOnError": true,
+              "storeFailuresAs": "failures",
+              "steps": [
+                {
+                  "action": "ifElse",
+                  "left": "C:\\workspaces\\{{context.ticket}}",
+                  "operator": "dirExists",
+                  "then": [
+                    {
+                      "action": "log",
+                      "level": "debug",
+                      "message": "Pulling {{context.ticket}}"
+                    },
+                    {
+                      "action": "shell",
+                      "cwd": "C:\\workspaces\\{{context.ticket}}",
+                      "command": "git pull"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "action": "fail",
+                      "message": "{{context.ticket}} has no workspace"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "catch": [
+            {
+              "action": "log",
+              "level": "warn",
+              "message": "{{context.errorMessage}}"
+            },
+            {
+              "action": "writeFile",
+              "path": "C:\\tasks\\failed-tickets.json",
+              "content": "{{context.failures}}"
+            },
+            {
+              "action": "fail",
+              "message": "{{context.failures.length}} ticket(s) failed, see C:\\tasks\\failed-tickets.json"
+            }
+          ]
+        }
+      ]
+    },
+    "prepare-ticket-workspace": {
+      "steps": [
+        {
+          "action": "getArguments",
+          "required": ["ticket"]
+        },
+        {
+          "action": "createDir",
+          "path": "C:\\workspaces\\{{context.ticket}}",
+          "storeAs": "workspace"
+        },
+        {
+          "action": "listPaths",
+          "path": "C:\\templates",
+          "type": "dir",
+          "contains": ".git",
+          "storeAs": "repos"
+        },
+        {
+          "action": "forEach",
+          "list": "{{context.repos}}",
+          "as": "repo",
+          "steps": [
+            {
+              "action": "copyPath",
+              "from": "{{context.repo.path}}",
+              "to": "{{context.workspace}}\\{{context.repo.name}}",
+              "exclude": ["node_modules"],
+              "retry": { "times": 2, "delayMs": 2000 }
+            }
+          ]
+        },
+        {
+          "action": "deletePath",
+          "path": "{{context.workspace}}\\tmp",
+          "recursive": true,
+          "optional": true
+        },
+        {
+          "action": "writeFile",
+          "path": "{{context.workspace}}\\STATUS.md",
+          "content": "- workspace ready ({{context.repos.length}} repo(s))\n",
+          "append": true
         }
       ]
     }

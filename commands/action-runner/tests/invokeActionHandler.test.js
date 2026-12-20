@@ -179,3 +179,46 @@ test("invokeAction without storeAs does not modify parent context", async () => 
   assert.equal(parentContext.childData, undefined);
   assert.equal(Object.keys(parentContext).length, 0);
 });
+
+test("invokeAction masks every env value in a child without secretEnv, then restores the parent list", async () => {
+  const { initSecretEnv, shouldMaskEnv, clearSecrets } = require("../secretRegistry");
+  initSecretEnv(["PARENT_TOKEN"]);
+  let childMasksUnlisted = null;
+
+  const resources = createMockResources(
+    { "child-action": { steps: [{ action: "shell", command: "echo {{env.CHILD_TOKEN}}" }] } },
+    async () => {
+      childMasksUnlisted = shouldMaskEnv("CHILD_TOKEN");
+    }
+  );
+
+  try {
+    await handleInvokeAction(resources, { action: "invokeAction", name: "child-action" }, noopLogInfo, {});
+
+    assert.equal(childMasksUnlisted, true);
+    assert.equal(shouldMaskEnv("CHILD_TOKEN"), false);
+  } finally {
+    clearSecrets();
+  }
+});
+
+test("invokeAction restores the parent secretEnv list when the child fails", async () => {
+  const { initSecretEnv, shouldMaskEnv, clearSecrets } = require("../secretRegistry");
+  initSecretEnv(["PARENT_TOKEN"]);
+
+  const resources = createMockResources(
+    { "child-action": { steps: [{ action: "shell", command: "exit 1" }] } },
+    async () => {
+      throw new Error("child failed");
+    }
+  );
+
+  try {
+    await assert.rejects(
+      handleInvokeAction(resources, { action: "invokeAction", name: "child-action" }, noopLogInfo, {})
+    );
+    assert.equal(shouldMaskEnv("OTHER"), false);
+  } finally {
+    clearSecrets();
+  }
+});

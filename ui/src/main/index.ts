@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_WINDOW_BACKGROUND } from "../shared/themeBridge";
 import { registerBrowserProfilesIpcHandlers } from "./ipc/browserProfiles";
+import { registerPathsIpcHandlers } from "./ipc/paths";
 import { registerCustomActionsIpcHandlers } from "./ipc/customActions";
 import { registerConfigIpcHandlers } from "./ipc/config";
 import { registerProfileIpcHandlers } from "./ipc/profile";
@@ -100,6 +101,7 @@ app.whenReady().then(() => {
   registerProfileIpcHandlers();
   registerScheduledTasksIpcHandlers();
   registerBrowserProfilesIpcHandlers();
+  registerPathsIpcHandlers();
   registerCustomActionsIpcHandlers();
   registerThemeIpcHandlers(() => mainBrowserWindow);
   registerLocaleIpcHandlers(() => mainBrowserWindow);

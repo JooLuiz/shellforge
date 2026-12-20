@@ -23,33 +23,75 @@
 
 const { stepHandlers } = require("./stepRegistry");
 const { interpolateStep } = require("./interpolateContext");
+const { IF_ELSE_CONDITION_FIELDS } = require("./conditionOperators");
+const { runWithRetry, buildRetryOptions, markNotRetryable } = require("./stepRetry");
 
 const BLOCK_STEPS_WITH_NESTED_INTERPOLATION = new Set([
   "tryCatch",
-  "ifElse",
   "forEachElement",
   "forEach",
 ]);
 
+// Keep in sync with templateDefaultValidator.js (it repeats this list and RAW_FIELDS_BY_ACTION).
 const NESTED_STEP_ARRAY_KEYS = ["steps", "try", "catch", "finally", "then", "else"];
 
-function interpolateBlockStep(step, runtimeContext) {
-  const preservedNestedEntries = NESTED_STEP_ARRAY_KEYS
-    .filter((nestedKey) => step[nestedKey] !== undefined)
-    .map((nestedKey) => [nestedKey, step[nestedKey]]);
+// Fields passed to the handler as written. A transform expression is code: interpolating it
+// would paste values (possibly secrets) into the source.
+const RAW_FIELDS_BY_ACTION = {
+  transform: ["expression"],
+};
 
-  const stepWithoutNested = { ...step };
-  preservedNestedEntries.forEach(([nestedKey]) => {
-    delete stepWithoutNested[nestedKey];
+/** Interpolates every field except `preservedKeys`, which keep their original values. */
+function interpolateExcept(step, runtimeContext, preservedKeys) {
+  const preservedEntries = preservedKeys
+    .filter((preservedKey) => step[preservedKey] !== undefined)
+    .map((preservedKey) => [preservedKey, step[preservedKey]]);
+
+  const stepWithoutPreserved = { ...step };
+  preservedEntries.forEach(([preservedKey]) => {
+    delete stepWithoutPreserved[preservedKey];
   });
 
-  const interpolatedTopLevel = interpolateStep(stepWithoutNested, runtimeContext);
+  const interpolatedStep = interpolateStep(stepWithoutPreserved, runtimeContext);
 
-  preservedNestedEntries.forEach(([nestedKey, originalValue]) => {
-    interpolatedTopLevel[nestedKey] = originalValue;
+  preservedEntries.forEach(([preservedKey, originalValue]) => {
+    interpolatedStep[preservedKey] = originalValue;
   });
 
-  return interpolatedTopLevel;
+  return interpolatedStep;
+}
+
+// ifElse resolves its condition fields itself, one leaf at a time, so and/or can stop early and
+// "exists" can treat a missing value as false. They are still templates: templateDefaultValidator.js
+// checks their ?? defaults like any other field.
+const IF_ELSE_HANDLER_RESOLVED_KEYS = [...NESTED_STEP_ARRAY_KEYS, ...IF_ELSE_CONDITION_FIELDS];
+
+function interpolateForHandler(step, runtimeContext) {
+  if (step.action === "ifElse") {
+    return interpolateExcept(step, runtimeContext, IF_ELSE_HANDLER_RESOLVED_KEYS);
+  }
+
+  if (BLOCK_STEPS_WITH_NESTED_INTERPOLATION.has(step.action)) {
+    return interpolateExcept(step, runtimeContext, NESTED_STEP_ARRAY_KEYS);
+  }
+
+  const rawFields = RAW_FIELDS_BY_ACTION[step.action];
+  return rawFields
+    ? interpolateExcept(step, runtimeContext, rawFields)
+    : interpolateStep(step, runtimeContext);
+}
+
+/**
+ * Interpolated once, before any retry. A failure here (e.g. a missing variable) is a config error:
+ * it is marked not retryable, which also stops a retried invokeAction from re-running a child
+ * that fails this way (the child's context is rebuilt from the same args each attempt).
+ */
+function interpolateStepOnce(step, runtimeContext) {
+  try {
+    return interpolateForHandler(step, runtimeContext);
+  } catch (error) {
+    throw markNotRetryable(error);
+  }
 }
 
 async function runSteps(resources, steps, logInfo, runtimeContext) {
@@ -59,19 +101,29 @@ async function runSteps(resources, steps, logInfo, runtimeContext) {
     const handler = stepHandlers[step.action];
 
     if (!handler) {
-      throw new Error(`[Action Runner] No handler configured for action "${step.action}"`);
+      throw markNotRetryable(new Error(`[Action Runner] No handler configured for action "${step.action}"`));
     }
 
-    const isBlockStep = BLOCK_STEPS_WITH_NESTED_INTERPOLATION.has(step.action);
-    const interpolatedStep = isBlockStep
-      ? interpolateBlockStep(step, runtimeContext)
-      : interpolateStep(step, runtimeContext);
+    const interpolatedStep = interpolateStepOnce(step, runtimeContext);
 
     logInfo(`Running step ${stepNumber}: ${step.action}`);
 
-    await handler(resources, interpolatedStep, (message) => {
+    const stepLogInfo = (message) => {
       logInfo(`Step ${stepNumber} (${step.action}) - ${message}`);
-    }, runtimeContext);
+    };
+
+    await runWithRetry(
+      () => handler(resources, interpolatedStep, stepLogInfo, runtimeContext),
+      step.retry,
+      buildRetryOptions({
+        resources,
+        handler,
+        step,
+        runtimeContext,
+        stepLogInfo,
+        label: `Step ${stepNumber} (${step.action})`,
+      })
+    );
   }
 }
 

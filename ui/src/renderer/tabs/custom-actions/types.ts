@@ -33,8 +33,18 @@ export interface StepFieldDefinition {
   visibleWhen?: (step: ActionStep) => boolean;
   /** Options for select fields. */
   options?: readonly string[];
+  /** For select fields: adds a blank first option with this label; choosing it removes the key. */
+  emptyOptionLabel?: string;
   /** When true, field supports {{context.*}} / {{env.*}} interpolation UX. */
   supportsInterpolation?: boolean;
+  /** For string fields: render a multi-line, monospace text area (e.g. code). */
+  multiline?: boolean;
+  /** Empty input removes the key instead of storing "" or 0 (for optional fields). */
+  removeWhenEmpty?: boolean;
+  /** For boolean fields: the value the runner uses when the key is unset (default false). */
+  defaultBoolean?: boolean;
+  /** For object fields: the runner also accepts one placeholder string, shown read-only. */
+  allowsPlaceholder?: boolean;
 }
 
 export interface ActionEditorDraft {

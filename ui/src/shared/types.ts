@@ -120,6 +120,12 @@ export interface ScheduledTaskPrivilegesStatus {
   isAdministrator: boolean;
 }
 
+/** Folders deletePath refuses, as written and as real paths (see commands/action-runner/pathSafety.js). */
+export interface ProtectedDeletePaths {
+  homeFolders: string[];
+  systemFolders: string[];
+}
+
 export interface AppApi {
   config: {
     read: () => Promise<AppConfig>;
@@ -142,6 +148,9 @@ export interface AppApi {
   };
   browserProfiles: {
     list: () => Promise<string[]>;
+  };
+  paths: {
+    protectedDeleteTargets: () => Promise<ProtectedDeletePaths>;
   };
   theme: {
     set: (theme: ThemeMode) => Promise<void>;

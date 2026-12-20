@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { ensureAppConfig, normalizeUiConfig } from "./defaults";
+import { PREDEFINED_COMMAND_KEYS } from "./predefinedCommandsRegistry";
+
+describe("normalizeUiConfig", () => {
+  it("falls back to the command key for blank or non-string aliases", () => {
+    const [firstKey, secondKey] = PREDEFINED_COMMAND_KEYS;
+    const ui = normalizeUiConfig({
+      ui: {
+        predefinedCommands: {
+          [firstKey]: { enabled: true, alias: "   " },
+          [secondKey]: { enabled: "yes", alias: 42 },
+        },
+      },
+    });
+
+    expect(ui.predefinedCommands[firstKey]).toEqual({ enabled: true, alias: firstKey });
+    expect(ui.predefinedCommands[secondKey]).toEqual({ enabled: false, alias: secondKey });
+  });
+
+  it("trims aliases and drops non-string or duplicate custom aliases", () => {
+    const ui = normalizeUiConfig({
+      actionRunner: { deploy: { steps: [] } },
+      ui: {
+        customActions: {
+          deploy: { availableOnCLI: true, aliases: [" dep ", 7, "dep", "  "] },
+        },
+      },
+    });
+
+    expect(ui.customActions.deploy).toEqual({ availableOnCLI: true, aliases: ["dep", "deploy"] });
+  });
+
+  it("uses the action name when aliases is not an array or ends up empty", () => {
+    const ui = normalizeUiConfig({
+      actionRunner: { a: {}, b: {} },
+      ui: { customActions: { a: { aliases: "a1" }, b: { aliases: [1, null] } } },
+    });
+
+    expect(ui.customActions.a).toEqual({ availableOnCLI: false, aliases: ["a"] });
+    expect(ui.customActions.b).toEqual({ availableOnCLI: false, aliases: ["b"] });
+  });
+
+  it("defaults custom action ui for missing or non-object entries", () => {
+    const ui = normalizeUiConfig({
+      actionRunner: { a: {}, b: {} },
+      ui: { customActions: { b: "broken" } },
+    });
+
+    expect(ui.customActions).toEqual({
+      a: { availableOnCLI: false, aliases: ["a"] },
+      b: { availableOnCLI: false, aliases: ["b"] },
+    });
+  });
+
+  it("ignores non-object ui sections", () => {
+    const ui = normalizeUiConfig({
+      ui: "bad",
+      actionRunner: "bad",
+    });
+
+    expect(ui.customActions).toEqual({});
+    PREDEFINED_COMMAND_KEYS.forEach((key) => {
+      expect(ui.predefinedCommands[key]).toEqual({ enabled: false, alias: key });
+    });
+  });
+});
+
+describe("ensureAppConfig", () => {
+  it("replaces a non-object actionRunner with an empty object", () => {
+    const config = ensureAppConfig({ actionRunner: null });
+
+    expect(config.actionRunner).toEqual({});
+    expect(config.ui.customActions).toEqual({});
+  });
+});

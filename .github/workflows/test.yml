@@ -4,9 +4,16 @@ on:
   pull_request:
     branches:
       - main
+      - "release/**"
   push:
     branches:
       - main
+      - "release/**"
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:

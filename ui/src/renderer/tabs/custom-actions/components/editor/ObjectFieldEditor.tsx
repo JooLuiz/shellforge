@@ -5,8 +5,11 @@ import { getFieldBlockClassName } from "../../utils/flowValidationUtils";
 import { isRecord, parseLooseValue } from "../../utils/stepUtils";
 import { FieldHint } from "./FieldHint";
 import { InterpolatedStringField } from "./InterpolatedStringField";
+import { ObjectPlaceholderValue } from "./ObjectPlaceholderValue";
 
 interface ObjectFieldEditorProps {
+  /** The runner also accepts one placeholder string for this field (apiRequest form). */
+  allowsPlaceholder?: boolean;
   availableVariables: readonly string[];
   fieldKey: string;
   hint?: string;
@@ -18,6 +21,7 @@ interface ObjectFieldEditorProps {
 }
 
 export function ObjectFieldEditor({
+  allowsPlaceholder = false,
   availableVariables,
   fieldKey,
   hint,
@@ -32,6 +36,22 @@ export function ObjectFieldEditor({
 
   const getObjectFromDraft = (stepDraft: ActionStep): Record<string, unknown> =>
     isRecord(stepDraft[fieldKey]) ? stepDraft[fieldKey] : {};
+
+  if (allowsPlaceholder && typeof value === "string" && value.length > 0) {
+    return (
+      <div className={getFieldBlockClassName("field-block", validationSeverity)}>
+        <span>{label}</span>
+        <FieldHint hint={hint} example={example} />
+        <ObjectPlaceholderValue
+          label={label}
+          value={value}
+          onSwitchToFields={() =>
+            updateSelectedStep((stepDraft) => ({ ...stepDraft, [fieldKey]: {} }))
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={getFieldBlockClassName("field-block", validationSeverity)}>

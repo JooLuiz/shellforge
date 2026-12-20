@@ -8,9 +8,29 @@ export const controlFlowStepDefinitions: StepDocEntry[] = [
     fields: [
       { key: "list", type: "json", required: "oneOf", interpolation: true, example: '["apple", "banana"]' },
       { key: "count", type: "number", required: "oneOf", interpolation: false, example: "5" },
+      { key: "as", type: "string", required: "no", interpolation: false, example: "ticket" },
+      { key: "continueOnError", type: "boolean", required: "no", interpolation: false },
+      { key: "storeFailuresAs", type: "string", required: "no", interpolation: false, example: "failures" },
       { key: "steps", type: "step[]", required: "yes", interpolation: false },
     ],
     exampleJson: `{ "action": "forEach", "list": "{{context.userIds}}", "steps": [{ "action": "wait", "ms": 500 }] }`,
+  },
+  {
+    action: "fail",
+    category: "controlFlow",
+    fields: [
+      { key: "message", type: "string", required: "no", interpolation: true, example: "{{context.ticket}} has no workspace" },
+    ],
+    exampleJson: `{ "action": "fail", "message": "{{context.ticket}} has no workspace" }`,
+  },
+  {
+    action: "log",
+    category: "controlFlow",
+    fields: [
+      { key: "message", type: "string", required: "yes", interpolation: true, example: "Found {{context.issueCount}} issue(s)" },
+      { key: "level", type: "string", required: "no", interpolation: false, example: "warn" },
+    ],
+    exampleJson: `{ "action": "log", "level": "warn", "message": "{{context.ticket}} skipped" }`,
   },
   {
     action: "invokeAction",
@@ -39,9 +59,11 @@ export const controlFlowStepDefinitions: StepDocEntry[] = [
     category: "controlFlow",
     nestedKeys: ["then", "else"],
     fields: [
-      { key: "left", type: "string", required: "yes", interpolation: false, example: "{{context.retries}}" },
-      { key: "operator", type: "enum", required: "yes", interpolation: false, example: "lt" },
-      { key: "right", type: "string", required: "conditional", interpolation: false, example: "3" },
+      { key: "left", type: "string", required: "conditional", interpolation: true, example: "{{context.retries}}" },
+      { key: "operator", type: "enum", required: "conditional", interpolation: false, example: "lt" },
+      { key: "right", type: "string", required: "conditional", interpolation: true, example: "3" },
+      { key: "flags", type: "string", required: "no", interpolation: true, example: "i" },
+      { key: "condition", type: "object", required: "conditional", interpolation: true, example: '{ "or": [...] }' },
       { key: "then", type: "step[]", required: "yes", interpolation: false },
       { key: "else", type: "step[]", required: "no", interpolation: false },
     ],

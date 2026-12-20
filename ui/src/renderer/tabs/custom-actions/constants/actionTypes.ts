@@ -16,6 +16,14 @@ export const SUPPORTED_ACTION_TYPES = [
   "tryCatch",
   "ifElse",
   "writeFile",
+  "readFile",
+  "listPaths",
+  "copyPath",
+  "deletePath",
+  "createDir",
+  "transform",
+  "fail",
+  "log",
 ] as const;
 
 export const DEFAULT_NEW_STEP_TYPE = SUPPORTED_ACTION_TYPES[0];

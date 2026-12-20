@@ -1,0 +1,122 @@
+/* Toolbar button that switches the right-hand panel to Action settings. */
+.action-settings-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 50%;
+  padding: 6px 12px;
+  border: 2px solid var(--color-border-subtle);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-heading-soft);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.action-settings-button:hover {
+  background: var(--color-bg-hover);
+}
+
+.action-settings-button--active {
+  border-color: var(--color-button-teal);
+}
+
+.action-settings-button--error {
+  border-color: var(--color-border-error);
+}
+
+.action-settings-button-label {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.action-settings-button-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.action-settings-button-marker {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--color-text-error);
+}
+
+/* Settings content inside the right-hand details panel. */
+.action-settings-view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.action-settings-view .secret-env-editor,
+.action-settings-view .browser-profile-combobox {
+  width: 100%;
+}
+
+.action-settings-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-example);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.action-settings-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-hint);
+}
+
+.secret-env-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(420px, 100%);
+  color: var(--color-text-label);
+}
+
+.secret-env-editor-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.secret-env-editor input:not([type="checkbox"]) {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font-size: 13px;
+  border: 2px solid var(--color-border-input);
+  border-radius: 6px;
+  background: var(--color-bg-input-solid);
+  color: var(--color-text-heading-soft);
+}
+
+.secret-env-editor-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.secret-env-editor-chip {
+  padding: 2px 8px;
+  font-size: 12px;
+  border: 1px solid var(--color-border-chip);
+  border-radius: 999px;
+  background: var(--color-bg-chip);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.secret-env-editor-chip:hover {
+  background: var(--color-bg-hover);
+}
