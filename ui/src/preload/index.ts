@@ -13,11 +13,13 @@ import type {
   AppConfig,
   DeleteScheduledTaskOptions,
   RunCustomActionInput,
+  RunOutputEvent,
   ScheduledTaskInput,
   ScheduledTaskPrivilegesStatus,
 } from "../shared/types";
 import { IPC_CHANNELS } from "../main/ipc/channels";
 import { isLocale } from "../shared/i18n";
+import { isRunOutputEvent } from "../shared/runOutputEvent";
 
 function subscribeIpcEvent<T>(
   channel: string,
@@ -60,6 +62,9 @@ const api: AppApi = {
   },
   customActions: {
     run: async (input: RunCustomActionInput) => ipcRenderer.invoke(IPC_CHANNELS.customActionsRun, input),
+    stop: async (runId: string) => ipcRenderer.invoke(IPC_CHANNELS.customActionsStop, runId),
+    onOutput: (callback) =>
+      subscribeIpcEvent<RunOutputEvent>(IPC_CHANNELS.customActionsOutput, callback, isRunOutputEvent),
   },
   browserProfiles: {
     list: async () => ipcRenderer.invoke(IPC_CHANNELS.browserProfilesList),

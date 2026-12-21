@@ -122,13 +122,32 @@ export interface ScheduledTaskInput {
 }
 
 export interface RunCustomActionInput {
+  /** Made by the window; tags the output events and names the run for stop. */
+  runId: string;
   actionName: string;
   args: Record<string, string>;
+  /** Passes --verbose to the action runner. */
+  verbose?: boolean;
 }
 
+export type RunCustomActionStatus = "success" | "failed" | "stopped";
+
+/** Output arrives through output events, so the result only says how the run ended. */
 export interface RunCustomActionResult {
-  stdout: string;
-  stderr: string;
+  status: RunCustomActionStatus;
+  exitCode: number | null;
+}
+
+export type RunOutputStream = "stdout" | "stderr";
+
+export interface RunOutputChunk {
+  stream: RunOutputStream;
+  text: string;
+}
+
+export interface RunOutputEvent {
+  runId: string;
+  chunks: RunOutputChunk[];
 }
 
 export interface StepPathSegment {
@@ -180,6 +199,8 @@ export interface AppApi {
   };
   customActions: {
     run: (input: RunCustomActionInput) => Promise<RunCustomActionResult>;
+    stop: (runId: string) => Promise<boolean>;
+    onOutput: (callback: (event: RunOutputEvent) => void) => () => void;
   };
   browserProfiles: {
     list: () => Promise<string[]>;

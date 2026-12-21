@@ -1,0 +1,41 @@
+.run-output-verbose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--color-text-label);
+}
+
+.run-output {
+  margin-top: 10px;
+  max-height: min(420px, 50vh);
+  min-height: 120px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-subtle);
+  padding: 8px;
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-text-primary);
+}
+
+.run-output-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.run-output-line-stderr {
+  color: var(--color-text-error);
+}
+
+.run-output-note {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.info-banner.run-output-stopped {
+  margin: 10px 0 0;
+  white-space: pre-wrap;
+}

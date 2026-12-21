@@ -83,12 +83,20 @@ export function CustomActionsTab({ config, onSave, searchQuery }: Props): JSX.El
       {runModal.runActionName ? (
         <RunActionModal
           closeRunModal={runModal.closeRunModal}
+          hasRunStarted={runModal.hasRunStarted}
           isRunningAction={runModal.isRunningAction}
+          isStopping={runModal.isStopping}
+          outputLines={runModal.outputLines}
           runAction={runModal.runAction}
           runActionFeedback={runModal.runActionFeedback}
           runActionName={runModal.runActionName}
           runArgsDraft={runModal.runArgsDraft}
           setRunArgsDraft={runModal.setRunArgsDraft}
+          setVerbose={runModal.setVerbose}
+          stopAction={runModal.stopAction}
+          stopErrorMessage={runModal.stopErrorMessage}
+          trimmedLineCount={runModal.trimmedLineCount}
+          verbose={runModal.verbose}
         />
       ) : null}
 
