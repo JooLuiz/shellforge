@@ -102,6 +102,42 @@ export const enDictionary: AppTranslationDictionary = {
     toggleFailed: "Failed to update the scheduled task. Check the task name and try again.",
     toggleRegistrationFailed:
       "The Windows scheduled task was not registered. Rename the task to use ASCII characters only and try again.",
+    registration: {
+      notRegistered: "Not registered",
+      notRegisteredHint:
+        "This task is not in Windows Task Scheduler, so it doesn't run. Turn it on to register it.",
+      disabled: "Disabled in Task Scheduler",
+      disabledHint:
+        "The task is registered but turned off in Windows Task Scheduler, so it doesn't run. Turn it off and on again here to register it enabled.",
+      unknown: "Status unknown",
+      unknownHint: "ShellForge couldn't check this task in Windows Task Scheduler.",
+    },
+    registryError:
+      "Couldn't read Windows Task Scheduler, so registration states are unknown. Use Refresh to try again.",
+    refresh: "Refresh",
+    refreshing: "Refreshing...",
+    unregisterOnDelete: {
+      label: "Also remove it from Windows Task Scheduler",
+      keepWarning:
+        "If you only delete the script, the Windows task keeps running and is listed under Windows tasks without a ShellForge script.",
+      adminRequired:
+        "Run ShellForge as administrator to remove it from Task Scheduler. Deleting only the script leaves the Windows task running.",
+      unknownStatus:
+        "Couldn't check Task Scheduler. If this task is registered there, it will be removed too.",
+    },
+    leftovers: {
+      title: "Windows tasks without a ShellForge script",
+      description:
+        "These tasks were registered by a ShellForge setup script that no longer exists. They still run on their schedule.",
+      state: "State: {state}",
+      command: "Command:",
+      remove: "Remove from Task Scheduler",
+      adminRequired: "Run ShellForge as administrator to remove these tasks.",
+    },
+    unregisterAdminRequired:
+      "Administrator privileges are required to remove Windows scheduled tasks. Restart ShellForge as administrator.",
+    unregisterStillRegistered:
+      "The task is still registered in Windows Task Scheduler. Check that ShellForge runs as administrator and try again.",
   },
   deleteConfirm: {
     cancel: "Cancel",
@@ -114,6 +150,13 @@ export const enDictionary: AppTranslationDictionary = {
     scheduledTask: {
       title: "Delete scheduled task {itemName}?",
       description: "This permanently removes the scheduled task file. This cannot be undone.",
+    },
+    leftoverScheduledTask: {
+      title: "Remove Windows task {itemName}?",
+      description:
+        "This unregisters the task from Windows Task Scheduler, so it stops running. This cannot be undone.",
+      confirm: "Remove",
+      deleting: "Removing...",
     },
   },
 };

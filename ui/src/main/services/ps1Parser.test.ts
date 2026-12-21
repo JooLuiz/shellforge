@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { parseScheduledTaskContent } from "./ps1Parser";
+import { parseScheduledTaskContent, readTaskNameFromContent } from "./ps1Parser";
+
+describe("readTaskNameFromContent", () => {
+  it("reads the task name even when the rest of the script is broken", () => {
+    const content = ["# broken", '$TaskName = "Broken Task"', ""].join("\r\n");
+
+    expect(readTaskNameFromContent(content)).toBe("Broken Task");
+    expect(() => parseScheduledTaskContent("x.ps1", content)).toThrow();
+  });
+
+  it("returns undefined without a $TaskName assignment", () => {
+    expect(readTaskNameFromContent("# nothing here")).toBeUndefined();
+  });
+});
 
 describe("parseScheduledTaskContent", () => {
   it("parses scheduled task script fields", () => {

@@ -66,6 +66,16 @@ export interface ScheduledTaskCommandMetadata {
   actionArgs?: Record<string, string>;
 }
 
+/**
+ * State of a script's task in Windows Task Scheduler (root folder only):
+ * registered and enabled, registered but disabled there, not registered, or unknown (lookup failed).
+ */
+export type ScheduledTaskRegistrationStatus =
+  | "registered"
+  | "disabled"
+  | "notRegistered"
+  | "unknown";
+
 export interface ScheduledTaskRecord {
   fileName: string;
   actionName: string;
@@ -73,9 +83,33 @@ export interface ScheduledTaskRecord {
   weekdays: string[];
   command: string;
   commandMetadata?: ScheduledTaskCommandMetadata;
+  /** True when the task is registered in Task Scheduler (enabled or disabled there). */
   isEnabled: boolean;
+  registrationStatus: ScheduledTaskRegistrationStatus;
+  /** For a script that failed to parse: its `$TaskName`, when that line could still be read. */
+  taskName?: string;
   parseError?: string;
   actionNameError?: string;
+}
+
+/** A task created by a ShellForge setup script that no script in scheduled-tasks/ refers to. */
+export interface LeftoverScheduledTask {
+  taskName: string;
+  /** Task Scheduler state, e.g. "Ready", "Disabled", "Running". */
+  state: string;
+  command: string;
+}
+
+export interface ScheduledTasksOverview {
+  tasks: ScheduledTaskRecord[];
+  leftoverTasks: LeftoverScheduledTask[];
+  /** Set when Task Scheduler could not be read; statuses are then "unknown". */
+  registryError?: string;
+}
+
+export interface DeleteScheduledTaskOptions {
+  /** Also remove the task from Windows Task Scheduler before deleting the script. */
+  unregister: boolean;
 }
 
 export interface ScheduledTaskInput {
@@ -137,9 +171,10 @@ export interface AppApi {
     openFolder: () => Promise<void>;
   };
   scheduledTasks: {
-    list: () => Promise<ScheduledTaskRecord[]>;
+    list: () => Promise<ScheduledTasksOverview>;
     save: (input: ScheduledTaskInput) => Promise<string>;
-    delete: (fileName: string) => Promise<void>;
+    delete: (fileName: string, options?: DeleteScheduledTaskOptions) => Promise<void>;
+    removeLeftover: (taskName: string) => Promise<void>;
     toggle: (fileName: string, isEnabled: boolean) => Promise<void>;
     getPrivileges: () => Promise<ScheduledTaskPrivilegesStatus>;
   };

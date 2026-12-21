@@ -1,0 +1,116 @@
+.scheduled-tasks-status-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 0 22px;
+}
+
+.scheduled-tasks-registry-error {
+  flex: 1;
+  margin-top: 0;
+}
+
+.scheduled-tasks-registry-error p {
+  margin: 0 0 4px;
+}
+
+.scheduled-tasks-registry-error code {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.scheduled-tasks-refresh {
+  flex-shrink: 0;
+}
+
+.scheduled-task-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 999px;
+  font-size: 0.85em;
+  white-space: nowrap;
+  cursor: help;
+  color: var(--color-text-status);
+  background: var(--color-bg-subtle);
+}
+
+.scheduled-task-status-badge--disabled,
+.scheduled-task-status-badge--unknown {
+  border-color: var(--color-border-warning);
+  background: var(--color-bg-warning);
+  color: var(--color-text-on-warning);
+}
+
+.scheduled-task-delete-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.scheduled-task-delete-option {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.scheduled-task-delete-option input {
+  width: auto;
+}
+
+.scheduled-task-delete-options .warning-box {
+  margin-top: 0;
+}
+
+.scheduled-task-delete-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.scheduled-leftovers {
+  margin: 16px 22px 0;
+  padding-top: 12px;
+  border-top: 2px dashed var(--color-border-dashed);
+}
+
+.scheduled-leftovers-title {
+  margin: 0 0 4px;
+  color: var(--color-text-label);
+}
+
+.scheduled-leftovers-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scheduled-leftover-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-warning);
+  border-radius: 6px;
+  background: var(--color-bg-warning-subtle);
+}
+
+.scheduled-leftover-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.scheduled-leftover-info code {
+  word-break: break-word;
+}
+
+.scheduled-leftover-name {
+  color: var(--color-text-heading-soft);
+}

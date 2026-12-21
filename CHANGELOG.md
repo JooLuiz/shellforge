@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Scheduled Tasks tab: each row shows its Windows Task Scheduler state when the task won't run: **Not registered**, **Disabled in Task Scheduler** or **Status unknown**. When Task Scheduler can't be read, a warning with the error appears above the list and the toggles are locked (before, every task just showed as off). A **Refresh** button reloads the list.
+- Deleting a scheduled task that is registered in Task Scheduler now asks whether to also remove it there (checked by default; needs administrator rights). The script is deleted only after the Windows task is confirmed gone; if removal fails, the script is kept.
+- **Windows tasks without a ShellForge script**: the Scheduled Tasks tab lists tasks that a ShellForge setup script registered but that no script in `scheduled-tasks/` refers to anymore (for example, left behind when a script was deleted or renamed). They keep running on their schedule; **Remove from Task Scheduler** unregisters one after a confirmation (administrator rights required). Only tasks in the Task Scheduler root folder that run `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". '<profile>'; <command>"` are listed, and the app checks the task again before removing it.
 - `{{date.*}}` placeholders: `{{date.now}}` (UTC ISO, e.g. `2026-12-20T14:03:05.123Z`), `{{date.localNow}}` (local ISO with the UTC offset, e.g. `2026-12-20T11:03:05.123-03:00`), `{{date.today}}` (local `YYYY-MM-DD`), `{{date.time}}` (local `HH:mm:ss`) and `{{date.timestamp}}` (milliseconds since 1970; a number when it is the whole field). The clock is read once per step, so all date values in a step (and all conditions of one `ifElse`) match and a retried step keeps the value of its first attempt (for `invokeAction`, that covers its `args`; the child action's steps read the clock again on each attempt). Local values use the machine's time zone (`TZ` overrides it). An unknown key or a `??` default on a date placeholder is reported when the config is validated; `transform` expressions reject `{{date.*}}` like other templates (use `Date` there). The custom action editor checks date placeholders too and accepts `{{date.*}}` as the `ifElse` compare value.
 - WSL paths in the path steps (`createDir`, `listPaths`, `copyPath`, `deletePath`), `readFile`, `writeFile`, `apiRequest` `saveTo`/`saveToDir` and `ifElse` `fileExists`/`dirExists`. On Windows, a step that opts in with `wsl: true` (or a `wslDistro`) handles paths starting with a single `/` (e.g. `/home/me/repos`) inside WSL through `wsl.exe`, so Linux files keep their permissions and links and nothing goes through the `\\wsl.localhost` file share. `\\wsl.localhost\<distro>\...` / `\\wsl$\<distro>\...` paths always run inside WSL (the only WSL form in `ifElse`, which has no `wsl` option). Without the opt-in, `/foo` still means `C:\foo`. Results and logs use the form you wrote. On an opted-in step, `/mnt/<drive>/...` paths are treated as the Windows path (`/mnt/c/x` is `C:\x`) with the Windows rules. Each WSL step takes about half a second to a second to start `wsl.exe`.
   - `copyPath` copies within one WSL distro with `tar` (`exclude` still matches names case-insensitively at any depth; links are kept as links; timestamps and permissions are kept; names starting with `-` are copied as plain files, never read as `tar` options). Copying between Windows and WSL paths, or between two distros, is refused (at load time for literal paths).
@@ -23,10 +26,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Scheduled task registration is matched only in the Task Scheduler root folder (where the setup scripts register tasks), ignoring case like Task Scheduler does. A task with the same name in another folder no longer turns the toggle on.
+- A task that is disabled inside Task Scheduler still shows its toggle on (it is registered), with a **Disabled in Task Scheduler** label.
 - `{{date.<name>}}` in step fields is now a placeholder. Text that used it literally (e.g. a Handlebars template in a request body) is now filled in, or rejected at validation for an unknown key or a `??` default. There is no escape syntax (as with `{{context.*}}`/`{{env.*}}`); to send such text literally, load it with `readFile` or build it in `transform` (e.g. `'{' + '{date.now}}'`).
 - On Windows, `\\wsl.localhost\...` and `\\wsl$\...` paths in the steps above now run inside WSL instead of going through the Windows file share.
 - `copyPath` `exclude` entries can't contain control characters (e.g. a newline).
 - `ifElse` conditions are evaluated one leaf at a time with `await` (needed for WSL path checks); `and`/`or` still stop at the first deciding condition.
+
+### Fixed
+
+- Turning a scheduled task off now checks that the task really left Task Scheduler. The generated script reports success even when `Unregister-ScheduledTask` fails (for example, without administrator rights), so the toggle used to show off while the task kept running.
+- Editing a scheduled task while Task Scheduler can't be read now reports an error and saves nothing, instead of saving the script and silently leaving the registered task with the old settings.
+- Task names with non-ASCII characters are read correctly from Task Scheduler (the lookup now uses UTF-8 output).
+- One task that Task Scheduler can't read no longer hides the status of every task.
+- Renaming a registered task now checks that the old Windows task was removed. If the rename fails, only the old script is kept instead of leaving both scripts.
+- When a removal worked but Task Scheduler can't be read to confirm it, turning a task off or deleting it no longer reports a failure.
+- Deleting a task while Task Scheduler can't be read still offers to remove its Windows task.
+- Removing a leftover task matches its name exactly, so names with `[`, `]`, `*` or `?` can't remove a different task.
+- PowerShell errors shown in the app no longer include raw CLIXML.
 
 ## [1.2.1] - 2026-12-20
 

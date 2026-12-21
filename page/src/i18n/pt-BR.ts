@@ -103,7 +103,7 @@ export const ptBR: TranslationDictionary = {
       "Crie e edite fluxos no canvas React Flow. O painel de detalhes edita campos com dicas e interpolação. Defina browserProfile por ação, valide fluxos, execute pela UI e exponha na CLI com availableOnCLI.",
     scheduledTitle: "Aba Tarefas agendadas",
     scheduledBody:
-      "Crie agendamentos com nome, comando (alias de ação), horários e dias da semana. Ativar registra a tarefa no Windows; desativar executa o script com -Remove.",
+      "Crie agendamentos com nome, comando (alias de ação), horários e dias da semana. Ativar registra a tarefa no Windows; desativar executa o script com -Remove. As linhas indicam tarefas não registradas ou desativadas no Agendador de Tarefas, excluir uma tarefa também pode removê-la do Agendador de Tarefas, e tarefas do Windows deixadas por scripts excluídos são listadas para você removê-las.",
     footerNote: "O rodapé inclui alternância de tema e links externos. Modais de edição salvam automaticamente após 10 segundos sem alterações.",
   },
   actionSteps: ptBRActionSteps,

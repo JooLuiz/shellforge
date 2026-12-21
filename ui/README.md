@@ -32,7 +32,10 @@ This folder contains the ShellForge Electron desktop manager for:
 - Scheduled task parser accepts both `$triggerTimes = @(...)` and legacy `$triggerTime = "HH:mm"` formats.
 - Scheduled task row toggles execute the corresponding `scheduled-tasks/*.ps1` script:
   - toggle ON: runs the script to register/update the Windows scheduled task
-  - toggle OFF: runs the same script with `-Remove`
+  - toggle OFF: runs the same script with `-Remove`, then checks Task Scheduler (the script reports success even when `Unregister-ScheduledTask` fails)
+- Registration state comes from one `Get-ScheduledTask` lookup per list load (`scheduledTaskRegistry.ts`, UTF-8 JSON output). Only tasks in the root folder (`\`) count, matched case-insensitively by `$TaskName`. Rows show **Not registered**, **Disabled in Task Scheduler** or **Status unknown** (lookup failed: warning above the list, toggles locked). The toggle stays ON for a task that is disabled in Task Scheduler. **Refresh** reloads the list.
+- Deleting a registered task asks whether to also remove it from Task Scheduler (checked by default, disabled without administrator rights). With the option, the script runs with `-Remove`, the removal is checked, and only then is the `.ps1` deleted; on failure the script is kept.
+- **Windows tasks without a ShellForge script** (`scheduledTaskLeftovers.ts`): root-folder tasks whose action is `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". '<profile>'; <command>"` and whose name no script uses (scripts that fail to parse still protect their `$TaskName`). **Remove from Task Scheduler** re-checks the task in the main process before unregistering it (the name is passed through an environment variable), so the renderer can't remove other tasks.
 
 ## Tech stack
 
@@ -43,7 +46,7 @@ This folder contains the ShellForge Electron desktop manager for:
 ## Renderer styles
 
 - The renderer stylesheet entrypoint is `src/renderer/styles/index.css`.
-- Styles are organized by domain under `src/renderer/styles/` (`themes`, `base`, `layout`, `components`, `custom-actions`, `scheduled`, `editors`, `responsive`) and imported in a fixed order to preserve cascade behavior.
+- Styles are organized by domain under `src/renderer/styles/` (`themes`, `base`, `layout`, `components`, `custom-actions`, `scheduled`, `scheduled-status`, `editors`, `responsive`) and imported in a fixed order to preserve cascade behavior.
 
 ## Run locally
 

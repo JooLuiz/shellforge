@@ -1,9 +1,14 @@
-import type { ActionConfig, CustomActionUiConfig, ScheduledTaskRecord } from "../../../shared/types";
+import type {
+  ActionConfig,
+  CustomActionUiConfig,
+  ScheduledTaskInput,
+  ScheduledTasksOverview,
+} from "../../../shared/types";
 
 export interface ScheduledTasksTabProps {
   actionRunner: Record<string, ActionConfig>;
   customActions: Record<string, CustomActionUiConfig>;
-  scheduledTasks: ScheduledTaskRecord[];
+  scheduledTasksOverview: ScheduledTasksOverview;
   refreshScheduledTasks: () => Promise<void>;
   isLoadingScheduledTasks: boolean;
   scheduledTasksLoadError: string | null;

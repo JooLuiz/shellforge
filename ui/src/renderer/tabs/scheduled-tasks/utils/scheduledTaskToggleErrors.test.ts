@@ -7,6 +7,7 @@ describe("mapScheduledTaskToggleErrorMessage", () => {
     invalidActionNameMessage: "invalid name",
     toggleFailedMessage: "toggle failed",
     toggleRegistrationFailedMessage: "registration failed",
+    stillRegisteredMessage: "still registered",
   };
 
   it("maps administrator errors", () => {
@@ -22,6 +23,15 @@ describe("mapScheduledTaskToggleErrorMessage", () => {
         messages,
       ),
     ).toBe("invalid name");
+  });
+
+  it("maps still-registered errors after turning a task off", () => {
+    expect(
+      mapScheduledTaskToggleErrorMessage(
+        "The Windows scheduled task is still registered after trying to remove it.",
+        messages,
+      ),
+    ).toBe("still registered");
   });
 
   it("maps registration verification errors", () => {

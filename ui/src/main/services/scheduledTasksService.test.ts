@@ -1,13 +1,19 @@
-import { execFile, execFileSync, type ChildProcess } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ScheduledTaskInput } from "../../shared/types";
+import {
+  buildTaskRecord,
+  failedResponse,
+  mockExecFileResponses,
+  otherTask,
+  registryResponse,
+  shellForgeTask,
+} from "../../test/scheduledTaskFixtures";
 import { listScheduledTaskRecords, parseScheduledTaskContent } from "./ps1Parser";
 import { getRepoPaths } from "./repoPaths";
 import {
   buildScheduledTaskCommandArgs,
   listScheduledTasks,
-  saveScheduledTask,
   toggleScheduledTask,
 } from "./scheduledTasksService";
 
@@ -25,7 +31,8 @@ vi.mock("node:fs", () => ({
   },
 }));
 
-vi.mock("./ps1Parser", () => ({
+vi.mock("./ps1Parser", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ps1Parser")>()),
   listScheduledTaskRecords: vi.fn(),
   parseScheduledTaskContent: vi.fn(),
 }));
@@ -37,305 +44,255 @@ vi.mock("./repoPaths", () => ({
 vi.mock("./configService", () => ({
   readConfig: vi.fn(() => ({
     actionRunner: {},
-    ui: {
-      predefinedCommands: {},
-      customActions: {},
-    },
+    ui: { predefinedCommands: {}, customActions: {} },
   })),
 }));
 
-const BASE_TASK_INPUT: ScheduledTaskInput = {
-  actionName: "BaterPonto",
-  triggerTimes: ["08:00"],
-  weekdays: ["Monday"],
-  command: "bater-ponto",
-};
-
 const SUCCESS_OUTPUT = "[SUCCESS] - Scheduled task 'BaterPonto' created successfully!\r\n";
+const SCRIPT = "setup-bater-ponto-task.ps1";
 
-describe("scheduledTasksService", () => {
+describe("scheduledTasksService: list and toggle", () => {
   const execFileMock = vi.mocked(execFile);
   const execFileSyncMock = vi.mocked(execFileSync);
-  const existsSyncMock = vi.mocked(fs.existsSync);
-  const readFileSyncMock = vi.mocked(fs.readFileSync);
-  const writeFileSyncMock = vi.mocked(fs.writeFileSync);
-  const unlinkSyncMock = vi.mocked(fs.unlinkSync);
   const listScheduledTaskRecordsMock = vi.mocked(listScheduledTaskRecords);
-  const parseScheduledTaskContentMock = vi.mocked(parseScheduledTaskContent);
-  const getRepoPathsMock = vi.mocked(getRepoPaths);
-
-  function mockExecFileSuccess(output: string): void {
-    execFileMock.mockImplementation((_file, _args, optionsOrCallback, maybeCallback) => {
-      const callback =
-        typeof optionsOrCallback === "function" ? optionsOrCallback : maybeCallback;
-      callback?.(null, output, "");
-      return {} as ChildProcess;
-    });
-  }
-
-  function mockExecFileFailure(message: string): void {
-    execFileMock.mockImplementation((_file, _args, optionsOrCallback, maybeCallback) => {
-      const callback =
-        typeof optionsOrCallback === "function" ? optionsOrCallback : maybeCallback;
-      callback?.(new Error(message), "", "");
-      return {} as ChildProcess;
-    });
-  }
 
   beforeEach(() => {
     vi.clearAllMocks();
-    getRepoPathsMock.mockReturnValue({
+    vi.mocked(getRepoPaths).mockReturnValue({
       userDataRoot: "C:\\repo",
       runtimeRoot: "C:\\runtime",
       configPath: "C:\\repo\\config\\config.json",
       scheduledTasksDir: "C:\\repo\\scheduled-tasks",
     });
-    existsSyncMock.mockReturnValue(true);
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    vi.mocked(fs.readFileSync).mockReturnValue('$TaskName = "BaterPonto"');
     execFileSyncMock.mockImplementation(() => SUCCESS_OUTPUT);
-    readFileSyncMock.mockReturnValue("$TaskName = \"BaterPonto\"");
-    parseScheduledTaskContentMock.mockReturnValue({
-      fileName: "setup-bater-ponto-task.ps1",
-      actionName: "BaterPonto",
-      triggerTimes: ["08:00"],
-      weekdays: ["Monday"],
-      command: "bater-ponto",
-      isEnabled: false,
-    });
+    vi.mocked(parseScheduledTaskContent).mockReturnValue(buildTaskRecord());
   });
 
   it("builds PowerShell args for both enable and disable flows", () => {
-    const enableArgs = buildScheduledTaskCommandArgs("C:\\repo\\scheduled-tasks\\setup-x.ps1", true);
-    const disableArgs = buildScheduledTaskCommandArgs("C:\\repo\\scheduled-tasks\\setup-x.ps1", false);
-
-    expect(enableArgs).toEqual([
-      "-NoProfile",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      "C:\\repo\\scheduled-tasks\\setup-x.ps1",
+    const scriptPath = "C:\\repo\\scheduled-tasks\\setup-x.ps1";
+    expect(buildScheduledTaskCommandArgs(scriptPath, true)).toEqual([
+      "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath,
     ]);
-    expect(disableArgs).toEqual([
-      "-NoProfile",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      "C:\\repo\\scheduled-tasks\\setup-x.ps1",
-      "-Remove",
+    expect(buildScheduledTaskCommandArgs(scriptPath, false)).toEqual([
+      "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath, "-Remove",
     ]);
   });
 
-  it("merges parsed task files with current OS scheduled task state", async () => {
-    listScheduledTaskRecordsMock.mockReturnValue([
-      {
-        fileName: "setup-bater-ponto-task.ps1",
-        actionName: "BaterPonto",
-        triggerTimes: ["08:00"],
-        weekdays: ["Monday"],
-        command: "bater-ponto",
-        isEnabled: false,
-      },
-      {
-        fileName: "setup-outro-task.ps1",
-        actionName: "Outro",
-        triggerTimes: ["10:00"],
-        weekdays: ["Tuesday"],
-        command: "outro",
-        isEnabled: false,
-      },
-    ]);
-    mockExecFileSuccess("BaterPonto\r\nSomeOtherTask\r\n");
+  describe("listScheduledTasks", () => {
+    it("reports registered, disabled and not registered tasks", async () => {
+      listScheduledTaskRecordsMock.mockReturnValue([
+        buildTaskRecord(),
+        buildTaskRecord({ fileName: "setup-outro-task.ps1", actionName: "Outro" }),
+        buildTaskRecord({ fileName: "setup-parado-task.ps1", actionName: "Parado" }),
+      ]);
+      mockExecFileResponses(
+        execFileMock,
+        registryResponse([
+          shellForgeTask("BaterPonto"),
+          shellForgeTask("Parado", "parado", { state: "Disabled" }),
+          otherTask("SomeOtherTask"),
+        ]),
+      );
 
-    const records = await listScheduledTasks();
+      const overview = await listScheduledTasks();
 
-    expect(records).toHaveLength(2);
-    expect(records[0].isEnabled).toBe(true);
-    expect(records[1].isEnabled).toBe(false);
-  });
-
-  it("falls back to disabled status when task listing command fails", async () => {
-    listScheduledTaskRecordsMock.mockReturnValue([
-      {
-        fileName: "setup-bater-ponto-task.ps1",
-        actionName: "BaterPonto",
-        triggerTimes: ["08:00"],
-        weekdays: ["Monday"],
-        command: "bater-ponto",
-        isEnabled: false,
-      },
-    ]);
-    mockExecFileFailure("Access denied");
-
-    const records = await listScheduledTasks();
-
-    expect(records).toHaveLength(1);
-    expect(records[0].isEnabled).toBe(false);
-  });
-
-  it("throws descriptive errors when toggling fails", async () => {
-    execFileSyncMock.mockImplementation(() => {
-      throw new Error("Access denied");
+      expect(overview.tasks.map((task) => [task.registrationStatus, task.isEnabled])).toEqual([
+        ["registered", true],
+        ["notRegistered", false],
+        ["disabled", true],
+      ]);
+      expect(overview.leftoverTasks).toEqual([]);
+      expect(overview.registryError).toBeUndefined();
     });
 
-    await expect(toggleScheduledTask("setup-bater-ponto-task.ps1", false)).rejects.toThrow(
-      'Failed to disable scheduled task from "setup-bater-ponto-task.ps1". Access denied',
-    );
+    it("matches names case-insensitively and only in the root folder", async () => {
+      listScheduledTaskRecordsMock.mockReturnValue([
+        buildTaskRecord(),
+        buildTaskRecord({ fileName: "setup-outro-task.ps1", actionName: "Outro" }),
+      ]);
+      mockExecFileResponses(
+        execFileMock,
+        registryResponse([
+          shellForgeTask("baterponto"),
+          shellForgeTask("Outro", "outro", { path: "\\Other\\" }),
+        ]),
+      );
+
+      const overview = await listScheduledTasks();
+
+      expect(overview.tasks.map((task) => task.registrationStatus)).toEqual([
+        "registered",
+        "notRegistered",
+      ]);
+    });
+
+    it("marks every status unknown and reports the error when Task Scheduler can't be read", async () => {
+      listScheduledTaskRecordsMock.mockReturnValue([buildTaskRecord()]);
+      mockExecFileResponses(execFileMock, failedResponse("Command failed", "Get-ScheduledTask : boom"));
+
+      const overview = await listScheduledTasks();
+
+      expect(overview.tasks[0]).toMatchObject({ registrationStatus: "unknown", isEnabled: false });
+      expect(overview.leftoverTasks).toEqual([]);
+      expect(overview.registryError).toBe(
+        "Could not read Windows Task Scheduler. Get-ScheduledTask : boom",
+      );
+    });
+
+    it("lists ShellForge-created tasks that no script refers to", async () => {
+      listScheduledTaskRecordsMock.mockReturnValue([buildTaskRecord()]);
+      mockExecFileResponses(
+        execFileMock,
+        registryResponse([
+          shellForgeTask("BaterPonto"),
+          shellForgeTask("LanÃ§ar Horas", "restart"),
+          otherTask("LvfCleanup", { path: "\\", execute: "powershell.exe" }),
+        ]),
+      );
+
+      const overview = await listScheduledTasks();
+
+      expect(overview.leftoverTasks).toEqual([
+        { taskName: "LanÃ§ar Horas", state: "Ready", command: "restart" },
+      ]);
+    });
+
+    it("uses the task name of scripts that failed to parse", async () => {
+      listScheduledTaskRecordsMock.mockReturnValue([
+        buildTaskRecord({
+          fileName: "setup-broken-task.ps1",
+          actionName: "setup-broken-task.ps1",
+          taskName: "Broken",
+          parseError: "Missing \"$actionArguments\" line",
+        }),
+        buildTaskRecord({
+          fileName: "setup-empty-task.ps1",
+          actionName: "setup-empty-task.ps1",
+          parseError: "Missing \"$TaskName\" assignment",
+        }),
+      ]);
+      mockExecFileResponses(execFileMock, registryResponse([shellForgeTask("Broken", "broken")]));
+
+      const overview = await listScheduledTasks();
+
+      expect(overview.tasks.map((task) => task.registrationStatus)).toEqual(["registered", "unknown"]);
+      expect(overview.tasks[0].actionNameError).toBeUndefined();
+      expect(overview.leftoverTasks).toEqual([]);
+    });
+
+    it("attaches actionNameError for invalid stored task names", async () => {
+      listScheduledTaskRecordsMock.mockReturnValue([
+        buildTaskRecord({ fileName: "setup-lancar-horas-task.ps1", actionName: "Lançar Horas" }),
+      ]);
+      mockExecFileResponses(execFileMock, registryResponse([]));
+
+      const overview = await listScheduledTasks();
+
+      expect(overview.tasks[0]?.actionNameError).toContain("ASCII letters");
+    });
   });
 
-  it("throws an administrator error when the script reports missing elevation with exit code 0", async () => {
-    execFileSyncMock.mockReturnValue(
-      "[ERROR] - This script must be run as Administrator. Right-click PowerShell and select 'Run as administrator'.\r\n",
-    );
+  describe("toggleScheduledTask", () => {
+    it("throws descriptive errors when the script fails", async () => {
+      execFileSyncMock.mockImplementation(() => {
+        throw new Error("Access denied");
+      });
 
-    await expect(toggleScheduledTask("setup-bater-ponto-task.ps1", true)).rejects.toThrow(
-      "Administrator privileges are required to enable or disable Windows scheduled tasks.",
-    );
-  });
+      await expect(toggleScheduledTask(SCRIPT, false)).rejects.toThrow(
+        'Failed to disable scheduled task from "setup-bater-ponto-task.ps1". Access denied',
+      );
+    });
 
-  it("throws an administrator error when the script exits non-zero for missing elevation", async () => {
-    const adminError = Object.assign(new Error("Command failed"), {
-      stdout:
+    it("throws an administrator error when the script reports missing elevation with exit code 0", async () => {
+      execFileSyncMock.mockReturnValue(
         "[ERROR] - This script must be run as Administrator. Right-click PowerShell and select 'Run as administrator'.\r\n",
-      stderr: "",
-    });
-    execFileSyncMock.mockImplementation(() => {
-      throw adminError;
-    });
+      );
 
-    await expect(toggleScheduledTask("setup-bater-ponto-task.ps1", true)).rejects.toThrow(
-      "Administrator privileges are required to enable or disable Windows scheduled tasks.",
-    );
-  });
-
-  it("throws when enabling without a success marker in script output", async () => {
-    execFileSyncMock.mockReturnValue("[INFO] - nothing happened\r\n");
-
-    await expect(toggleScheduledTask("setup-bater-ponto-task.ps1", true)).rejects.toThrow(
-      "The Windows scheduled task was not registered.",
-    );
-  });
-
-  it("throws when the OS task list does not contain the action after enabling", async () => {
-    execFileSyncMock.mockReturnValue(SUCCESS_OUTPUT);
-    mockExecFileSuccess("SomeOtherTask\r\n");
-
-    await expect(toggleScheduledTask("setup-bater-ponto-task.ps1", true)).rejects.toThrow(
-      "The Windows scheduled task was not registered.",
-    );
-  });
-
-  it("rejects invalid action names when saving", async () => {
-    await expect(
-      saveScheduledTask({
-        ...BASE_TASK_INPUT,
-        actionName: "Lançar Horas",
-      }),
-    ).rejects.toThrow("Task name must use only ASCII letters");
-  });
-
-  it("attaches actionNameError for invalid stored task names", async () => {
-    listScheduledTaskRecordsMock.mockReturnValue([
-      {
-        fileName: "setup-lancar-horas-task.ps1",
-        actionName: "Lançar Horas",
-        triggerTimes: ["08:00"],
-        weekdays: ["Monday"],
-        command: "lancar-horas",
-        isEnabled: false,
-      },
-    ]);
-    mockExecFileSuccess("");
-
-    const records = await listScheduledTasks();
-
-    expect(records[0]?.actionNameError).toContain("ASCII letters");
-  });
-
-  it("re-registers the OS task when saving an enabled task", async () => {
-    mockExecFileSuccess("BaterPonto\r\n");
-
-    const fileName = await saveScheduledTask({
-      ...BASE_TASK_INPUT,
-      originalFileName: "setup-bater-ponto-task.ps1",
-      triggerTimes: ["09:00"],
+      await expect(toggleScheduledTask(SCRIPT, true)).rejects.toThrow(
+        "Administrator privileges are required to enable or disable Windows scheduled tasks.",
+      );
     });
 
-    expect(fileName).toBe("setup-bater-ponto-task.ps1");
-    expect(writeFileSyncMock).toHaveBeenCalledTimes(1);
-    expect(execFileSyncMock).toHaveBeenCalledTimes(1);
-    expect(execFileSyncMock).toHaveBeenCalledWith(
-      "powershell",
-      buildScheduledTaskCommandArgs("C:\\repo\\scheduled-tasks\\setup-bater-ponto-task.ps1", true),
-      expect.objectContaining({ encoding: "utf8", stdio: "pipe" }),
-    );
-  });
+    it("throws an administrator error when the script exits non-zero for missing elevation", async () => {
+      execFileSyncMock.mockImplementation(() => {
+        throw Object.assign(new Error("Command failed"), {
+          stdout: "[ERROR] - This script must be run as Administrator.\r\n",
+          stderr: "",
+        });
+      });
 
-  it("verifies OS registration after enabling during toggle", async () => {
-    mockExecFileSuccess("BaterPonto\r\n");
-
-    await expect(toggleScheduledTask("setup-bater-ponto-task.ps1", true)).resolves.toBeUndefined();
-  });
-
-  it("writes the script only when the OS task is not registered", async () => {
-    mockExecFileSuccess("SomeOtherTask\r\n");
-
-    const fileName = await saveScheduledTask({
-      ...BASE_TASK_INPUT,
-      originalFileName: "setup-bater-ponto-task.ps1",
+      await expect(toggleScheduledTask(SCRIPT, true)).rejects.toThrow(
+        "Administrator privileges are required to enable or disable Windows scheduled tasks.",
+      );
     });
 
-    expect(fileName).toBe("setup-bater-ponto-task.ps1");
-    expect(writeFileSyncMock).toHaveBeenCalledTimes(1);
-    expect(execFileSyncMock).not.toHaveBeenCalled();
-  });
+    it("throws when enabling without a success marker in script output", async () => {
+      execFileSyncMock.mockReturnValue("[INFO] - nothing happened\r\n");
 
-  it("removes the old OS task and registers the renamed task when it was enabled", async () => {
-    mockExecFileSuccess("OldAction\r\n");
-    readFileSyncMock.mockReturnValue("$TaskName = \"OldAction\"");
-    parseScheduledTaskContentMock.mockReturnValue({
-      fileName: "setup-old-action-task.ps1",
-      actionName: "OldAction",
-      triggerTimes: ["08:00"],
-      weekdays: ["Monday"],
-      command: "old-command",
-      isEnabled: false,
+      await expect(toggleScheduledTask(SCRIPT, true)).rejects.toThrow(
+        "The Windows scheduled task was not registered.",
+      );
     });
 
-    const fileName = await saveScheduledTask({
-      ...BASE_TASK_INPUT,
-      actionName: "NewAction",
-      originalFileName: "setup-old-action-task.ps1",
+    it("throws when Task Scheduler does not list the task after enabling", async () => {
+      mockExecFileResponses(execFileMock, registryResponse([otherTask("SomeOtherTask")]));
+
+      await expect(toggleScheduledTask(SCRIPT, true)).rejects.toThrow(
+        "The Windows scheduled task was not registered.",
+      );
     });
 
-    expect(fileName).toBe("setup-new-action-task.ps1");
-    expect(execFileSyncMock).toHaveBeenCalledTimes(2);
-    expect(execFileSyncMock).toHaveBeenNthCalledWith(
-      1,
-      "powershell",
-      buildScheduledTaskCommandArgs("C:\\repo\\scheduled-tasks\\setup-old-action-task.ps1", false),
-      expect.objectContaining({ encoding: "utf8", stdio: "pipe" }),
-    );
-    expect(execFileSyncMock).toHaveBeenNthCalledWith(
-      2,
-      "powershell",
-      buildScheduledTaskCommandArgs("C:\\repo\\scheduled-tasks\\setup-new-action-task.ps1", true),
-      expect.objectContaining({ encoding: "utf8", stdio: "pipe" }),
-    );
-    expect(unlinkSyncMock).toHaveBeenCalledWith("C:\\repo\\scheduled-tasks\\setup-old-action-task.ps1");
-  });
+    it("trusts the script's success when the check after enabling can't run", async () => {
+      mockExecFileResponses(execFileMock, failedResponse("timeout"));
 
-  it("throws a descriptive error when OS sync fails after saving the script", async () => {
-    mockExecFileSuccess("BaterPonto\r\n");
-    execFileSyncMock.mockImplementation(() => {
-      throw new Error("Access denied");
+      await expect(toggleScheduledTask(SCRIPT, true)).resolves.toBeUndefined();
     });
 
-    await expect(
-      saveScheduledTask({
-        ...BASE_TASK_INPUT,
-        originalFileName: "setup-bater-ponto-task.ps1",
-      }),
-    ).rejects.toThrow(
-      "Saved script but failed to update Windows scheduled task. The Windows scheduled task was not registered. Check the task name and try again.",
-    );
+    it("verifies registration after enabling", async () => {
+      mockExecFileResponses(execFileMock, registryResponse([shellForgeTask("BaterPonto")]));
+
+      await expect(toggleScheduledTask(SCRIPT, true)).resolves.toBeUndefined();
+    });
+
+    it("verifies the task is gone after disabling", async () => {
+      execFileSyncMock.mockReturnValue("[SUCCESS] - Scheduled task 'BaterPonto' has been removed.\r\n");
+      mockExecFileResponses(execFileMock, registryResponse([]));
+
+      await expect(toggleScheduledTask(SCRIPT, false)).resolves.toBeUndefined();
+      expect(execFileSyncMock).toHaveBeenCalledWith(
+        "powershell",
+        expect.arrayContaining(["-Remove"]),
+        expect.anything(),
+      );
+    });
+
+    it("throws the administrator error when the task is still registered after access was denied", async () => {
+      execFileSyncMock.mockReturnValue(
+        "Unregister-ScheduledTask : Access is denied.\r\n[SUCCESS] - Scheduled task 'BaterPonto' has been removed.\r\n",
+      );
+      mockExecFileResponses(execFileMock, registryResponse([shellForgeTask("BaterPonto")]));
+
+      await expect(toggleScheduledTask(SCRIPT, false)).rejects.toThrow(
+        "Administrator privileges are required to enable or disable Windows scheduled tasks.",
+      );
+    });
+
+    it("throws when the task is still registered after disabling", async () => {
+      execFileSyncMock.mockReturnValue("[SUCCESS] - Scheduled task 'BaterPonto' has been removed.\r\n");
+      mockExecFileResponses(execFileMock, registryResponse([shellForgeTask("BaterPonto")]));
+
+      await expect(toggleScheduledTask(SCRIPT, false)).rejects.toThrow(
+        "The Windows scheduled task is still registered after trying to remove it.",
+      );
+    });
+
+    it("rejects invalid stored action names before running the script", async () => {
+      vi.mocked(parseScheduledTaskContent).mockReturnValue(buildTaskRecord({ actionName: "Lançar" }));
+
+      await expect(toggleScheduledTask(SCRIPT, true)).rejects.toThrow("ASCII letters");
+      expect(execFileSyncMock).not.toHaveBeenCalled();
+    });
   });
 });

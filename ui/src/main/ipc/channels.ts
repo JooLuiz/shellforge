@@ -8,6 +8,7 @@ export const IPC_CHANNELS = {
   scheduledTasksSave: "scheduledTasks:save",
   scheduledTasksDelete: "scheduledTasks:delete",
   scheduledTasksToggle: "scheduledTasks:toggle",
+  scheduledTasksRemoveLeftover: "scheduledTasks:removeLeftover",
   scheduledTasksPrivileges: "scheduledTasks:privileges",
   customActionsRun: "customActions:run",
   browserProfilesList: "browserProfiles:list",

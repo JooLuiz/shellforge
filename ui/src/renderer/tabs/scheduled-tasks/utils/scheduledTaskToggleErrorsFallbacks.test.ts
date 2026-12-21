@@ -6,6 +6,7 @@ const messages = {
   invalidActionNameMessage: "invalid name",
   toggleFailedMessage: "toggle failed",
   toggleRegistrationFailedMessage: "registration failed",
+  stillRegisteredMessage: "still registered",
 };
 
 describe("mapScheduledTaskToggleErrorMessage fallbacks", () => {

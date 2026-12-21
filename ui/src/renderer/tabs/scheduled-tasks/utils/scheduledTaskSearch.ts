@@ -1,4 +1,4 @@
-import type { ScheduledTaskRecord } from "../../../../shared/types";
+import type { LeftoverScheduledTask, ScheduledTaskRecord } from "../../../../shared/types";
 
 export function filterScheduledTasks(
   scheduledTasks: ScheduledTaskRecord[],
@@ -22,4 +22,20 @@ export function filterScheduledTasks(
       value.toLowerCase().includes(normalizedSearchQuery)
     );
   });
+}
+
+export function filterLeftoverTasks(
+  leftoverTasks: LeftoverScheduledTask[],
+  searchQuery: string,
+): LeftoverScheduledTask[] {
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+  if (normalizedSearchQuery.length === 0) {
+    return leftoverTasks;
+  }
+
+  return leftoverTasks.filter((leftoverTask) =>
+    [leftoverTask.taskName, leftoverTask.command].some((value) =>
+      value.toLowerCase().includes(normalizedSearchQuery),
+    ),
+  );
 }

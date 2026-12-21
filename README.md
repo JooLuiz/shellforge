@@ -726,7 +726,10 @@ Desktop UI behavior highlights:
 - edit modals auto-save after 10 seconds without field changes and also support manual save
 - create modals save only on `Save`
 - edit modal save button states are `Save`, `Saving...`, and `Saved`
-- scheduled task row toggles execute the related `.ps1` script (`-Remove` is used when toggling off)
+- scheduled task row toggles execute the related `.ps1` script (`-Remove` is used when toggling off); after turning a task off, the app checks Windows Task Scheduler and reports an error if the task is still registered
+- each scheduled task row shows its Windows Task Scheduler state when it won't run: **Not registered**, **Disabled in Task Scheduler**, or **Status unknown** (Task Scheduler couldn't be read; a warning appears above the list and the toggles are locked). **Refresh** reloads the states
+- deleting a registered scheduled task asks whether to also remove it from Windows Task Scheduler (checked by default; needs administrator rights). Deleting only the script leaves the Windows task running
+- **Windows tasks without a ShellForge script** lists tasks that a ShellForge setup script registered (in the Task Scheduler root folder, running `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". '<profile>'; <command>"`) but that no script in `scheduled-tasks/` refers to anymore; they can be removed from Task Scheduler there (administrator rights required)
 
 For setup and development commands, see [`ui/README.md`](ui/README.md).
 
