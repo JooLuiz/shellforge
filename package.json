@@ -2,7 +2,7 @@
   "name": "shellforge",
   "version": "1.2.1",
   "description": "ShellForge - custom Windows PowerShell automation and commands",
-  "license": "AGPL-3.0-only",
+  "license": "Elastic-2.0",
   "author": "João Luiz de Castro",
   "scripts": {
     "test": "node scripts/run-core-tests.mjs",

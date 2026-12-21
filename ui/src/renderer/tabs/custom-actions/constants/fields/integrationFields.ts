@@ -226,6 +226,12 @@ export const integrationStepFields: Record<string, StepFieldDefinition[]> = {
       hint: "Hide this command's stdout in later logs",
     },
     {
+      key: "liveOutput",
+      label: "Live output",
+      type: "boolean",
+      hint: "Print each output line while the command runs (shown even without -v); not with Mask stored value",
+    },
+    {
       key: "timeout",
       label: "Timeout (ms)",
       type: "number",

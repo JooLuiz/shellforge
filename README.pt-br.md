@@ -168,7 +168,7 @@ Valores suportados em `action` de cada passo:
 | `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | `as`, `continueOnError`, `storeFailuresAs`                                                                                |
 | `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName`, `wsl`, `wslDistro` |
 | `setVariable`     | `source`, `storeAs`                                             | `secret`                                                                                                                  |
-| `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
+| `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret`, `liveOutput` |
 | `readFile`        | `path`, `storeAs`                                               | `format`, `encoding`, `optional`, `secret`, `wsl`, `wslDistro`, `timeout`                                                 |
 | `writeFile`       | `path`, `content`                                               | `backupIfExists`, `append`, `storeAs`, `wsl`, `wslDistro`, `timeout`                                                      |
 | `listPaths`       | `path`, `storeAs`                                               | `pattern`, `type`, `recursive`, `maxDepth`, `contains`, `caseSensitive`, `optional`, `wsl`, `wslDistro`, `timeout`        |
@@ -359,6 +359,12 @@ Use `env` para passar variáveis de ambiente ao comando em vez de colar valores 
   "forwardEnvToWsl": true,
   "commands": ["wsl -e bash /mnt/c/scripts/run.sh"]
 }
+```
+
+Defina `liveOutput: true` para mostrar cada linha de stdout e stderr enquanto o comando roda (como `shell stdout: ...` / `shell stderr: ...`), útil para comandos longos como execuções de agentes com `timeout: 0`. Essas linhas aparecem mesmo sem `-v`, com segredos mascarados, e o bloco de stdout/stderr que o `-v` mostra no final é omitido nesse passo. A saída é mostrada por linha, e um retorno de carro também encerra a linha, então cada atualização de progresso aparece em sua própria linha. Texto sem quebra de linha aparece quando o comando termina, ou em partes de cerca de 65.536 caracteres. Uma parte nunca é cortada no meio de um segredo registrado: a saída pode ficar retida até chegar cerca do dobro disso, enquanto um segredo ainda pode estar chegando, e uma parte pode ficar maior para manter um segredo inteiro. Enquanto houver um segredo registrado com mais de 65.536 caracteres, esse texto é mostrado inteiro quando a linha termina. Quando o comando é interrompido (por `timeout`, `maxBuffer` ou um sinal), a última linha incompleta não é mostrada ao vivo (ela continua no resultado armazenado). Os segredos são mascarados linha por linha, então uma linha de um segredo de várias linhas com menos de 8 caracteres não é mascarada. O resultado armazenado, `maxBuffer`, `timeout`, `ignoreExitCode` e as mensagens de falha são os mesmos de sem ele. `liveOutput` não pode ser usado com `secret: true`, pois o stdout só é mascarado quando o comando termina. O botão **Run Now** do app continua mostrando a saída quando a ação termina.
+
+```json
+{ "action": "shell", "command": "agent --run task.md", "timeout": 0, "liveOutput": true }
 ```
 
 Defina `outputFormat` (junto com `storeAs`, que ele exige) para transformar o stdout em dados que os passos seguintes usam diretamente. O resultado armazenado mantém `stdout`, `stderr` e `exitCode` e ganha o campo `parsed`: `json` interpreta o stdout como JSON, `lines` gera um array de linhas não vazias e sem espaços nas pontas (funciona com CRLF), e `text` devolve o stdout como está. JSON inválido falha o passo; com `ignoreExitCode: true` e um comando que falha, o erro de interpretação vira um aviso no log e `parsed` fica de fora. Com `secret: true`, cada valor interpretado também é mascarado.
@@ -754,7 +760,7 @@ Veja também [`commands/README.md`](commands/README.md).
 
 ## Licença
 
-Este projeto está licenciado sob a Licença Pública Geral Affero GNU v3.0 (AGPLv3) - veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+Este projeto está licenciado sob a Elastic License 2.0 (ELv2) - veja o arquivo [LICENSE](LICENSE) para mais detalhes.
 
 # Other versions
 

@@ -39,7 +39,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     setVariable: { summary: "Store a resolved value into runtime context." },
     shell: {
       summary: "Run PowerShell (default) or custom shell commands.",
-      notes: "storeAs shape: { stdout, stderr, exitCode }. With outputFormat (json, lines, text) it also has parsed; outputFormat requires storeAs. A cwd that doesn't exist fails with \"working directory not found\" (retried). env names can't be empty or contain =. A missing shell program is not retried (detected only without shellArgs).",
+      notes: "storeAs shape: { stdout, stderr, exitCode }. With outputFormat (json, lines, text) it also has parsed; outputFormat requires storeAs. A cwd that doesn't exist fails with \"working directory not found\" (retried). env names can't be empty or contain =. A missing shell program is not retried (detected only without shellArgs). liveOutput: true prints each line while the command runs (also without -v; a carriage return also ends a line, so progress updates print one per line) and skips the end-of-step output block; the stored result is unchanged.",
     },
     getArguments: { summary: "Map CLI or parent args into context with required/optional/defaults." },
     invokeAction: {
@@ -122,6 +122,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     shell: "Shell executable (default powershell.exe)",
     ignoreExitCode: "Continue when exit code is non-zero",
     maxBuffer: "Max stdout/stderr buffer in bytes",
+    liveOutput: "shell: print each stdout/stderr line while the command runs, also without -v (not with secret)",
     outputFormat: "shell: parse stdout into storeAs.parsed — json, lines, or text",
     format: "readFile: text (default), json, or lines",
     encoding: "readFile: Node.js file encoding — utf8 (default), utf16le, latin1, ascii",

@@ -4,7 +4,7 @@ import { isRecord } from "./stepUtils";
 
 const SCALAR_ENV_VALUE_TYPES = new Set(["string", "number", "boolean"]);
 
-/** Mirrors the runner's validateShellStep checks for env, forwardEnvToWsl and outputFormat. */
+/** Mirrors the runner's validateShellStep checks for env, forwardEnvToWsl, outputFormat and liveOutput. */
 export function validateShellStepFields(
   step: ActionStep,
   stepPath: StepPath,
@@ -54,6 +54,15 @@ export function validateShellStepFields(
       stepPath,
       fieldKey: "outputFormat",
       message: "Output format requires Store as.",
+    });
+  }
+
+  // A secret step's stdout is masked only once the command ends, so it can't be printed live.
+  if (step.liveOutput === true && step.secret === true) {
+    issues.push({
+      stepPath,
+      fieldKey: "liveOutput",
+      message: "Live output can't be used with Mask stored value.",
     });
   }
 

@@ -2,7 +2,7 @@
   "name": "shellforge-ui",
   "version": "1.2.1",
   "description": "ShellForge desktop manager for Windows PowerShell automation",
-  "license": "AGPL-3.0-only",
+  "license": "Elastic-2.0",
   "author": "João Luiz de Castro",
   "private": true,
   "main": "out/main/index.js",
