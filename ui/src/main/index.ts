@@ -21,6 +21,7 @@ import { openExternalHttpUrl } from "./openExternalUrl";
 import { resolveWindowIconPath } from "./windowIconPath";
 import { configurePackagedUserDataPath } from "./services/configurePackagedUserDataPath";
 import { ensurePackagedUserData } from "./services/packagedDataBootstrap";
+import { stopAllRuns } from "./services/customActionRuns";
 
 configurePackagedUserDataPath();
 
@@ -105,6 +106,11 @@ app.whenReady().then(() => {
       createWindow();
     }
   });
+});
+
+// Windows doesn't end child processes with their parent, so stop actions started from Run Now.
+app.on("before-quit", () => {
+  stopAllRuns();
 });
 
 app.on("window-all-closed", () => {

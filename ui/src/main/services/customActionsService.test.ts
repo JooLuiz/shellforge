@@ -1,7 +1,8 @@
 import { EventEmitter } from "node:events";
 import { spawn, type ChildProcess } from "node:child_process";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readConfig } from "./configService";
+import { isRunActive } from "./customActionRuns";
 import { getRepoPaths, resolvePredefinedCommandBatPath } from "./repoPaths";
 import { runCustomAction } from "./customActionsService";
 
@@ -18,10 +19,20 @@ vi.mock("./repoPaths", () => ({
   resolvePredefinedCommandBatPath: vi.fn(),
 }));
 
-class MockChildProcess extends EventEmitter {
-  stdout = new EventEmitter();
+vi.mock("./processTreeKill", () => ({
+  killProcessTree: vi.fn(),
+}));
 
-  stderr = new EventEmitter();
+class MockStream extends EventEmitter {
+  setEncoding = vi.fn();
+}
+
+class MockChildProcess extends EventEmitter {
+  pid = 4321;
+
+  stdout = new MockStream();
+
+  stderr = new MockStream();
 }
 
 describe("customActionsService", () => {
@@ -29,9 +40,12 @@ describe("customActionsService", () => {
   const readConfigMock = vi.mocked(readConfig);
   const getRepoPathsMock = vi.mocked(getRepoPaths);
   const resolvePredefinedCommandBatPathMock = vi.mocked(resolvePredefinedCommandBatPath);
+  let childProcess: MockChildProcess;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    childProcess = new MockChildProcess();
+    spawnMock.mockReturnValue(childProcess as unknown as ChildProcess);
     getRepoPathsMock.mockReturnValue({
       userDataRoot: "C:\\user-data\\shellforge-data",
       runtimeRoot: "C:\\runtime\\shellforge-runtime",
@@ -51,26 +65,23 @@ describe("customActionsService", () => {
         predefinedCommands: {},
         customActions: {},
       },
-    } as ReturnType<typeof readConfig>);
+    } as unknown as ReturnType<typeof readConfig>);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("spawns action-runner from the bat directory while keeping user data env", async () => {
-    const childProcess = new MockChildProcess();
-    spawnMock.mockReturnValue(childProcess as unknown as ChildProcess);
-
     const runPromise = runCustomAction({
+      runId: "run-1",
       actionName: "lancar-horas",
-      args: { message: "hello" },
+      args: { message: "hello", empty: "  " },
     });
 
-    childProcess.stdout.emit("data", "done");
     childProcess.emit("close", 0);
 
-    await expect(runPromise).resolves.toEqual({
-      stdout: "done",
-      stderr: "",
-    });
-
+    await expect(runPromise).resolves.toEqual({ status: "success", exitCode: 0 });
     expect(spawnMock).toHaveBeenCalledWith(
       "C:\\runtime\\shellforge-runtime\\commands\\action-runner\\action-runner.bat",
       ["--action=lancar-horas", "--arg.message=hello"],
@@ -83,20 +94,92 @@ describe("customActionsService", () => {
         }),
       }),
     );
+    expect(childProcess.stdout.setEncoding).toHaveBeenCalledWith("utf8");
+    expect(childProcess.stderr.setEncoding).toHaveBeenCalledWith("utf8");
+    expect(isRunActive("run-1")).toBe(false);
   });
 
-  it("rejects when action-runner exits with a non-zero code", async () => {
-    const childProcess = new MockChildProcess();
-    spawnMock.mockReturnValue(childProcess as unknown as ChildProcess);
-
+  it("passes --verbose when asked", async () => {
     const runPromise = runCustomAction({
+      runId: "run-verbose",
       actionName: "lancar-horas",
-      args: {},
+      args: { message: "hi" },
+      verbose: true,
     });
+    childProcess.emit("close", 0);
+    await runPromise;
 
-    childProcess.stderr.emit("data", "spawn failed");
+    expect(spawnMock.mock.calls[0][1]).toEqual([
+      "--action=lancar-horas",
+      "--verbose",
+      "--arg.message=hi",
+    ]);
+  });
+
+  it("sends output in batches and flushes it before the result", async () => {
+    vi.useFakeTimers();
+    const onOutput = vi.fn();
+    const runPromise = runCustomAction(
+      { runId: "run-output", actionName: "lancar-horas", args: {} },
+      { onOutput },
+    );
+
+    childProcess.stdout.emit("data", "line 1\n");
+    childProcess.stdout.emit("data", "line 2\n");
+    childProcess.stderr.emit("data", "warn\n");
+    expect(onOutput).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(50);
+    expect(onOutput).toHaveBeenCalledWith([
+      { stream: "stdout", text: "line 1\nline 2\n" },
+      { stream: "stderr", text: "warn\n" },
+    ]);
+
+    childProcess.stdout.emit("data", "last");
+    childProcess.emit("close", 0);
+    expect(onOutput).toHaveBeenLastCalledWith([{ stream: "stdout", text: "last" }]);
+    await expect(runPromise).resolves.toEqual({ status: "success", exitCode: 0 });
+  });
+
+  it("resolves as failed when action-runner exits with a non-zero code", async () => {
+    const runPromise = runCustomAction({ runId: "run-fail", actionName: "lancar-horas", args: {} });
+
     childProcess.emit("close", 1);
 
-    await expect(runPromise).rejects.toThrow("Action runner failed with exit code 1.");
+    await expect(runPromise).resolves.toEqual({ status: "failed", exitCode: 1 });
+  });
+
+  it("rejects when the process can't start and ignores a later close", async () => {
+    const runPromise = runCustomAction({ runId: "run-error", actionName: "lancar-horas", args: {} });
+
+    childProcess.emit("error", new Error("spawn ENOENT"));
+    childProcess.emit("close", null);
+
+    await expect(runPromise).rejects.toThrow("spawn ENOENT");
+    expect(isRunActive("run-error")).toBe(false);
+  });
+
+  it("rejects an empty or already running run id", async () => {
+    await expect(
+      runCustomAction({ runId: " ", actionName: "lancar-horas", args: {} }),
+    ).rejects.toThrow("Run id cannot be empty.");
+
+    const runPromise = runCustomAction({ runId: "run-dup", actionName: "lancar-horas", args: {} });
+    await expect(
+      runCustomAction({ runId: "run-dup", actionName: "lancar-horas", args: {} }),
+    ).rejects.toThrow('Run "run-dup" is already running.');
+
+    childProcess.emit("close", 0);
+    await runPromise;
+  });
+
+  it("rejects an empty or unknown action name", async () => {
+    await expect(runCustomAction({ runId: "a", actionName: " ", args: {} })).rejects.toThrow(
+      "Action name cannot be empty.",
+    );
+    await expect(runCustomAction({ runId: "b", actionName: "missing", args: {} })).rejects.toThrow(
+      'Action "missing" does not exist in config.',
+    );
+    expect(spawnMock).not.toHaveBeenCalled();
   });
 });
