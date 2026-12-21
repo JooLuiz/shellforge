@@ -86,3 +86,32 @@ test("normalizeSteps rejects forwardEnvToWsl without env", () => {
     );
   }
 });
+
+test("normalizeSteps accepts liveOutput true or false", () => {
+  for (const liveOutput of [true, false]) {
+    assert.doesNotThrow(() => normalizeShellStep({ liveOutput }));
+  }
+});
+
+test("normalizeSteps rejects a non-boolean liveOutput", () => {
+  for (const liveOutput of ["true", 1, null]) {
+    assert.throws(() => normalizeShellStep({ liveOutput }), /shell "liveOutput" must be a boolean/);
+  }
+});
+
+test("normalizeSteps rejects liveOutput together with secret", () => {
+  assert.throws(
+    () => normalizeShellStep({ liveOutput: true, secret: true }),
+    /shell "liveOutput" can't be used with "secret"/
+  );
+  assert.doesNotThrow(() => normalizeShellStep({ liveOutput: false, secret: true }));
+});
+
+test("normalizeSteps rejects liveOutput on a step that isn't a shell step", () => {
+  for (const liveOutput of [true, false]) {
+    assert.throws(
+      () => normalizeSteps({ steps: [{ action: "wait", ms: 1, liveOutput }] }, "shell-validation"),
+      /"liveOutput" is only supported on shell steps/
+    );
+  }
+});

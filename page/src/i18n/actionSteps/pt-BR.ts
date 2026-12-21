@@ -44,7 +44,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     setVariable: { summary: "Armazena valor resolvido no contexto de execução." },
     shell: {
       summary: "Executa PowerShell (padrão) ou shell personalizado.",
-      notes: "Formato storeAs: { stdout, stderr, exitCode }. Com outputFormat (json, lines, text) também inclui parsed; outputFormat exige storeAs. Um cwd inexistente falha com \"working directory not found\" (é repetido). Nomes de env não podem ser vazios nem conter =. Um programa de shell ausente não é repetido (detectado só sem shellArgs).",
+      notes: "Formato storeAs: { stdout, stderr, exitCode }. Com outputFormat (json, lines, text) também inclui parsed; outputFormat exige storeAs. Um cwd inexistente falha com \"working directory not found\" (é repetido). Nomes de env não podem ser vazios nem conter =. Um programa de shell ausente não é repetido (detectado só sem shellArgs). liveOutput: true mostra cada linha enquanto o comando roda (também sem -v; um retorno de carro também encerra a linha, então cada atualização de progresso aparece em uma linha) e omite o bloco de saída no fim do passo; o resultado armazenado não muda.",
     },
     getArguments: {
       summary: "Mapeia argumentos CLI ou do pai para o contexto com required/optional/defaults.",
@@ -129,6 +129,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     shell: "Executável shell (padrão powershell.exe)",
     ignoreExitCode: "Continuar com código de saída diferente de zero",
     maxBuffer: "Buffer máximo stdout/stderr em bytes",
+    liveOutput: "shell: mostra cada linha de stdout/stderr enquanto o comando roda, também sem -v (não com secret)",
     outputFormat: "shell: interpreta o stdout em storeAs.parsed — json, lines ou text",
     format: "readFile: text (padrão), json ou lines",
     encoding: "readFile: codificação Node.js do arquivo — utf8 (padrão), utf16le, latin1, ascii",

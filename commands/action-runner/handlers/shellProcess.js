@@ -1,0 +1,236 @@
+/*
+ * Copyright (C) 2026 João Luiz de Castro
+ *
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
+ */
+
+"use strict";
+
+/**
+ * Role: Runs a shell step's command with child_process.spawn and gives the same results as
+ * child_process.exec did (same command line, UTF-8 decoding, maxBuffer per stream with the
+ * output cut at the limit, timeout kill, error fields), plus optional per-line callbacks.
+ * Not in this file: Building the command and options (shellHandler.js), failure messages
+ * (shellFailure.js) and splitting lines (shellLineSplitter.js).
+ * Key dependencies: Node.js child_process.spawn.
+ * See also: action-runner/tests/shellProcessParity.test.js (pins the exec behavior)
+ */
+
+const { spawn } = require("node:child_process");
+const util = require("node:util");
+const { createLineSplitter } = require("./shellLineSplitter");
+const { MAX_BUFFER_ERROR_CODE } = require("./shellFailure");
+
+const KILL_SIGNAL = "SIGTERM";
+
+let spawnProcess = spawn;
+
+/** Tests only: replace spawn with a function returning a ChildProcess-like object; null restores it. */
+function setShellSpawnForTests(fakeSpawn) {
+  spawnProcess = fakeSpawn ?? spawn;
+}
+
+function outOfRange(name, expected, value) {
+  const error = new RangeError(
+    `The value of "${name}" is out of range. It must be ${expected}. Received ${util.inspect(value)}`
+  );
+  error.code = "ERR_OUT_OF_RANGE";
+  return error;
+}
+
+// Same checks, order and messages as exec, which threw before starting the process.
+function validateLimits({ timeout, maxBuffer }) {
+  if (timeout != null && !(Number.isInteger(timeout) && timeout >= 0)) {
+    throw outOfRange("timeout", "an unsigned integer", timeout);
+  }
+
+  if (maxBuffer != null && !(typeof maxBuffer === "number" && maxBuffer >= 0)) {
+    throw outOfRange("options.maxBuffer", "a positive number", maxBuffer);
+  }
+}
+
+function toExitError(code, signal, killed) {
+  let errorCode = code;
+  if (typeof code === "number" && code < 0) {
+    try {
+      errorCode = util.getSystemErrorName(code);
+    } catch {
+      errorCode = code;
+    }
+  }
+
+  // Unlike exec, the message never contains the command line (it may hold secrets).
+  return Object.assign(new Error("Command failed"), { code: errorCode, killed, signal });
+}
+
+// Printing a live line runs inside stream events: an error there must not escape and end the
+// runner, so it is dropped (the output is still collected and stored).
+function guardLineCallback(onLine) {
+  return (line) => {
+    try {
+      onLine(line);
+    } catch {
+      // A failed live print must not break the step.
+    }
+  };
+}
+
+function createCollector(streamName, maxBuffer, onLine, onOverflow) {
+  const chunks = [];
+  let splitter = typeof onLine === "function" ? createLineSplitter(guardLineCallback(onLine)) : null;
+  let byteLength = 0;
+  let overflowed = false;
+
+  // Splitting also runs inside stream events: on an error, live printing stops for this
+  // stream, while collecting (and the stored result) goes on.
+  const feedSplitter = (feed) => {
+    if (!splitter) {
+      return;
+    }
+    try {
+      feed(splitter);
+    } catch {
+      splitter = null;
+    }
+  };
+
+  const keep = (text) => {
+    chunks.push(text);
+    feedSplitter((lineSplitter) => lineSplitter.push(text));
+  };
+
+  return {
+    add(chunk) {
+      // Output still buffered after the cut is dropped (the streams are being destroyed).
+      if (overflowed) {
+        return;
+      }
+
+      if (maxBuffer === Infinity) {
+        keep(chunk);
+        return;
+      }
+
+      const chunkLength = Buffer.byteLength(chunk, "utf8");
+      byteLength += chunkLength;
+
+      if (byteLength > maxBuffer) {
+        // Like exec: cut the chunk with a string slice at the remaining length.
+        overflowed = true;
+        keep(chunk.slice(0, maxBuffer - (byteLength - chunkLength)));
+        const error = new RangeError(`${streamName} maxBuffer length exceeded`);
+        error.code = MAX_BUFFER_ERROR_CODE;
+        onOverflow(error);
+        return;
+      }
+
+      keep(chunk);
+    },
+    flush() {
+      feedSplitter((lineSplitter) => lineSplitter.flush());
+    },
+    text() {
+      return chunks.join("");
+    },
+  };
+}
+
+/**
+ * Runs `command` with exec-style options ({ cwd, env, shell, timeout, maxBuffer, windowsHide }).
+ * Resolves to { stdout, stderr, exitCode: 0 }; rejects with { error, stdout, stderr, elapsedMs,
+ * invalidInput? }. `onStdoutLine` / `onStderrLine` (optional) get each line while it runs.
+ */
+function runShellProcess(command, options, { onStdoutLine, onStderrLine } = {}) {
+  const startedAt = Date.now();
+  const { timeout = 0, maxBuffer, shell, ...otherOptions } = options;
+  // Like exec: a shell that isn't a string (false, a number, unset) means the system shell.
+  const spawnOptions = { ...otherOptions, shell: typeof shell === "string" ? shell : true };
+
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      validateLimits({ timeout, maxBuffer });
+      child = spawnProcess(command, spawnOptions);
+    } catch (error) {
+      // Bad limits, an empty env name (EINVAL) or a NUL byte fail before the process starts.
+      reject({ error, stdout: "", stderr: "", elapsedMs: Date.now() - startedAt, invalidInput: true });
+      return;
+    }
+
+    let failure = null;
+    let killed = false;
+    let finished = false;
+    let timer = null;
+
+    const destroyStreams = () => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+    };
+
+    const finish = (code, signal) => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      clearTimeout(timer);
+      // A stopped process may have been cut mid-write (e.g. halfway through a secret, which
+      // then can't be masked), so its unfinished last line isn't printed; it is still stored.
+      if (!killed && signal == null) {
+        stdout.flush();
+        stderr.flush();
+      }
+
+      const result = { stdout: stdout.text(), stderr: stderr.text() };
+      if (!failure && code === 0 && signal == null) {
+        resolve({ ...result, exitCode: 0 });
+        return;
+      }
+
+      const error = failure ?? toExitError(code, signal ?? null, child.killed || killed);
+      reject({ error, ...result, elapsedMs: Date.now() - startedAt });
+    };
+
+    const kill = () => {
+      destroyStreams();
+      killed = true;
+      try {
+        child.kill(KILL_SIGNAL);
+      } catch (error) {
+        // Keep an earlier cause (e.g. the maxBuffer overflow that started this kill).
+        failure ??= error;
+        finish();
+      }
+    };
+
+    const onOverflow = (error) => {
+      failure ??= error;
+      kill();
+    };
+
+    const effectiveMaxBuffer = maxBuffer ?? Infinity;
+    const stdout = createCollector("stdout", effectiveMaxBuffer, onStdoutLine, onOverflow);
+    const stderr = createCollector("stderr", effectiveMaxBuffer, onStderrLine, onOverflow);
+
+    child.stdout?.setEncoding("utf8");
+    child.stderr?.setEncoding("utf8");
+    child.stdout?.on("data", (chunk) => stdout.add(chunk));
+    child.stderr?.on("data", (chunk) => stderr.add(chunk));
+
+    child.on("error", (error) => {
+      failure ??= error;
+      destroyStreams();
+      finish();
+    });
+    child.on("close", finish);
+
+    if (timeout > 0) {
+      timer = setTimeout(kill, timeout);
+    }
+  });
+}
+
+module.exports = {
+  runShellProcess,
+  setShellSpawnForTests,
+};

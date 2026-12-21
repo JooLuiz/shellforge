@@ -168,7 +168,7 @@ Supported step `action` values:
 | `forEach`         | `steps` and exactly one of `list` or `count`                   | `as`, `continueOnError`, `storeFailuresAs`                                                                                 |
 | `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName`, `wsl`, `wslDistro` |
 | `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
-| `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
+| `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret`, `liveOutput` |
 | `readFile`        | `path`, `storeAs`                                              | `format`, `encoding`, `optional`, `secret`, `wsl`, `wslDistro`, `timeout`                                                  |
 | `writeFile`       | `path`, `content`                                              | `backupIfExists`, `append`, `storeAs`, `wsl`, `wslDistro`, `timeout`                                                       |
 | `listPaths`       | `path`, `storeAs`                                              | `pattern`, `type`, `recursive`, `maxDepth`, `contains`, `caseSensitive`, `optional`, `wsl`, `wslDistro`, `timeout`         |
@@ -359,6 +359,12 @@ Use `env` to pass environment variables to the command instead of pasting values
   "forwardEnvToWsl": true,
   "commands": ["wsl -e bash /mnt/c/scripts/run.sh"]
 }
+```
+
+Set `liveOutput: true` to print each line of stdout and stderr while the command runs (as `shell stdout: ...` / `shell stderr: ...`), useful for long commands such as agent runs with `timeout: 0`. These lines are printed even without `-v`, with secrets masked, and the stdout/stderr block that `-v` prints at the end is skipped for that step. Output is printed by line, and a carriage return also ends a line, so each progress update prints as its own line. Text without a line break shows up when the command ends, or in pieces of about 65,536 characters. A piece is never cut inside a registered secret: output can be held until about twice that has arrived, while a secret may still be coming in, and a piece can be longer to keep a secret whole. While a registered secret is longer than 65,536 characters, such text is printed whole when its line ends. When the command is stopped (by `timeout`, `maxBuffer` or a signal), its unfinished last line isn't printed live (it is still in the stored result). Secrets are masked line by line, so a line of a multi-line secret shorter than 8 characters isn't masked. The stored result, `maxBuffer`, `timeout`, `ignoreExitCode` and failure messages are the same as without it. `liveOutput` can't be combined with `secret: true`, since stdout is masked only once the command ends. The **Run Now** button in the app still shows the output when the action finishes.
+
+```json
+{ "action": "shell", "command": "agent --run task.md", "timeout": 0, "liveOutput": true }
 ```
 
 Set `outputFormat` (together with `storeAs`, which it requires) to turn stdout into data that later steps can use directly. The stored result keeps `stdout`, `stderr` and `exitCode`, and gains a `parsed` field: `json` parses stdout as JSON, `lines` gives an array of non-empty, trimmed lines (CRLF-safe), and `text` gives stdout as-is. Invalid JSON fails the step; with `ignoreExitCode: true` and a failing command, a parse error is logged as a warning and `parsed` is left out. With `secret: true`, each parsed value is masked too.
@@ -751,7 +757,7 @@ See also [`commands/README.md`](commands/README.md).
 
 ## License
 
-This project is licensed under the GNU Affero General Public License v3.0 (AGPLv3) — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the Elastic License 2.0 (ELv2) — see the [LICENSE](LICENSE) file for details.
 
 # Other versions
 

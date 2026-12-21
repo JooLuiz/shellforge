@@ -56,6 +56,7 @@ export const coreStepDefinitions: StepDocEntry[] = [
       { key: "storeAs", type: "string", required: "no", interpolation: false, example: "shellResult" },
       { key: "outputFormat", type: "string", required: "no", interpolation: false, example: "json" },
       { key: "secret", type: "boolean", required: "no", interpolation: false },
+      { key: "liveOutput", type: "boolean", required: "no", interpolation: false },
       { key: "timeout", type: "number", required: "no", interpolation: false, example: "30000" },
       { key: "ignoreExitCode", type: "boolean", required: "no", interpolation: false },
       { key: "maxBuffer", type: "number", required: "no", interpolation: false, example: "10485760" },
