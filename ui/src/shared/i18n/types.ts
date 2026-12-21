@@ -75,6 +75,33 @@ export interface AppTranslationDictionary {
     invalidActionName: string;
     toggleFailed: string;
     toggleRegistrationFailed: string;
+    registration: {
+      notRegistered: string;
+      notRegisteredHint: string;
+      disabled: string;
+      disabledHint: string;
+      unknown: string;
+      unknownHint: string;
+    };
+    registryError: string;
+    refresh: string;
+    refreshing: string;
+    unregisterOnDelete: {
+      label: string;
+      keepWarning: string;
+      adminRequired: string;
+      unknownStatus: string;
+    };
+    leftovers: {
+      title: string;
+      description: string;
+      state: string;
+      command: string;
+      remove: string;
+      adminRequired: string;
+    };
+    unregisterAdminRequired: string;
+    unregisterStillRegistered: string;
   };
   deleteConfirm: {
     cancel: string;
@@ -88,7 +115,13 @@ export interface AppTranslationDictionary {
       title: string;
       description: string;
     };
+    leftoverScheduledTask: {
+      title: string;
+      description: string;
+      confirm: string;
+      deleting: string;
+    };
   };
 }
 
-export type DeleteConfirmVariant = "customAction" | "scheduledTask";
+export type DeleteConfirmVariant = "customAction" | "scheduledTask" | "leftoverScheduledTask";

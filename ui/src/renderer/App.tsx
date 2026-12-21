@@ -12,16 +12,14 @@
  * GNU Affero General Public License for more details.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type {
-  AppConfig,
-  ProfileStatus,
-  ScheduledTaskRecord,
-} from "../shared/types";
+import { useEffect, useMemo, useState } from "react";
+import type { AppConfig, ProfileStatus } from "../shared/types";
 import { AppFooter } from "./components/AppFooter";
 import { ProfileHealthBanner } from "./components/ProfileHealthBanner";
 import { TabHeaderSearch } from "./components/TabHeaderSearch";
 import { useAppCommandBridge } from "./context/AppCommandBridge";
+import { useScheduledTasksOverview } from "./hooks/useScheduledTasksOverview";
+import { type TabId, useTabDefinitions } from "./hooks/useTabDefinitions";
 import { useTheme } from "./hooks/useTheme";
 import { useTranslation } from "./i18n";
 import { CustomActionsTab } from "./tabs/CustomActionsTab";
@@ -31,9 +29,6 @@ import type { PredefinedCommandFilterCategory } from "./tabs/predefined-commands
 import { ScheduledTasksTab } from "./tabs/ScheduledTasksTab";
 import { buildCliAvailableCommandOptions } from "./tabs/scheduled-tasks/utils";
 import shellForgeMark from "./assets/logo/shell-forge-mark.svg";
-
-type TabId = "predefined" | "custom" | "scheduled";
-type ScheduledTasksLoadStatus = "idle" | "loading" | "loaded" | "error";
 
 function getApiOrThrow() {
   if (
@@ -53,10 +48,10 @@ export default function App(): JSX.Element {
   const [activeTab, setActiveTab] = useState<TabId>("predefined");
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [profileStatus, setProfileStatus] = useState<ProfileStatus | null>(null);
-  const [scheduledTasks, setScheduledTasks] = useState<ScheduledTaskRecord[]>([]);
-  const [scheduledTasksLoadStatus, setScheduledTasksLoadStatus] =
-    useState<ScheduledTasksLoadStatus>("idle");
-  const [scheduledTasksLoadError, setScheduledTasksLoadError] = useState<string | null>(null);
+  const scheduledTasks = useScheduledTasksOverview({
+    isActive: activeTab === "scheduled",
+    unknownLoadErrorMessage: t.app.unknownScheduledTasksLoadError,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -65,34 +60,7 @@ export default function App(): JSX.Element {
     useState<PredefinedCommandFilterCategory>("all");
   const { setTheme, theme } = useTheme();
 
-  const tabDefinitions = useMemo(
-    () => [
-      {
-        id: "predefined" as const,
-        label: t.tabs.predefined,
-        title: t.tabs.predefinedTitle,
-        description: t.tabs.predefinedDescription,
-      },
-      {
-        id: "custom" as const,
-        label: t.tabs.custom,
-        title: t.tabs.customTitle,
-        description: t.tabs.customDescription,
-      },
-      {
-        id: "scheduled" as const,
-        label: t.tabs.scheduled,
-        title: t.tabs.scheduledTitle,
-        description: t.tabs.scheduledDescription,
-      },
-    ],
-    [t],
-  );
-
-  const activeTabDefinition = useMemo(
-    () => tabDefinitions.find((tab) => tab.id === activeTab) ?? tabDefinitions[0],
-    [activeTab, tabDefinitions],
-  );
+  const { tabDefinitions, activeTabDefinition } = useTabDefinitions(activeTab);
 
   const customActionCommandOptions = useMemo(() => {
     if (!config) {
@@ -150,35 +118,6 @@ export default function App(): JSX.Element {
       setIsSaving(false);
     }
   };
-
-  const refreshScheduledTasks = useCallback(async (): Promise<void> => {
-    setScheduledTasksLoadStatus("loading");
-    setScheduledTasksLoadError(null);
-    try {
-      const appApi = getApiOrThrow();
-      const nextTasks = await appApi.scheduledTasks.list();
-      setScheduledTasks(nextTasks);
-      setScheduledTasksLoadStatus("loaded");
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : t.app.unknownScheduledTasksLoadError;
-      setScheduledTasksLoadError(message);
-      setScheduledTasksLoadStatus("error");
-      throw error;
-    }
-  }, [t.app.unknownScheduledTasksLoadError]);
-
-  useEffect(() => {
-    if (activeTab !== "scheduled" || scheduledTasksLoadStatus !== "idle") {
-      return;
-    }
-
-    void refreshScheduledTasks().catch(() => {
-      // Error state is already set inside refreshScheduledTasks.
-    });
-  }, [activeTab, refreshScheduledTasks, scheduledTasksLoadStatus]);
 
   useEffect(() => {
     setTabSearchQuery("");
@@ -323,12 +262,10 @@ export default function App(): JSX.Element {
                 <ScheduledTasksTab
                   actionRunner={config.actionRunner}
                   customActions={config.ui.customActions}
-                  scheduledTasks={scheduledTasks}
-                  refreshScheduledTasks={refreshScheduledTasks}
-                  isLoadingScheduledTasks={
-                    scheduledTasksLoadStatus === "loading"
-                  }
-                  scheduledTasksLoadError={scheduledTasksLoadError}
+                  scheduledTasksOverview={scheduledTasks.overview}
+                  refreshScheduledTasks={scheduledTasks.refresh}
+                  isLoadingScheduledTasks={scheduledTasks.isLoading}
+                  scheduledTasksLoadError={scheduledTasks.loadError}
                   commandOptions={customActionCommandOptions}
                   searchQuery={tabSearchQuery}
                 />

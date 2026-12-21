@@ -729,7 +729,10 @@ Comportamentos principais da UI desktop:
 - modais de edição salvam automaticamente após 10 segundos sem alterações e também aceitam salvar manualmente
 - modais de criação salvam apenas ao clicar em `Save`
 - estados do botão de salvar em edição: `Save`, `Saving...` e `Saved`
-- toggles das linhas de tarefas agendadas executam o script `.ps1` correspondente (`-Remove` ao desligar)
+- toggles das linhas de tarefas agendadas executam o script `.ps1` correspondente (`-Remove` ao desligar); depois de desligar uma tarefa, o app confere o Agendador de Tarefas do Windows e mostra um erro se a tarefa continuar registrada
+- cada linha de tarefa agendada mostra o estado no Agendador de Tarefas do Windows quando ela não vai ser executada: **Não registrada**, **Desativada no Agendador de Tarefas** ou **Status desconhecido** (o Agendador de Tarefas não pôde ser lido; um aviso aparece acima da lista e os toggles ficam bloqueados). **Atualizar** recarrega os estados
+- ao excluir uma tarefa agendada registrada, o app pergunta se ela também deve ser removida do Agendador de Tarefas do Windows (marcado por padrão; exige privilégios de administrador). Excluir apenas o script deixa a tarefa do Windows em execução
+- **Tarefas do Windows sem script do ShellForge** lista tarefas que um script de configuração do ShellForge registrou (na pasta raiz do Agendador de Tarefas, executando `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". '<perfil>'; <comando>"`), mas que nenhum script em `scheduled-tasks/` referencia mais; elas podem ser removidas do Agendador de Tarefas ali (exige privilégios de administrador)
 
 Para instalação e comandos de desenvolvimento, veja [`ui/README.md`](ui/README.md).
 

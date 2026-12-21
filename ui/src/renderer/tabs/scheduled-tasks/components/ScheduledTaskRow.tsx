@@ -1,5 +1,6 @@
 import type { ScheduledTaskRecord } from "../../../../shared/types";
 import { formatWeekdays } from "../utils";
+import { ScheduledTaskStatusBadge } from "./ScheduledTaskStatusBadge";
 
 interface ScheduledTaskRowProps {
   canManageTasks: boolean;
@@ -20,7 +21,11 @@ export function ScheduledTaskRow({
   onToggle,
   task,
 }: ScheduledTaskRowProps): JSX.Element {
-  const canToggleTask = canManageTasks && !task.parseError && !task.actionNameError;
+  const canToggleTask =
+    canManageTasks &&
+    !task.parseError &&
+    !task.actionNameError &&
+    task.registrationStatus !== "unknown";
 
   return (
     <article className="list-row">
@@ -44,6 +49,7 @@ export function ScheduledTaskRow({
           </button>
         </div>
         <div className="row-right-top scheduled-task-row-top-right">
+          <ScheduledTaskStatusBadge status={task.registrationStatus} />
           <label className="toggle" aria-label={`Toggle ${task.actionName}`}>
             <input
               type="checkbox"

@@ -102,7 +102,7 @@ export const en: TranslationDictionary = {
       "Create and edit multi-step flows in a React Flow canvas. The step detail panel edits fields with hints and interpolation support. Set browserProfile per action, validate flows, run actions from the UI, and expose actions on CLI with availableOnCLI.",
     scheduledTitle: "Scheduled Tasks tab",
     scheduledBody:
-      "Create schedules with task name, command (custom action alias), trigger times, and weekdays. Toggle ON registers the Windows scheduled task; toggle OFF runs the script with -Remove.",
+      "Create schedules with task name, command (custom action alias), trigger times, and weekdays. Toggle ON registers the Windows scheduled task; toggle OFF runs the script with -Remove. Rows flag tasks that are not registered or are disabled in Task Scheduler, deleting a task can also remove it from Task Scheduler, and Windows tasks left behind by deleted scripts are listed so you can remove them.",
     footerNote: "Footer includes theme toggle and external links. Edit modals auto-save after 10 seconds without changes.",
   },
   actionSteps: enActionSteps,

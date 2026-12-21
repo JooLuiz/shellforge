@@ -15,7 +15,14 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { Locale } from "../shared/i18n/types";
 import type { ThemeMode } from "../shared/themeBridge";
-import type { AppApi, AppConfig, RunCustomActionInput, ScheduledTaskInput, ScheduledTaskPrivilegesStatus } from "../shared/types";
+import type {
+  AppApi,
+  AppConfig,
+  DeleteScheduledTaskOptions,
+  RunCustomActionInput,
+  ScheduledTaskInput,
+  ScheduledTaskPrivilegesStatus,
+} from "../shared/types";
 import { IPC_CHANNELS } from "../main/ipc/channels";
 import { isLocale } from "../shared/i18n";
 
@@ -49,8 +56,10 @@ const api: AppApi = {
     list: async () => ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksList),
     save: async (input: ScheduledTaskInput) =>
       ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksSave, input),
-    delete: async (fileName: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksDelete, fileName),
+    delete: async (fileName: string, options?: DeleteScheduledTaskOptions) =>
+      ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksDelete, fileName, options),
+    removeLeftover: async (taskName: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksRemoveLeftover, taskName),
     toggle: async (fileName: string, isEnabled: boolean) =>
       ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksToggle, fileName, isEnabled),
     getPrivileges: async (): Promise<ScheduledTaskPrivilegesStatus> =>
