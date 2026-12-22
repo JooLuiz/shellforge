@@ -57,6 +57,20 @@ export interface ProfileIssue {
   remediation: string;
 }
 
+export type ProfileSyncPhase = "checking" | "synced" | "outOfSync" | "pending" | "syncing" | "failed";
+
+export interface ProfileSyncState {
+  phase: ProfileSyncPhase;
+  errorMessage: string | null;
+  lastSyncedAt: string | null;
+}
+
+/** Sent by the main process whenever background $PROFILE sync changes state. */
+export interface ProfileSyncEvent {
+  state: ProfileSyncState;
+  profileStatus: ProfileStatus | null;
+}
+
 export interface ScheduledTaskCommandMetadata {
   version: 1;
   kind: "customActionAlias" | "custom";
@@ -186,7 +200,9 @@ export interface AppApi {
   };
   profile: {
     status: () => Promise<ProfileStatus>;
-    regenerate: () => Promise<void>;
+    syncState: () => Promise<ProfileSyncState>;
+    syncNow: () => Promise<ProfileSyncState>;
+    onSyncStateChanged: (callback: (event: ProfileSyncEvent) => void) => () => void;
     openFolder: () => Promise<void>;
   };
   scheduledTasks: {

@@ -83,6 +83,21 @@ export function buildProfileBlock(
   return `${blockLines.join("\r\n")}\r\n`;
 }
 
+function normalizeBlockText(blockText: string): string {
+  return blockText.replace(/\r\n/g, "\n").trimEnd();
+}
+
+/** True when the profile holds a managed block identical to the expected one (line endings ignored). */
+export function isManagedBlockInSync(profileContent: string, expectedBlock: string): boolean {
+  const blockRange = findManagedBlock(profileContent);
+  if (!blockRange) {
+    return false;
+  }
+
+  const currentBlock = profileContent.slice(blockRange.startIndex, blockRange.endIndex);
+  return normalizeBlockText(currentBlock) === normalizeBlockText(expectedBlock);
+}
+
 export function mergeManagedBlock(profileContent: string, managedBlock: string): string {
   const blockRange = findManagedBlock(profileContent);
   if (!blockRange) {

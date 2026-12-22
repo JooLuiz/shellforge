@@ -6,11 +6,14 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import type { AppConfig, ProfileStatus } from "../shared/types";
+import type { AppConfig } from "../shared/types";
 import { AppFooter } from "./components/AppFooter";
 import { ProfileHealthBanner } from "./components/ProfileHealthBanner";
+import { ProfileSyncFailureBanner } from "./components/ProfileSyncFailureBanner";
+import { ProfileSyncIndicator } from "./components/ProfileSyncIndicator";
 import { TabHeaderSearch } from "./components/TabHeaderSearch";
 import { useAppCommandBridge } from "./context/AppCommandBridge";
+import { useProfileSync } from "./hooks/useProfileSync";
 import { useScheduledTasksOverview } from "./hooks/useScheduledTasksOverview";
 import { type TabId, useTabDefinitions } from "./hooks/useTabDefinitions";
 import { useTheme } from "./hooks/useTheme";
@@ -40,7 +43,10 @@ export default function App(): JSX.Element {
   const { requestCustomActionCreate, requestScheduledTaskCreate } = useAppCommandBridge();
   const [activeTab, setActiveTab] = useState<TabId>("predefined");
   const [config, setConfig] = useState<AppConfig | null>(null);
-  const [profileStatus, setProfileStatus] = useState<ProfileStatus | null>(null);
+  const profileSync = useProfileSync({
+    unknownLoadErrorMessage: t.app.unknownLoadError,
+    unknownSyncErrorMessage: t.app.regenerateProfileFailed,
+  });
   const scheduledTasks = useScheduledTasksOverview({
     isActive: activeTab === "scheduled",
     unknownLoadErrorMessage: t.app.unknownScheduledTasksLoadError,
@@ -67,12 +73,7 @@ export default function App(): JSX.Element {
     setErrorMessage(null);
     try {
       const appApi = getApiOrThrow();
-      const [nextConfig, nextProfileStatus] = await Promise.all([
-        appApi.config.read(),
-        appApi.profile.status(),
-      ]);
-      setConfig(nextConfig);
-      setProfileStatus(nextProfileStatus);
+      setConfig(await appApi.config.read());
     } catch (error) {
       const message =
         error instanceof Error ? error.message : t.app.unknownLoadError;
@@ -86,22 +87,14 @@ export default function App(): JSX.Element {
     void loadInitialData();
   }, []);
 
-  const refreshProfileStatus = async (): Promise<void> => {
-    const appApi = getApiOrThrow();
-    const nextProfileStatus = await appApi.profile.status();
-    setProfileStatus(nextProfileStatus);
-  };
-
   const saveConfig = async (nextConfig: AppConfig): Promise<void> => {
     setIsSaving(true);
     setErrorMessage(null);
     try {
       const appApi = getApiOrThrow();
+      // Returns once config.json is written; $PROFILE is synced in the background.
       await appApi.config.write(nextConfig);
-      await appApi.profile.regenerate();
-      const nextProfileStatus = await appApi.profile.status();
       setConfig(nextConfig);
-      setProfileStatus(nextProfileStatus);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : t.app.unknownSaveError;
@@ -210,23 +203,21 @@ export default function App(): JSX.Element {
             <div className="error-banner">{t.app.failedToLoadConfig}</div>
           ) : null}
           {errorMessage ? <div className="error-banner">{errorMessage}</div> : null}
+          {profileSync.syncRequestError ? (
+            <div className="error-banner">{profileSync.syncRequestError}</div>
+          ) : null}
 
-          {profileStatus ? (
+          <ProfileSyncFailureBanner
+            syncState={profileSync.syncState}
+            isBusy={profileSync.isSyncBusy}
+            onRetry={profileSync.syncNow}
+          />
+
+          {profileSync.profileStatus ? (
             <ProfileHealthBanner
-              profileStatus={profileStatus}
-              isSaving={isSaving}
-              onRegenerate={async () => {
-                setErrorMessage(null);
-                try {
-                  const appApi = getApiOrThrow();
-                  await appApi.profile.regenerate();
-                  await refreshProfileStatus();
-                } catch (error) {
-                  const message =
-                    error instanceof Error ? error.message : t.app.regenerateProfileFailed;
-                  setErrorMessage(message);
-                }
-              }}
+              profileStatus={profileSync.profileStatus}
+              isSyncing={profileSync.isSyncBusy}
+              onRegenerate={profileSync.syncNow}
               onOpenFolder={async () => {
                 const appApi = getApiOrThrow();
                 await appApi.profile.openFolder();
@@ -269,7 +260,14 @@ export default function App(): JSX.Element {
 
         <AppFooter setTheme={setTheme} theme={theme} />
       </div>
-      {isSaving ? <div className="saving-chip">{t.app.saving}</div> : null}
+      <div className="status-chip-stack">
+        {isSaving ? <div className="saving-chip">{t.app.saving}</div> : null}
+        <ProfileSyncIndicator
+          syncState={profileSync.syncState}
+          isBusy={profileSync.isSyncBusy}
+          onSyncNow={profileSync.syncNow}
+        />
+      </div>
     </div>
   );
 }

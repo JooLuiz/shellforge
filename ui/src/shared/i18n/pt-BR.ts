@@ -73,9 +73,25 @@ export const ptBrDictionary: AppTranslationDictionary = {
       managedBlockMissing: {
         message: "O bloco gerenciado do ShellForge está ausente no seu profile do PowerShell.",
         remediation:
-          "Salve qualquer alteração em Comandos Predefinidos ou Ações Personalizadas para regenerar o bloco, ou clique em Regenerar bloco do profile abaixo.",
+          "Clique em Regenerar bloco do profile abaixo para gravar o bloco do ShellForge no seu profile.",
       },
     },
+  },
+  profileSync: {
+    statusLabel: "Status de sincronização do profile do PowerShell",
+    phases: {
+      checking: "Verificando profile…",
+      synced: "Profile sincronizado",
+      outOfSync: "Profile dessincronizado",
+      pending: "Sincronização pendente",
+      syncing: "Sincronizando profile…",
+      failed: "Falha ao sincronizar profile",
+    },
+    syncNow: "Sincronizar agora",
+    retry: "Tentar novamente",
+    failedTitle: "Falha ao sincronizar o profile do PowerShell",
+    failedConfigSaved:
+      "Suas alterações foram salvas no ShellForge, mas os aliases do seu profile do PowerShell não foram atualizados. Corrija o problema e tente novamente.",
   },
   footer: {
     copyright: "© 2024–2026 ShellForge. Todos os direitos reservados. Desenvolvido por Joao Luiz de Castro",
