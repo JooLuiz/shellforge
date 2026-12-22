@@ -3,6 +3,7 @@ import path from "node:path";
 import type { ProfileSyncEvent } from "../../shared/types";
 import { IPC_CHANNELS } from "./channels";
 import { getProfileStatus } from "../services/profileBlock";
+import { findNearestExistingDirectory } from "../services/profileHealth";
 import { resolveProfilePath } from "../services/profilePath";
 import { getProfileSyncService, setProfileSyncBroadcaster } from "../services/profileSyncService";
 
@@ -36,6 +37,7 @@ export function registerProfileIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.profileOpenFolder, async () => {
     const profilePath = await resolveProfilePath();
     const profileDirectoryPath = path.dirname(profilePath);
-    void shell.openPath(profileDirectoryPath);
+    // The folder may not exist yet (the first sync creates it): open its closest parent then.
+    void shell.openPath(findNearestExistingDirectory(profileDirectoryPath) ?? profileDirectoryPath);
   });
 }

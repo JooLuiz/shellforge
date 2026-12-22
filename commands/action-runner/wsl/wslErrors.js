@@ -24,10 +24,26 @@ const { WSL_EXIT_CODES, ERROR_CODE_BY_EXIT_CODE } = require("./wslExitCodes");
 // The text is translated (e.g. Portuguese), but the code is stable.
 const DISTRO_NOT_FOUND_CODE = /DISTRO_NOT_FOUND/;
 const COPY_SHAPE_CODE = /^(ERR_FS_CP_[A-Z_]+):\s*/;
+// wsl.exe's own failures (e.g. an unknown distro) end with 0xFFFFFFFF and are printed on stdout;
+// the scripts use small exit codes, so their stdout (file content, listings) is never read here.
+const WSL_EXE_FAILURE_EXIT_CODES = new Set([4294967295, -1]);
+const MAX_WSL_EXE_MESSAGE_LENGTH = 300;
+
+/** wsl.exe's own message (UTF-8, since WSL_UTF8=1 is set), or "" when the script itself ran. */
+function readWslExeOutput(result) {
+  if (!WSL_EXE_FAILURE_EXIT_CODES.has(result.exitCode) || result.stdout == null) {
+    return "";
+  }
+  return (Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout)).trim();
+}
 
 function readMessage(result) {
   const text = result.stderr.trim();
-  return text.length > 0 ? text : `exit code ${result.exitCode}`;
+  if (text.length > 0) {
+    return text;
+  }
+  const wslExeText = readWslExeOutput(result).replace(/\s*\r?\n\s*/g, " ");
+  return wslExeText.length > 0 ? wslExeText.slice(0, MAX_WSL_EXE_MESSAGE_LENGTH) : `exit code ${result.exitCode}`;
 }
 
 /**
@@ -59,7 +75,7 @@ function findInfrastructureError(result, prefix, distro) {
     return isMissing ? markNotRetryable(error) : error;
   }
 
-  if (DISTRO_NOT_FOUND_CODE.test(result.stderr)) {
+  if (DISTRO_NOT_FOUND_CODE.test(result.stderr) || DISTRO_NOT_FOUND_CODE.test(readWslExeOutput(result))) {
     return markNotRetryable(new Error(`${prefix} ${describeDistro(distro)} was not found (see "wsl -l")`));
   }
 

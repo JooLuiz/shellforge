@@ -98,6 +98,36 @@ test("toWslFailure: wsl.exe missing and unknown distros are final", () => {
   assert.match(toWslFailure(result({ exitCode: 1, stderr: "WSL_E_DEFAULT_DISTRO_NOT_FOUND" }), { prefix: PREFIX }).message, /default WSL distro/);
 });
 
+test("toWslFailure: wsl.exe's own distro error on stdout (real wsl.exe, exit 0xFFFFFFFF) is final", () => {
+  const stdout = Buffer.from("Não há distribuição com o nome fornecido.\r\nCódigo de erro: Wsl/Service/WSL_E_DISTRO_NOT_FOUND\r\n", "utf8");
+  const distro = toWslFailure(result({ exitCode: 4294967295, stdout }), { prefix: PREFIX, distro: "Nope" });
+  assert.equal(distro.message, `${PREFIX} WSL distro "Nope" was not found (see "wsl -l")`);
+  assert.equal(isNotRetryable(distro), true);
+
+  const defaultDistro = toWslFailure(result({ exitCode: -1, stdout: Buffer.from("WSL_E_DEFAULT_DISTRO_NOT_FOUND") }), { prefix: PREFIX });
+  assert.match(defaultDistro.message, /default WSL distro was not found/);
+});
+
+test("toWslFailure: a script's stdout is never read as a wsl.exe error", () => {
+  const stdout = Buffer.from("file content mentioning WSL_E_DISTRO_NOT_FOUND");
+  const error = toWslFailure(result({ exitCode: 1, stdout }), { prefix: PREFIX, distro: "Ubuntu" });
+  assert.equal(error.message, `${PREFIX} WSL command failed (WSL distro "Ubuntu"): exit code 1`);
+  assert.equal(isNotRetryable(error), false);
+});
+
+test("toWslFailure: other wsl.exe failures show wsl.exe's stdout message on one line", () => {
+  const stdout = Buffer.from("The virtual machine could not be started.\r\nError code: Wsl/Service/CreateInstance/E_FAIL\r\n");
+  const error = toWslFailure(result({ exitCode: 4294967295, stdout }), { prefix: PREFIX });
+  assert.equal(
+    error.message,
+    `${PREFIX} WSL command failed (default WSL distro): The virtual machine could not be started. Error code: Wsl/Service/CreateInstance/E_FAIL`
+  );
+  assert.equal(isNotRetryable(error), false);
+
+  const long = toWslFailure(result({ exitCode: 4294967295, stdout: Buffer.from("x".repeat(1000)) }), { prefix: PREFIX });
+  assert.ok(long.message.endsWith(`: ${"x".repeat(300)}`));
+});
+
 test("toWslFailure maps script exit codes to file error codes", () => {
   const cases = [
     [WSL_EXIT_CODES.ENOENT, "ENOENT"],

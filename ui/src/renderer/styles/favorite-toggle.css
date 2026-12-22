@@ -1,7 +1,14 @@
+/* The star sits right after the name; a long name wraps instead of pushing the star out. */
 .custom-row-title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.custom-row-title .list-row-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .favorite-toggle {

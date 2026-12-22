@@ -52,6 +52,7 @@ export function CustomActionsList({
             <div className="list-row-main custom-row-main">
               <div className="row-left custom-row-left">
                 <div className="custom-row-title">
+                  <h3 className="list-row-title">{actionName}</h3>
                   <FavoriteToggle
                     isFavorite={customActionUi?.favorite ?? false}
                     disabled={isRowPending}
@@ -61,7 +62,6 @@ export function CustomActionsList({
                       })
                     }
                   />
-                  <h3 className="list-row-title">{actionName}</h3>
                 </div>
                 <div className="row-actions">
                   <button

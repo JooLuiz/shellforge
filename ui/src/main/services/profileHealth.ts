@@ -36,9 +36,36 @@ async function readCurrentUserExecutionPolicy(): Promise<string | null> {
   }
 }
 
+/** The folder itself, or its closest parent that exists (null when none does). */
+export function findNearestExistingDirectory(directoryPath: string): string | null {
+  let current = path.resolve(directoryPath);
+  for (;;) {
+    try {
+      if (fs.statSync(current).isDirectory()) {
+        return current;
+      }
+    } catch {
+      // Missing: try the parent.
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return null;
+    }
+    current = parent;
+  }
+}
+
+/**
+ * A missing profile folder (e.g. no Documents\WindowsPowerShell yet) is fine: regenerating creates
+ * it. What matters is that the closest existing folder can be written.
+ */
 function canWriteDirectory(directoryPath: string): boolean {
+  const existingDirectory = findNearestExistingDirectory(directoryPath);
+  if (!existingDirectory) {
+    return false;
+  }
   try {
-    fs.accessSync(directoryPath, fs.constants.W_OK);
+    fs.accessSync(existingDirectory, fs.constants.W_OK);
     return true;
   } catch {
     return false;
@@ -46,6 +73,11 @@ function canWriteDirectory(directoryPath: string): boolean {
 }
 
 function canWriteProfileFile(profilePath: string, profileDirectoryPath: string): boolean {
+  if (!fs.existsSync(profileDirectoryPath)) {
+    // Created together with its folder; the folder check above covers it.
+    return true;
+  }
+
   if (fs.existsSync(profilePath)) {
     try {
       fs.accessSync(profilePath, fs.constants.W_OK);

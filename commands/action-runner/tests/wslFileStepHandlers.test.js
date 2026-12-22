@@ -146,6 +146,9 @@ test("fileExists and dirExists check WSL paths inside WSL and fail when WSL fail
 
     answer = { exitCode: 1, stderr: "WSL_E_DISTRO_NOT_FOUND" };
     await assert.rejects(evaluateConditionWithWsl(uncFile, "fileExists"), /ifElse: WSL distro "Ubuntu" was not found/);
+    // Real wsl.exe prints it on stdout and exits with 0xFFFFFFFF.
+    answer = { exitCode: 4294967295, stdout: "Código de erro: Wsl/Service/WSL_E_DISTRO_NOT_FOUND\r\n" };
+    await assert.rejects(evaluateConditionWithWsl(uncFile, "fileExists"), /ifElse: WSL distro "Ubuntu" was not found/);
   });
 });
 
