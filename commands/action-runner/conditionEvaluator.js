@@ -1,15 +1,8 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
@@ -194,20 +187,31 @@ function evaluateCondition(leftValue, operator, rightValue, flags) {
 }
 
 /**
- * Walks an and/or/not tree. evaluateLeaf(leaf) returns a boolean for a { left, operator, ... } node.
+ * Walks an and/or/not tree. evaluateLeaf(leaf) returns a boolean (or a promise of one, e.g. a
+ * fileExists check inside WSL) for a { left, operator, ... } node. Leaves run one after another:
  * "and" stops at the first false leaf and "or" at the first true one, so later leaves are not resolved.
  */
-function evaluateConditionTree(node, evaluateLeaf) {
+async function evaluateConditionTree(node, evaluateLeaf) {
   if (Array.isArray(node.and)) {
-    return node.and.every((childNode) => evaluateConditionTree(childNode, evaluateLeaf));
+    for (const childNode of node.and) {
+      if (!(await evaluateConditionTree(childNode, evaluateLeaf))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   if (Array.isArray(node.or)) {
-    return node.or.some((childNode) => evaluateConditionTree(childNode, evaluateLeaf));
+    for (const childNode of node.or) {
+      if (await evaluateConditionTree(childNode, evaluateLeaf)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   if (node.not !== undefined) {
-    return !evaluateConditionTree(node.not, evaluateLeaf);
+    return !(await evaluateConditionTree(node.not, evaluateLeaf));
   }
 
   return evaluateLeaf(node);

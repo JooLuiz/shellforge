@@ -43,7 +43,7 @@ function validateLeftOperand(leaf: Record<string, unknown>, operator: string): L
     : [
         {
           fieldKey: "left",
-          message: 'ifElse "Compare value" must be a single {{context.*}} or {{env.*}} placeholder.',
+          message: 'ifElse "Compare value" must be a single {{context.*}}, {{env.*}} or {{date.*}} placeholder.',
         },
       ];
 }

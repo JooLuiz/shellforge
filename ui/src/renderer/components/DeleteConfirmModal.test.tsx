@@ -131,3 +131,44 @@ describe("DeleteConfirmModal", () => {
     expect(screen.getByRole("button", { name: "Delete" }).className).toContain("button-red");
   });
 });
+
+describe("DeleteConfirmModal extras", () => {
+  it("renders extra content and the variant's own button labels", () => {
+    localStorage.setItem("shell-forge-locale", "en");
+    window.api = {
+      locale: { sync: vi.fn(), onChanged: vi.fn(() => vi.fn()) },
+    } as unknown as typeof window.api;
+
+    const { rerender } = render(
+      <I18nProvider>
+        <DeleteConfirmModal
+          closeDeleteModal={vi.fn()}
+          confirmDelete={vi.fn(async () => undefined)}
+          isDeleting={false}
+          itemName="Old Task"
+          variant="leftoverScheduledTask"
+        >
+          <p>extra details</p>
+        </DeleteConfirmModal>
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("heading", { name: "Remove Windows task Old Task?" })).toBeTruthy();
+    expect(screen.getByText("extra details")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeTruthy();
+
+    rerender(
+      <I18nProvider>
+        <DeleteConfirmModal
+          closeDeleteModal={vi.fn()}
+          confirmDelete={vi.fn(async () => undefined)}
+          isDeleting={true}
+          itemName="Old Task"
+          variant="leftoverScheduledTask"
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "Removing..." })).toBeTruthy();
+  });
+});

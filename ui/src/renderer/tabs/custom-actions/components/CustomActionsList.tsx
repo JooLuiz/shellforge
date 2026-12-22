@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { AppConfig } from "../../../../shared/types";
 import type { RowMetadataPatch } from "../types";
+import { FavoriteToggle } from "./FavoriteToggle";
 
 function normalizeAliasValue(aliasCandidate: string, actionName: string): string {
   const normalizedAliasCandidate = aliasCandidate.trim();
@@ -50,7 +51,18 @@ export function CustomActionsList({
           <article key={actionName} className="list-row">
             <div className="list-row-main custom-row-main">
               <div className="row-left custom-row-left">
-                <h3 className="list-row-title">{actionName}</h3>
+                <div className="custom-row-title">
+                  <h3 className="list-row-title">{actionName}</h3>
+                  <FavoriteToggle
+                    isFavorite={customActionUi?.favorite ?? false}
+                    disabled={isRowPending}
+                    onToggle={() =>
+                      void saveRowMetadata(actionName, {
+                        favorite: !(customActionUi?.favorite ?? false),
+                      })
+                    }
+                  />
+                </div>
                 <div className="row-actions">
                   <button
                     type="button"

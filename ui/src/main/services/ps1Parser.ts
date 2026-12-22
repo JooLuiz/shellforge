@@ -42,8 +42,15 @@ function parseCommand(content: string): string {
   return actionLine.slice(lastSemicolonIndex + 2, trailingTemplateIndex).trim();
 }
 
+const TASK_NAME_PATTERN = /\$TaskName\s*=\s*"([^"]+)"/m;
+
+/** The `$TaskName` a script registers, or undefined when the assignment is missing. */
+export function readTaskNameFromContent(content: string): string | undefined {
+  return content.match(TASK_NAME_PATTERN)?.[1];
+}
+
 export function parseScheduledTaskContent(fileName: string, content: string): ScheduledTaskRecord {
-  const actionNameMatch = content.match(/\$TaskName\s*=\s*"([^"]+)"/m);
+  const actionNameMatch = content.match(TASK_NAME_PATTERN);
   if (!actionNameMatch) {
     throw new Error('Missing "$TaskName" assignment');
   }
@@ -67,6 +74,7 @@ export function parseScheduledTaskContent(fileName: string, content: string): Sc
     command: parseCommand(content),
     commandMetadata: parseScheduledCommandMetadataLine(content) ?? undefined,
     isEnabled: false,
+    registrationStatus: "unknown",
   };
 }
 
@@ -87,10 +95,12 @@ export function listScheduledTaskRecords(): ScheduledTaskRecord[] {
       return {
         fileName,
         actionName: fileName,
+        taskName: readTaskNameFromContent(content),
         triggerTimes: [],
         weekdays: [],
         command: "",
         isEnabled: false,
+        registrationStatus: "unknown",
         parseError,
       };
     }

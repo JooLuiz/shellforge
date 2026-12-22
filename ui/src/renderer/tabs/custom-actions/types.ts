@@ -57,6 +57,7 @@ export type StepUpdater = (step: ActionStep) => ActionStep;
 
 export interface RowMetadataPatch {
   availableOnCLI?: boolean;
+  favorite?: boolean;
   primaryAlias?: string;
 }
 

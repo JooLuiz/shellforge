@@ -83,6 +83,13 @@ test("registerSecret also masks each line of a multi-line secret", () => {
   assert.equal(redactSecrets("got line-two-secret"), `got ${REDACTED_PLACEHOLDER}`);
 });
 
+test("registerSecret masks each line of a multi-line secret split by a bare carriage return", () => {
+  registerSecret("progress-one-secret\rprogress-two-secret");
+
+  assert.equal(redactSecrets("got progress-two-secret"), `got ${REDACTED_PLACEHOLDER}`);
+  assert.equal(redactSecrets("got progress-one-secret"), `got ${REDACTED_PLACEHOLDER}`);
+});
+
 test("registerSecret masks the JSON-escaped form of a secret", () => {
   const password = 'pa"ss\\word';
   registerSecret(password);

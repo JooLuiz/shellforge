@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { AppConfig } from "../../../../shared/types";
 import type { RowMetadataPatch } from "../types";
+import { applyRowMetadataPatch, removeActionFromConfig } from "../utils/actionRowConfig";
+import { useSerializedRowSaves } from "./useSerializedRowSaves";
 
 interface UseActionRowsInput {
   config: AppConfig;
@@ -32,12 +34,8 @@ export function useActionRows({
   const [aliasDraftByActionName, setAliasDraftByActionName] = useState<
     Record<string, string>
   >({});
-  const [rowPendingByActionName, setRowPendingByActionName] = useState<
-    Record<string, boolean>
-  >({});
-  const [rowSaveErrorMessage, setRowSaveErrorMessage] = useState<string | null>(
-    null,
-  );
+  const { rowPendingByActionName, rowSaveErrorMessage, runRowSave } =
+    useSerializedRowSaves({ config, onSave });
 
   useEffect(() => {
     const nextAliasDraftByActionName = actionNames.reduce(
@@ -51,128 +49,19 @@ export function useActionRows({
     setAliasDraftByActionName(nextAliasDraftByActionName);
   }, [actionNames, config.ui.customActions]);
 
-  useEffect(() => {
-    setRowPendingByActionName((previousPendingByActionName) => {
-      const nextPendingByActionName: Record<string, boolean> = {};
-      actionNames.forEach((actionName) => {
-        if (previousPendingByActionName[actionName]) {
-          nextPendingByActionName[actionName] = true;
-        }
-      });
-      return nextPendingByActionName;
-    });
-  }, [actionNames]);
-
-  const setRowPendingState = (actionName: string, isPending: boolean): void => {
-    setRowPendingByActionName((previousPendingByActionName) => {
-      const wasPending = previousPendingByActionName[actionName] ?? false;
-      if (wasPending === isPending) {
-        return previousPendingByActionName;
-      }
-
-      if (isPending) {
-        return {
-          ...previousPendingByActionName,
-          [actionName]: true,
-        };
-      }
-
-      const nextPendingByActionName = { ...previousPendingByActionName };
-      delete nextPendingByActionName[actionName];
-      return nextPendingByActionName;
-    });
-  };
-
-  const saveRowMetadata = async (
+  // Saves are queued (not rejected) while others run, so no edit is dropped.
+  const saveRowMetadata = (
     actionName: string,
     metadataPatch: RowMetadataPatch,
-  ): Promise<boolean> => {
-    if (rowPendingByActionName[actionName]) {
-      return false;
-    }
+  ): Promise<boolean> =>
+    runRowSave(actionName, (latestConfig) =>
+      applyRowMetadataPatch(latestConfig, actionName, metadataPatch),
+    );
 
-    setRowSaveErrorMessage(null);
-    const currentCustomActionUi = config.ui.customActions[actionName];
-    if (!currentCustomActionUi) {
-      return false;
-    }
-
-    setRowPendingState(actionName, true);
-    const nextPrimaryAliasCandidate = metadataPatch.primaryAlias?.trim();
-    const nextPrimaryAlias =
-      metadataPatch.primaryAlias !== undefined
-        ? nextPrimaryAliasCandidate && nextPrimaryAliasCandidate.length > 0
-          ? nextPrimaryAliasCandidate
-          : actionName
-        : undefined;
-    const nextAliases =
-      nextPrimaryAlias && nextPrimaryAlias.length > 0
-        ? [
-            nextPrimaryAlias,
-            ...currentCustomActionUi.aliases.filter(
-              (alias) => alias !== nextPrimaryAlias,
-            ),
-          ]
-        : currentCustomActionUi.aliases;
-    const nextConfig: AppConfig = {
-      ...config,
-      ui: {
-        ...config.ui,
-        customActions: {
-          ...config.ui.customActions,
-          [actionName]: {
-            availableOnCLI:
-              metadataPatch.availableOnCLI ?? currentCustomActionUi.availableOnCLI,
-            aliases: nextAliases,
-          },
-        },
-      },
-    };
-
-    try {
-      await onSave(nextConfig);
-      return true;
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Unknown save error";
-      setRowSaveErrorMessage(message);
-      return false;
-    } finally {
-      setRowPendingState(actionName, false);
-    }
-  };
-
-  const deleteAction = async (actionName: string): Promise<boolean> => {
-    if (rowPendingByActionName[actionName]) {
-      return false;
-    }
-
-    setRowSaveErrorMessage(null);
-    setRowPendingState(actionName, true);
-    const nextActionRunner = { ...config.actionRunner };
-    const nextCustomActions = { ...config.ui.customActions };
-    delete nextActionRunner[actionName];
-    delete nextCustomActions[actionName];
-
-    try {
-      await onSave({
-        ...config,
-        actionRunner: nextActionRunner,
-        ui: {
-          ...config.ui,
-          customActions: nextCustomActions,
-        },
-      });
-      return true;
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Unknown save error";
-      setRowSaveErrorMessage(message);
-      return false;
-    } finally {
-      setRowPendingState(actionName, false);
-    }
-  };
+  const deleteAction = (actionName: string): Promise<boolean> =>
+    runRowSave(actionName, (latestConfig) =>
+      removeActionFromConfig(latestConfig, actionName),
+    );
 
   return {
     actionNames,

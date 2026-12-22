@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ScheduledTaskRecord } from "../../../../shared/types";
-import { filterScheduledTasks } from "./scheduledTaskSearch";
+import { filterLeftoverTasks, filterScheduledTasks } from "./scheduledTaskSearch";
 
 describe("filterScheduledTasks", () => {
   const scheduledTasks: ScheduledTaskRecord[] = [
@@ -11,6 +11,7 @@ describe("filterScheduledTasks", () => {
       weekdays: ["Monday"],
       command: "clockify-login",
       isEnabled: true,
+      registrationStatus: "registered",
     },
     {
       fileName: "setup-message.ps1",
@@ -19,6 +20,7 @@ describe("filterScheduledTasks", () => {
       weekdays: ["Friday"],
       command: "send-message",
       isEnabled: false,
+      registrationStatus: "notRegistered",
     },
   ];
 
@@ -33,5 +35,22 @@ describe("filterScheduledTasks", () => {
 
   it("returns all tasks when the search query is empty", () => {
     expect(filterScheduledTasks(scheduledTasks, "  ")).toEqual(scheduledTasks);
+  });
+});
+
+describe("filterLeftoverTasks", () => {
+  const leftoverTasks = [
+    { taskName: "Old Report", state: "Ready", command: "send-report" },
+    { taskName: "Restart PC", state: "Disabled", command: "restart" },
+  ];
+
+  it("returns every task for an empty query", () => {
+    expect(filterLeftoverTasks(leftoverTasks, "  ")).toBe(leftoverTasks);
+  });
+
+  it("matches the task name or the command, ignoring case", () => {
+    expect(filterLeftoverTasks(leftoverTasks, "REPORT")).toEqual([leftoverTasks[0]]);
+    expect(filterLeftoverTasks(leftoverTasks, "restart")).toEqual([leftoverTasks[1]]);
+    expect(filterLeftoverTasks(leftoverTasks, "nothing")).toEqual([]);
   });
 });

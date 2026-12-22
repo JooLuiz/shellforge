@@ -17,6 +17,7 @@ import type { CustomActionUiConfig } from "./types";
 const customActions: Record<string, CustomActionUiConfig> = {
   performApiRequest: {
     availableOnCLI: true,
+    favorite: false,
     aliases: ["perform-api-request", "notify"],
   },
 };
@@ -169,6 +170,7 @@ describe("scheduledTaskCommand", () => {
       ...customActions,
       hiddenAction: {
         availableOnCLI: false,
+        favorite: false,
         aliases: ["hidden"],
       },
     };

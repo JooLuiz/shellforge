@@ -1,15 +1,8 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
@@ -24,6 +17,7 @@
 const path = require("node:path");
 const { markNotRetryable } = require("../stepRetry");
 const { isPermanentFileError } = require("../fileErrorCodes");
+const { resolveFileTarget } = require("../wsl/wslPaths");
 
 function notRetryablePathError(action, message) {
   return markNotRetryable(new Error(`[Action Runner] ${action}: ${message}`));
@@ -59,8 +53,24 @@ function resolveStepPath(value, action, fieldName) {
   throw notRetryablePathError(action, `"${fieldName}" must be a non-empty path${hint}`);
 }
 
+/**
+ * Like resolveStepPath, but on Windows a WSL path ("/home/x", "\\wsl.localhost\Ubuntu\x") becomes a
+ * WSL target and "/mnt/c/x" becomes "C:\x" (wslPaths.js). Returns { kind: "native", path } or
+ * { kind: "wsl", path, distro, ... }. A bad "wslDistro" is a config error, not retried.
+ */
+function resolveStepTarget(step, fieldName, action) {
+  resolveStepPath(step[fieldName], action, fieldName);
+  const { target, issue } = resolveFileTarget(step[fieldName], { wsl: step.wsl, wslDistro: step.wslDistro });
+
+  if (issue) {
+    throw notRetryablePathError(action, issue);
+  }
+  return target;
+}
+
 module.exports = {
   notRetryablePathError,
   toPathStepError,
   resolveStepPath,
+  resolveStepTarget,
 };

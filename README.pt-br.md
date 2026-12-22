@@ -166,15 +166,15 @@ Valores suportados em `action` de cada passo:
 | `closeBrowser`    | —                                                               | —                                                                                                                         |
 | `forEachElement`  | `selector`, `steps`                                             | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                      |
 | `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | `as`, `continueOnError`, `storeFailuresAs`                                                                                |
-| `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName` |
+| `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName`, `wsl`, `wslDistro` |
 | `setVariable`     | `source`, `storeAs`                                             | `secret`                                                                                                                  |
-| `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
-| `readFile`        | `path`, `storeAs`                                               | `format`, `encoding`, `optional`, `secret`                                                                                |
-| `writeFile`       | `path`, `content`                                               | `backupIfExists`, `append`, `storeAs`                                                                                     |
-| `listPaths`       | `path`, `storeAs`                                               | `pattern`, `type`, `recursive`, `maxDepth`, `contains`, `caseSensitive`, `optional`                                       |
-| `copyPath`        | `from`, `to`                                                    | `exclude`, `overwrite`, `storeAs`                                                                                         |
-| `deletePath`      | `path` (caminho completo)                                       | `recursive`, `optional`, `storeAs`                                                                                        |
-| `createDir`       | `path`                                                          | `storeAs`                                                                                                                 |
+| `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret`, `liveOutput` |
+| `readFile`        | `path`, `storeAs`                                               | `format`, `encoding`, `optional`, `secret`, `wsl`, `wslDistro`, `timeout`                                                 |
+| `writeFile`       | `path`, `content`                                               | `backupIfExists`, `append`, `storeAs`, `wsl`, `wslDistro`, `timeout`                                                      |
+| `listPaths`       | `path`, `storeAs`                                               | `pattern`, `type`, `recursive`, `maxDepth`, `contains`, `caseSensitive`, `optional`, `wsl`, `wslDistro`, `timeout`        |
+| `copyPath`        | `from`, `to`                                                    | `exclude`, `overwrite`, `storeAs`, `wsl`, `wslDistro`, `timeout`                                                          |
+| `deletePath`      | `path` (caminho completo)                                       | `recursive`, `optional`, `storeAs`, `wsl`, `wslDistro`, `timeout`                                                         |
+| `createDir`       | `path`                                                          | `storeAs`, `wsl`, `wslDistro`, `timeout`                                                                                  |
 | `transform`       | `expression`, `storeAs`                                         | `timeoutMs` (1–10000, padrão 1000), `secret`                                                                              |
 | `getArguments`    | —                                                               | `required`, `optional`, `defaults`                                                                                        |
 | `invokeAction`    | `name`                                                          | `args`, `continueOnError`, `storeAs`                                                                                      |
@@ -361,6 +361,12 @@ Use `env` para passar variáveis de ambiente ao comando em vez de colar valores 
 }
 ```
 
+Defina `liveOutput: true` para mostrar cada linha de stdout e stderr enquanto o comando roda (como `shell stdout: ...` / `shell stderr: ...`), útil para comandos longos como execuções de agentes com `timeout: 0`. Essas linhas aparecem mesmo sem `-v`, com segredos mascarados, e o bloco de stdout/stderr que o `-v` mostra no final é omitido nesse passo. A saída é mostrada por linha, e um retorno de carro também encerra a linha, então cada atualização de progresso aparece em sua própria linha. Texto sem quebra de linha aparece quando o comando termina, ou em partes de cerca de 65.536 caracteres. Uma parte nunca é cortada no meio de um segredo registrado: a saída pode ficar retida até chegar cerca do dobro disso, enquanto um segredo ainda pode estar chegando, e uma parte pode ficar maior para manter um segredo inteiro. Enquanto houver um segredo registrado com mais de 65.536 caracteres, esse texto é mostrado inteiro quando a linha termina. Quando o comando é interrompido (por `timeout`, `maxBuffer` ou um sinal), a última linha incompleta não é mostrada ao vivo (ela continua no resultado armazenado); com `-v` ela é mostrada quando o comando termina, como `shell stdout (unfinished line, not printed live): ...`. Os segredos são mascarados linha por linha, então uma linha de um segredo de várias linhas com menos de 8 caracteres não é mascarada. O resultado armazenado, `maxBuffer`, `timeout`, `ignoreExitCode` e as mensagens de falha são os mesmos de sem ele. `liveOutput` não pode ser usado com `secret: true`, pois o stdout só é mascarado quando o comando termina. A janela **Run Now** do app mostra essas linhas conforme chegam.
+
+```json
+{ "action": "shell", "command": "agent --run task.md", "timeout": 0, "liveOutput": true }
+```
+
 Defina `outputFormat` (junto com `storeAs`, que ele exige) para transformar o stdout em dados que os passos seguintes usam diretamente. O resultado armazenado mantém `stdout`, `stderr` e `exitCode` e ganha o campo `parsed`: `json` interpreta o stdout como JSON, `lines` gera um array de linhas não vazias e sem espaços nas pontas (funciona com CRLF), e `text` devolve o stdout como está. JSON inválido falha o passo; com `ignoreExitCode: true` e um comando que falha, o erro de interpretação vira um aviso no log e `parsed` fica de fora. Com `secret: true`, cada valor interpretado também é mascarado.
 
 ```json
@@ -384,10 +390,10 @@ Defina `outputFormat` (junto com `storeAs`, que ele exige) para transformar o st
 { "action": "writeFile", "path": "C:\\jira\\{{context.ticket}}\\STATUS.md", "content": "- {{context.stage}}\n", "append": true }
 ```
 
-**Passos de caminho** (`listPaths`, `copyPath`, `deletePath`, `createDir`) substituem `mkdir`, `find`, `cp`/`rsync --exclude` e `rm -rf` em scripts. Eles funcionam com caminhos do Windows; caminhos do WSL (`/home/...`) ainda não são suportados, então mantenha esses em um passo `shell`. Os campos de caminho aceitam interpolação; prefira caminhos absolutos (caminhos relativos partem do diretório de trabalho). Os quatro aceitam `retry`, o que ajuda com arquivos bloqueados por outro programa; erros sobre a forma do caminho (um arquivo onde se espera uma pasta, copiar uma pasta para dentro dela mesma) falham na hora.
+**Passos de caminho** (`listPaths`, `copyPath`, `deletePath`, `createDir`) substituem `mkdir`, `find`, `cp`/`rsync --exclude` e `rm -rf` em scripts. Eles funcionam com caminhos do Windows e com caminhos do WSL (`/home/...` com `"wsl": true`, veja **Caminhos do WSL** abaixo). Os campos de caminho aceitam interpolação; prefira caminhos absolutos (caminhos relativos partem do diretório de trabalho). Os quatro aceitam `retry`, o que ajuda com arquivos bloqueados por outro programa; erros sobre a forma do caminho (um arquivo onde se espera uma pasta, copiar uma pasta para dentro dela mesma) falham na hora.
 
 - **`createDir`** cria `path` e as pastas pai que faltam. Uma pasta existente não é erro. `storeAs` guarda o caminho da pasta.
-- **`deletePath`** apaga um arquivo, uma pasta ou um link. `path` deve ser um caminho completo, com letra de unidade ou compartilhamento (`C:\...`, `\\servidor\compartilhamento\...`); `\tmp` é recusado porque o Windows o colocaria na unidade atual. Uma pasta com conteúdo precisa de `recursive: true`; sem isso o passo falha e nada é apagado. Um caminho inexistente falha o passo, a menos que `optional: true` (então é ignorado). Um link ou junction é removido como link: a pasta para a qual ele aponta nunca é tocada. Raízes de unidade e de compartilhamento (`C:\`, `\\servidor\compartilhamento`, `\\?\UNC\servidor\compartilhamento`), sua pasta pessoal e as pastas acima dela (ex.: `C:\Users`) e as pastas Windows, Program Files e ProgramData são sempre recusadas; pastas dentro delas (ex.: um cache dentro da sua pasta pessoal) são permitidas. Nomes curtos (`C:\PROGRA~1`) e junctions no caminho são resolvidos antes dessa verificação, e compartilhamentos administrativos (`\\host\C$\Windows`, `\\?\UNC\host\C$\...`, qualquer host) e caminhos `\\?\C:\` são verificados pelo caminho da unidade. `storeAs` guarda `{ path, deleted, type }` (`type` é `file`, `dir`, `link`, ou `null` quando não havia nada).
+- **`deletePath`** apaga um arquivo, uma pasta ou um link. `path` deve ser um caminho completo, com letra de unidade ou compartilhamento (`C:\...`, `\\servidor\compartilhamento\...`) ou um caminho do WSL; `\tmp` (e `/tmp` sem `wsl: true`) são recusados porque o Windows os colocaria na unidade atual. Uma pasta com conteúdo precisa de `recursive: true`; sem isso o passo falha e nada é apagado. Um caminho inexistente falha o passo, a menos que `optional: true` (então é ignorado). Um link ou junction é removido como link: a pasta para a qual ele aponta nunca é tocada. Raízes de unidade e de compartilhamento (`C:\`, `\\servidor\compartilhamento`, `\\?\UNC\servidor\compartilhamento`), sua pasta pessoal e as pastas acima dela (ex.: `C:\Users`) e as pastas Windows, Program Files e ProgramData são sempre recusadas; pastas dentro delas (ex.: um cache dentro da sua pasta pessoal) são permitidas. Nomes curtos (`C:\PROGRA~1`) e junctions no caminho são resolvidos antes dessa verificação, e compartilhamentos administrativos (`\\host\C$\Windows`, `\\?\UNC\host\C$\...`, qualquer host) e caminhos `\\?\C:\` são verificados pelo caminho da unidade. `storeAs` guarda `{ path, deleted, type }` (`type` é `file`, `dir`, `link`, ou `null` quando não havia nada).
 - **`copyPath`** copia o arquivo ou a pasta em `from` para o caminho exato `to` (como `cp -a from/. to/`: o conteúdo de uma pasta vai para dentro de `to`, criando-a e as pastas pai). `exclude` lista nomes ou padrões a ignorar em qualquer nível (ex.: `["node_modules", "*.log"]`; apenas nomes, sem diferenciar maiúsculas de minúsculas). Arquivos existentes são substituídos, a menos que `overwrite: false`, que falha o passo quando `to` já existe. As datas dos arquivos são mantidas, e links e junctions são copiados como links para o mesmo destino (o conteúdo deles não é copiado); um arquivo ou pasta real no destino nunca é substituído por um link. A cópia de uma pasta não é atômica: se falhar no meio, os arquivos já copiados ficam; por isso `overwrite: false` não pode ser combinado com `retry`. No Windows, criar um symlink de arquivo ou um symlink de pasta relativo exige o Modo de Desenvolvedor ou direitos de administrador; um erro de permissão ao criar um (sem o Modo de Desenvolvedor, ou uma pasta sem permissão de escrita) falha o passo na hora (sem repetir) com uma dica para corrigir ou adicionar o nome do link em `exclude`. Junctions não precisam do Modo de Desenvolvedor. `storeAs` guarda o caminho de destino.
 - **`listPaths`** lista as entradas da pasta `path` cujo nome corresponde a `pattern` (`*` quaisquer caracteres, `?` um caractere; padrão `*`; sem diferenciar maiúsculas de minúsculas, a menos que `caseSensitive: true`) e as guarda em `storeAs` como uma lista de `{ path, name, type, relativePath }` (`path` é o caminho absoluto, `type` é `file` ou `dir`), ordenada por `relativePath`. `type` limita o resultado a `file` ou `dir` (padrão `any`). `recursive: true` também lista subpastas, até `maxDepth` níveis (1–100; 1 = apenas as entradas da própria pasta); links e junctions são listados mas não percorridos, e subpastas que não podem ser lidas são ignoradas. `contains` mantém apenas pastas que contêm diretamente aquele nome exato, ex.: `".git"` para encontrar repositórios (`.` e `..` são recusados: toda pasta os tem; `*` e `?` também, inclusive quando o valor vem de um template). Uma pasta inexistente falha o passo, a menos que `optional: true` (então `[]` é guardado).
 
@@ -399,6 +405,29 @@ Defina `outputFormat` (junto com `storeAs`, que ele exige) para transformar o st
   { "action": "listPaths", "path": "C:\\Users\\me\\.cursor", "pattern": "statsig-cache.json*.tmp", "type": "file", "storeAs": "tempFiles" },
   { "action": "forEach", "list": "{{context.tempFiles}}", "as": "tempFile",
     "steps": [{ "action": "deletePath", "path": "{{context.tempFile.path}}", "optional": true }] }
+]
+```
+
+**Caminhos do WSL.** No Windows, os passos de caminho, `readFile`, `writeFile`, `apiRequest` `saveTo`/`saveToDir` e `ifElse` `fileExists`/`dirExists` também aceitam caminhos do WSL. O passo então roda dentro do WSL (pelo `wsl.exe`), então os arquivos do Linux mantêm permissões e links e nada passa pelo compartilhamento lento `\\wsl.localhost`.
+
+- O WSL é opcional por passo. Defina `"wsl": true` no passo: um caminho que começa com uma única `/` (ex.: `/home/eu/repos`) passa a ser um caminho do WSL na sua distro padrão. Definir `wslDistro` (ex.: `"Ubuntu"`) também ativa o WSL e escolhe a distro. Sem nenhum dos dois, `/pasta` mantém o significado do Windows (`C:\pasta`, a raiz da unidade atual).
+- Caminhos `\\wsl.localhost\<distro>\...` e `\\wsl$\<distro>\...` são sempre caminhos do WSL nessa distro (`wslDistro`, se definido, deve ser igual). É a única forma que o `ifElse` `fileExists`/`dirExists` trata como WSL, já que o `ifElse` não tem a opção `wsl`.
+- Os resultados (`storeAs`, entradas do `listPaths`, logs) usam a forma que você escreveu.
+- Com `wsl: true`, caminhos `/mnt/<unidade>/...` são caminhos do Windows (`/mnt/c/x` é `C:\x`) e seguem as regras do Windows. Outros caminhos do Windows (`C:\...`, caminhos relativos) são um erro num passo com WSL ativado, e `"wsl": false` com `wslDistro` também é um erro.
+- Escreva caminhos completos: `~` e `$HOME` não são expandidos.
+- `timeout` (milissegundos) nos passos de caminho, `readFile` e `writeFile` interrompe o passo quando o WSL demora mais que isso (por exemplo, quando o `wsl.exe` trava ao iniciar); o passo falha e é repetido se tiver `retry`. No `apiRequest`, `timeout` limita a requisição e, separadamente, a passagem do arquivo salvo para o WSL. Sem `timeout` não há limite. Não tem efeito em caminhos do Windows.
+- `copyPath` só copia dentro de um mesmo lugar: Windows para Windows, ou dentro de uma mesma distro do WSL. Copiar entre Windows e WSL falha. Dentro do WSL uma pasta é copiada com `tar` (os nomes de `exclude` continuam sem diferenciar maiúsculas; links são mantidos como links).
+- `deletePath` recusa `/`, pastas de primeiro nível (`/home`, `/usr`, ...), `/home/<nome>`, `/mnt/<nome>`, sua pasta pessoal do WSL e as pastas acima dela, depois de resolver links. Um caminho que na verdade fica numa unidade do Windows (por um link para `/mnt/c/...`) também é recusado: apague-o pelo caminho do Windows.
+- `contains` do `listPaths` não olha dentro de pastas que são links.
+- Cada passo no WSL inicia o `wsl.exe`, o que leva cerca de meio a um segundo mesmo com o WSL já rodando. Um `wsl.exe` ausente ou uma distro desconhecida falham na hora, sem novas tentativas.
+- Antes da 1.3.0, caminhos `\\wsl.localhost\...` eram lidos e escritos pelo compartilhamento de arquivos do Windows; agora rodam dentro do WSL.
+
+```json
+[
+  { "action": "listPaths", "wsl": true, "path": "/home/eu/templates", "contains": ".git", "type": "dir", "storeAs": "repos" },
+  { "action": "forEach", "list": "{{context.repos}}", "as": "repo",
+    "steps": [{ "action": "copyPath", "wsl": true, "from": "{{context.repo.path}}", "to": "/home/eu/workspaces/{{context.ticket}}/{{context.repo.name}}", "exclude": ["node_modules"], "timeout": 600000 }] },
+  { "action": "deletePath", "wsl": true, "path": "/home/eu/.npm/_cacache", "recursive": true, "optional": true }
 ]
 ```
 
@@ -478,7 +507,7 @@ Exemplo de ação composável:
 | `matches` | `left` corresponde à regex JavaScript em `right`. `flags` opcional: `i`, `m`, `s`, `u`. | obrigatório |
 | `fileExists`, `dirExists` | `left` é o caminho de um arquivo / pasta existente. Caminhos relativos partem do diretório de trabalho do runner. Um placeholder que ocupa o campo inteiro sem valor, ou um caminho que não pode ser lido (sem acesso, caminho inválido), conta como inexistente. | — |
 
-No editor da UI, `left` deve ser um único placeholder `{{context.*}}` ou `{{env.*}}`, exceto em `fileExists` e `dirExists`, onde é um caminho que pode conter placeholders.
+No editor da UI, `left` deve ser um único placeholder `{{context.*}}`, `{{env.*}}` ou `{{date.*}}`, exceto em `fileExists` e `dirExists`, onde é um caminho que pode conter placeholders.
 
 Para combinar condições, use `condition` no lugar de `left`/`operator`/`right`. Cada nó é `{ "and": [...] }`, `{ "or": [...] }`, `{ "not": {...} }` ou uma condição simples. `and` para na primeira condição falsa e `or` na primeira verdadeira, então as condições seguintes não são resolvidas (uma variável ausente nelas não faz o passo falhar).
 
@@ -547,8 +576,21 @@ Todos os campos string dos passos aceitam interpolação:
 
 - `{{context.algum.campo}}` para ler valores produzidos por passos anteriores.
 - `{{env.VARIAVEL}}` para ler variáveis de ambiente da máquina.
+- `{{date.*}}` para inserir a data ou hora atual (veja **Valores de data** abaixo).
 
 Um placeholder sem valor (`undefined` ou `null`) faz o passo falhar. Adicione `??` e um valor padrão para usar no lugar: `{{context.nome ?? 'visitante'}}`, `{{env.PORT ?? 8080}}`. O padrão é um único literal: uma string entre aspas (`'texto'` ou `"texto"`), um número, `true`, `false` ou `[]`. Ele só é usado quando o valor está ausente, não quando é `""`, `0` ou `false`. Quando o placeholder ocupa o campo inteiro, o padrão mantém o tipo (`{{context.retries ?? 3}}` é o número `3`); dentro de um texto maior ele é inserido como texto. Um padrão inválido é informado quando a configuração é validada, assim como um padrão entre aspas que contém `{` ou `}` (ex.: `{{context.x ?? '{}'}}`), que não pode ser usado. Um padrão não é registrado como segredo (apenas um valor real de env é). Casos úteis: `"list": "{{context.items ?? []}}"` faz o `forEach` rodar zero vezes quando `items` nunca foi definido (o padrão de `list` precisa ser `[]`), e `"left": "{{context.ticket ?? ''}}"` com `contains` ou `matches` faz o `ifElse` seguir pelo `else` em vez de falhar (`exists`, `fileExists` e `dirExists` já tratam um valor ausente como falso).
+
+**Valores de data:** `{{date.*}}` aceita uma destas chaves:
+
+| Placeholder | Valor | Exemplo |
+| --- | --- | --- |
+| `{{date.now}}` | Data e hora em UTC (ISO 8601) | `2026-12-20T14:03:05.123Z` |
+| `{{date.localNow}}` | Data e hora locais com o deslocamento de UTC | `2026-12-20T11:03:05.123-03:00` |
+| `{{date.today}}` | Data local | `2026-12-20` |
+| `{{date.time}}` | Hora local | `11:03:05` |
+| `{{date.timestamp}}` | Milissegundos desde 1970-01-01 UTC | `1797775385123` |
+
+Os valores locais usam o fuso horário da máquina que executa a ação (a variável de ambiente `TZ` tem prioridade). O relógio é lido uma vez por passo: todos os `{{date.*}}` de um passo (e todas as condições de um `ifElse`) mostram o mesmo instante, e um passo repetido com `retry` mantém o valor da primeira tentativa (no `invokeAction`, isso vale para os `args`; os passos da ação filha leem o relógio de novo a cada tentativa); o passo seguinte lê o relógio de novo. `{{date.timestamp}}` é um número quando ocupa o campo inteiro e texto dentro de uma string maior. Uma chave desconhecida (ex.: `{{date.week}}`) e um padrão `??` (uma data sempre tem valor) são reportados na validação do config. Valores de data não são segredos e não podem ser usados como `list` de um `forEach`. Para cálculos com datas (intervalos de semana ou mês, outros formatos), use `Date` em um passo `transform`, ex.: `"expression": "new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)"`. Exemplo: `{ "action": "writeFile", "path": "C:\\work\\STATUS.md", "content": "- {{date.localNow}} planned\n", "append": true }`.
 
 Exemplo:
 
@@ -683,17 +725,21 @@ Get-ScheduledTask -TaskName "YourTaskName" | Get-ScheduledTaskInfo
 O repositório agora também possui um gerenciador desktop em `ui/` para configurar:
 
 - comandos pré-definidos e aliases (20 comandos; Action Runner sempre primeiro)
-- ações customizadas do `config/config.json` (com toggle `availableOnCLI` e aliases)
+- ações customizadas do `config/config.json` (com toggle `availableOnCLI`, favoritas e aliases)
 - arquivos de tarefas agendadas em `scheduled-tasks/`
 
 Comportamentos principais da UI desktop:
 
 - busca no cabeçalho da aba filtra linhas em todas as abas (a busca é resetada ao trocar de aba)
+- a estrela ao lado do nome de uma ação customizada a marca como favorita (salvo em `ui.customActions.<nome>.favorite`); as favoritas aparecem sempre primeiro, também durante a busca
 - aba de comandos pré-definidos inclui filtros por categoria (`Core`, `Shell lifecycle`, `Unix parity`, `Windows utilities`)
 - modais de edição salvam automaticamente após 10 segundos sem alterações e também aceitam salvar manualmente
 - modais de criação salvam apenas ao clicar em `Save`
 - estados do botão de salvar em edição: `Save`, `Saving...` e `Saved`
-- toggles das linhas de tarefas agendadas executam o script `.ps1` correspondente (`-Remove` ao desligar)
+- toggles das linhas de tarefas agendadas executam o script `.ps1` correspondente (`-Remove` ao desligar); depois de desligar uma tarefa, o app confere o Agendador de Tarefas do Windows e mostra um erro se a tarefa continuar registrada
+- cada linha de tarefa agendada mostra o estado no Agendador de Tarefas do Windows quando ela não vai ser executada: **Não registrada**, **Desativada no Agendador de Tarefas** ou **Status desconhecido** (o Agendador de Tarefas não pôde ser lido; um aviso aparece acima da lista e os toggles ficam bloqueados). **Atualizar** recarrega os estados
+- ao excluir uma tarefa agendada registrada, o app pergunta se ela também deve ser removida do Agendador de Tarefas do Windows (marcado por padrão; exige privilégios de administrador). Excluir apenas o script deixa a tarefa do Windows em execução
+- **Tarefas do Windows sem script do ShellForge** lista tarefas que um script de configuração do ShellForge registrou (na pasta raiz do Agendador de Tarefas, executando `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". '<perfil>'; <comando>"`), mas que nenhum script em `scheduled-tasks/` referencia mais; elas podem ser removidas do Agendador de Tarefas ali (exige privilégios de administrador)
 
 Para instalação e comandos de desenvolvimento, veja [`ui/README.md`](ui/README.md).
 
@@ -715,7 +761,7 @@ Veja também [`commands/README.md`](commands/README.md).
 
 ## Licença
 
-Este projeto está licenciado sob a Licença Pública Geral Affero GNU v3.0 (AGPLv3) - veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+Este projeto está licenciado sob a Elastic License 2.0 (ELv2) - veja o arquivo [LICENSE](LICENSE) para mais detalhes.
 
 # Other versions
 

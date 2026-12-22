@@ -1,29 +1,25 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
 
 /**
- * Role: Rejects templates with an invalid "?? default" when the config is validated, so the error
+ * Role: Rejects invalid templates when the config is validated: an unknown {{date.*}} key or a
+ * {{date.*}} with "??", and templates with an invalid "?? default", so the error
  * shows up before the action runs instead of mid-run. This includes a quoted default holding "{" or
  * "}": the template pattern stops at "}", so such text would silently stay literal at run time.
  * Not in this file: Default parsing (templateDefault.js) and runtime interpolation (interpolateContext.js).
- * Key dependencies: templateDefault.findInvalidTemplateDefault, stepFieldValidators.formatStepError.
+ * Key dependencies: templateDefault.findInvalidTemplateDefault, dateTemplate.findInvalidDateTemplate,
+ * stepFieldValidators.formatStepError.
  * See also: action-runner/normalizeSteps.js
  */
 
 const { findInvalidTemplateDefault } = require("./templateDefault");
+const { findInvalidDateTemplate } = require("./dateTemplate");
 const { formatStepError } = require("./stepFieldValidators");
 
 // Keep these two lists in sync with NESTED_STEP_ARRAY_KEYS and RAW_FIELDS_BY_ACTION in runSteps.js.
@@ -82,7 +78,9 @@ function validateTemplateDefaults(step, actionName, stepIndex) {
       continue;
     }
 
-    const errorMessage = findInvalidTemplateDefault(fieldValue) ?? findBraceInDefault(fieldValue);
+    // Date first, so a {{date.*}} with "??" gets the date message instead of a default-literal one.
+    const errorMessage =
+      findInvalidDateTemplate(fieldValue) ?? findInvalidTemplateDefault(fieldValue) ?? findBraceInDefault(fieldValue);
     if (errorMessage) {
       throw new Error(formatStepError(actionName, stepIndex, `"${fieldKey}": ${errorMessage}`));
     }

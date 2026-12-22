@@ -1,21 +1,14 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
 
 /**
- * Role: Template syntax helpers: the {{scope.path}} pattern and the optional "?? default" part
+ * Role: Template syntax helpers: the {{scope.path}} pattern (scopes context, env and date) and the optional "?? default" part
  * ({{context.x ?? 'fallback'}}). A default is one literal: a quoted string, a number, true, false or [].
  * Not in this file: Value lookup and secret registration (interpolateContext.js), step errors
  * (templateDefaultValidator.js).
@@ -23,7 +16,8 @@
  * See also: action-runner/interpolateContext.js, action-runner/templateDefaultValidator.js
  */
 
-const TEMPLATE_REGEX = /\{\{\s*(context|env)\.([^}]+)\s*\}\}/g;
+const TEMPLATE_REGEX = /\{\{\s*(context|env|date)\.([^}]+)\s*\}\}/g;
+// Only context/env: used for forEach "list", which a {{date.*}} value can never be.
 const WHOLE_TEMPLATE_REGEX = /^\{\{\s*(context|env)\.([^}]+)\s*\}\}$/;
 const DEFAULT_SEPARATOR = "??";
 const NUMBER_LITERAL_REGEX = /^-?\d+(\.\d+)?$/;

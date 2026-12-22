@@ -1,0 +1,42 @@
+/* The star sits right after the name; a long name wraps instead of pushing the star out. */
+.custom-row-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.custom-row-title .list-row-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.favorite-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  padding: 0;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.favorite-toggle:hover:not(:disabled) {
+  color: var(--color-text-icon-hover);
+}
+
+.favorite-toggle--active,
+.favorite-toggle--active:hover:not(:disabled) {
+  color: var(--color-border-warning);
+}
+
+.favorite-toggle:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

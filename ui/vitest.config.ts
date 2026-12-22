@@ -12,7 +12,6 @@ const coverageExclude = [
   "src/renderer/main.tsx",
   // Thin IPC handlers covered indirectly via services
   "src/main/ipc/config.ts",
-  "src/main/ipc/customActions.ts",
   "src/main/ipc/profile.ts",
   "src/main/ipc/scheduledTasks.ts",
   "src/main/ipc/theme.ts",
@@ -39,7 +38,6 @@ const coverageExclude = [
   "src/renderer/tabs/custom-actions/hooks/useEditorPersistence.ts",
   "src/renderer/tabs/custom-actions/hooks/useEditorValidation.ts",
   "src/renderer/tabs/custom-actions/hooks/useFlowEditorViewport.ts",
-  "src/renderer/tabs/custom-actions/hooks/useRunActionModal.ts",
   "src/renderer/tabs/custom-actions/utils/buildBlockFlow.ts",
   "src/renderer/tabs/custom-actions/utils/flow.ts",
   "src/renderer/tabs/custom-actions/utils/flowLayout.ts",

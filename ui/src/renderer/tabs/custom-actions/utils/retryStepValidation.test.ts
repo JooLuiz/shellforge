@@ -9,7 +9,7 @@ function retryIssues(step: ActionStep): { fieldKey: string; message: string }[] 
   const draft = {
     actionName: "MyAction",
     actionConfig: { steps: [step] },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   } as ActionEditorDraft;
 
   return validateActionEditorDraft(draft, baseConfig)

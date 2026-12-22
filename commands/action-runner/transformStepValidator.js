@@ -1,15 +1,8 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
@@ -25,7 +18,7 @@ const { formatStepError } = require("./stepFieldValidators");
 const { compileExpression, MAX_TIMEOUT_MS } = require("./transformSandbox");
 
 // Expressions are not interpolated: a template would paste a value into source code.
-const TEMPLATE_IN_EXPRESSION_REGEX = /\{\{\s*(context|env)\./;
+const TEMPLATE_IN_EXPRESSION_REGEX = /\{\{\s*(context|env|date)\./;
 
 function validateTransformStep(step, actionName, stepIndex) {
   if (typeof step.expression !== "string" || step.expression.trim().length === 0) {
@@ -37,7 +30,7 @@ function validateTransformStep(step, actionName, stepIndex) {
       formatStepError(
         actionName,
         stepIndex,
-        'transform "expression" cannot use {{...}} templates; read values directly, e.g. context.issues'
+        'transform "expression" cannot use {{...}} templates; read values directly, e.g. context.issues or new Date()'
       )
     );
   }

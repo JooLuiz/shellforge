@@ -73,9 +73,25 @@ export const enDictionary: AppTranslationDictionary = {
       managedBlockMissing: {
         message: "The ShellForge managed block is missing from your PowerShell profile.",
         remediation:
-          "Save any change in Pre-defined Commands or Custom Actions to regenerate the profile block, or click Regenerate profile block below.",
+          "Click Regenerate profile block below to write the ShellForge block to your profile.",
       },
     },
+  },
+  profileSync: {
+    statusLabel: "PowerShell profile sync status",
+    phases: {
+      checking: "Checking profile…",
+      synced: "Profile synced",
+      outOfSync: "Profile out of sync",
+      pending: "Profile sync pending",
+      syncing: "Syncing profile…",
+      failed: "Profile sync failed",
+    },
+    syncNow: "Sync now",
+    retry: "Retry",
+    failedTitle: "PowerShell profile sync failed",
+    failedConfigSaved:
+      "Your changes are saved in ShellForge, but the aliases in your PowerShell profile were not updated. Fix the issue and retry.",
   },
   footer: {
     copyright: "© 2024–2026 ShellForge. All rights reserved. Developed by Joao Luiz de Castro",
@@ -83,8 +99,20 @@ export const enDictionary: AppTranslationDictionary = {
     themeDark: "Dark",
     themeToggleLabel: "Toggle theme",
   },
+  predefinedCommands: {
+    filtersToolbarLabel: "Predefined command filters",
+  },
   customActions: {
-    noSearchResults: "No custom actions match the current search.",
+    noActions: 'No custom actions yet. Use "New Action" to create one.',
+    noSearchResults: "No custom actions match the current search or filter.",
+    favoriteAdd: "Add to favorites",
+    favoriteRemove: "Remove from favorites",
+    filters: {
+      toolbarLabel: "Custom action filters",
+      all: "All",
+      cliOnly: "Available on CLI",
+      notCli: "Not on CLI",
+    },
   },
   scheduledTasks: {
     noSearchResults: "No scheduled tasks match the current search.",
@@ -102,6 +130,42 @@ export const enDictionary: AppTranslationDictionary = {
     toggleFailed: "Failed to update the scheduled task. Check the task name and try again.",
     toggleRegistrationFailed:
       "The Windows scheduled task was not registered. Rename the task to use ASCII characters only and try again.",
+    registration: {
+      notRegistered: "Not registered",
+      notRegisteredHint:
+        "This task is not in Windows Task Scheduler, so it doesn't run. Turn it on to register it.",
+      disabled: "Disabled in Task Scheduler",
+      disabledHint:
+        "The task is registered but turned off in Windows Task Scheduler, so it doesn't run. Turn it off and on again here to register it enabled.",
+      unknown: "Status unknown",
+      unknownHint: "ShellForge couldn't check this task in Windows Task Scheduler.",
+    },
+    registryError:
+      "Couldn't read Windows Task Scheduler, so registration states are unknown. Use Refresh to try again.",
+    refresh: "Refresh",
+    refreshing: "Refreshing...",
+    unregisterOnDelete: {
+      label: "Also remove it from Windows Task Scheduler",
+      keepWarning:
+        "If you only delete the script, the Windows task keeps running and is listed under Windows tasks without a ShellForge script.",
+      adminRequired:
+        "Run ShellForge as administrator to remove it from Task Scheduler. Deleting only the script leaves the Windows task running.",
+      unknownStatus:
+        "Couldn't check Task Scheduler. If this task is registered there, it will be removed too.",
+    },
+    leftovers: {
+      title: "Windows tasks without a ShellForge script",
+      description:
+        "These tasks were registered by a ShellForge setup script that no longer exists. They still run on their schedule.",
+      state: "State: {state}",
+      command: "Command:",
+      remove: "Remove from Task Scheduler",
+      adminRequired: "Run ShellForge as administrator to remove these tasks.",
+    },
+    unregisterAdminRequired:
+      "Administrator privileges are required to remove Windows scheduled tasks. Restart ShellForge as administrator.",
+    unregisterStillRegistered:
+      "The task is still registered in Windows Task Scheduler. Check that ShellForge runs as administrator and try again.",
   },
   deleteConfirm: {
     cancel: "Cancel",
@@ -114,6 +178,13 @@ export const enDictionary: AppTranslationDictionary = {
     scheduledTask: {
       title: "Delete scheduled task {itemName}?",
       description: "This permanently removes the scheduled task file. This cannot be undone.",
+    },
+    leftoverScheduledTask: {
+      title: "Remove Windows task {itemName}?",
+      description:
+        "This unregisters the task from Windows Task Scheduler, so it stops running. This cannot be undone.",
+      confirm: "Remove",
+      deleting: "Removing...",
     },
   },
 };

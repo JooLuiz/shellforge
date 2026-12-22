@@ -166,15 +166,15 @@ Supported step `action` values:
 | `closeBrowser`    | —                                                              | —                                                                                                                          |
 | `forEachElement`  | `selector`, `steps`                                            | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                       |
 | `forEach`         | `steps` and exactly one of `list` or `count`                   | `as`, `continueOnError`, `storeFailuresAs`                                                                                 |
-| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName` |
+| `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName`, `wsl`, `wslDistro` |
 | `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
-| `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret` |
-| `readFile`        | `path`, `storeAs`                                              | `format`, `encoding`, `optional`, `secret`                                                                                 |
-| `writeFile`       | `path`, `content`                                              | `backupIfExists`, `append`, `storeAs`                                                                                      |
-| `listPaths`       | `path`, `storeAs`                                              | `pattern`, `type`, `recursive`, `maxDepth`, `contains`, `caseSensitive`, `optional`                                        |
-| `copyPath`        | `from`, `to`                                                   | `exclude`, `overwrite`, `storeAs`                                                                                          |
-| `deletePath`      | `path` (full path)                                             | `recursive`, `optional`, `storeAs`                                                                                         |
-| `createDir`       | `path`                                                         | `storeAs`                                                                                                                  |
+| `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret`, `liveOutput` |
+| `readFile`        | `path`, `storeAs`                                              | `format`, `encoding`, `optional`, `secret`, `wsl`, `wslDistro`, `timeout`                                                  |
+| `writeFile`       | `path`, `content`                                              | `backupIfExists`, `append`, `storeAs`, `wsl`, `wslDistro`, `timeout`                                                       |
+| `listPaths`       | `path`, `storeAs`                                              | `pattern`, `type`, `recursive`, `maxDepth`, `contains`, `caseSensitive`, `optional`, `wsl`, `wslDistro`, `timeout`         |
+| `copyPath`        | `from`, `to`                                                   | `exclude`, `overwrite`, `storeAs`, `wsl`, `wslDistro`, `timeout`                                                           |
+| `deletePath`      | `path` (full path)                                             | `recursive`, `optional`, `storeAs`, `wsl`, `wslDistro`, `timeout`                                                          |
+| `createDir`       | `path`                                                         | `storeAs`, `wsl`, `wslDistro`, `timeout`                                                                                   |
 | `transform`       | `expression`, `storeAs`                                        | `timeoutMs` (1–10000, default 1000), `secret`                                                                              |
 | `getArguments`    | —                                                              | `required`, `optional`, `defaults`                                                                                         |
 | `invokeAction`    | `name`                                                         | `args`, `continueOnError`, `storeAs`                                                                                       |
@@ -361,6 +361,12 @@ Use `env` to pass environment variables to the command instead of pasting values
 }
 ```
 
+Set `liveOutput: true` to print each line of stdout and stderr while the command runs (as `shell stdout: ...` / `shell stderr: ...`), useful for long commands such as agent runs with `timeout: 0`. These lines are printed even without `-v`, with secrets masked, and the stdout/stderr block that `-v` prints at the end is skipped for that step. Output is printed by line, and a carriage return also ends a line, so each progress update prints as its own line. Text without a line break shows up when the command ends, or in pieces of about 65,536 characters. A piece is never cut inside a registered secret: output can be held until about twice that has arrived, while a secret may still be coming in, and a piece can be longer to keep a secret whole. While a registered secret is longer than 65,536 characters, such text is printed whole when its line ends. When the command is stopped (by `timeout`, `maxBuffer` or a signal), its unfinished last line isn't printed live (it is still in the stored result); with `-v` it is printed once the command ends, as `shell stdout (unfinished line, not printed live): ...`. Secrets are masked line by line, so a line of a multi-line secret shorter than 8 characters isn't masked. The stored result, `maxBuffer`, `timeout`, `ignoreExitCode` and failure messages are the same as without it. `liveOutput` can't be combined with `secret: true`, since stdout is masked only once the command ends. The app's **Run Now** window shows these lines as they arrive.
+
+```json
+{ "action": "shell", "command": "agent --run task.md", "timeout": 0, "liveOutput": true }
+```
+
 Set `outputFormat` (together with `storeAs`, which it requires) to turn stdout into data that later steps can use directly. The stored result keeps `stdout`, `stderr` and `exitCode`, and gains a `parsed` field: `json` parses stdout as JSON, `lines` gives an array of non-empty, trimmed lines (CRLF-safe), and `text` gives stdout as-is. Invalid JSON fails the step; with `ignoreExitCode: true` and a failing command, a parse error is logged as a warning and `parsed` is left out. With `secret: true`, each parsed value is masked too.
 
 ```json
@@ -384,10 +390,10 @@ Set `outputFormat` (together with `storeAs`, which it requires) to turn stdout i
 { "action": "writeFile", "path": "C:\\jira\\{{context.ticket}}\\STATUS.md", "content": "- {{context.stage}}\n", "append": true }
 ```
 
-**Path steps** (`listPaths`, `copyPath`, `deletePath`, `createDir`) replace `mkdir`, `find`, `cp`/`rsync --exclude` and `rm -rf` in scripts. They work on Windows paths; WSL paths (`/home/...`) are not supported yet, so keep those in a `shell` step. Path fields support interpolation; prefer absolute paths (relative paths resolve from the working directory). All four accept `retry`, which helps with files locked by another program; errors about the path's shape (a file where a folder is expected, copying a folder into itself) fail at once.
+**Path steps** (`listPaths`, `copyPath`, `deletePath`, `createDir`) replace `mkdir`, `find`, `cp`/`rsync --exclude` and `rm -rf` in scripts. They work on Windows paths and on WSL paths (`/home/...` with `"wsl": true`, see **WSL paths** below). Path fields support interpolation; prefer absolute paths (relative paths resolve from the working directory). All four accept `retry`, which helps with files locked by another program; errors about the path's shape (a file where a folder is expected, copying a folder into itself) fail at once.
 
 - **`createDir`** creates `path` and any missing parent folders. An existing folder is fine. `storeAs` stores the folder path.
-- **`deletePath`** deletes a file, a folder or a link. `path` must be a full path with a drive letter or a share (`C:\...`, `\\server\share\...`); `\tmp` is refused because Windows would put it on the current drive. A folder with contents needs `recursive: true`; without it the step fails and nothing is deleted. A missing path fails the step unless `optional: true` (then it is skipped). A link or junction is removed as a link: the folder it points to is never touched. Drive and share roots (`C:\`, `\\server\share`, `\\?\UNC\server\share`), your home folder and the folders above it (e.g. `C:\Users`), and the Windows, Program Files and ProgramData folders are always refused; folders inside them (e.g. a cache under your home folder) are allowed. Short names (`C:\PROGRA~1`) and junctions in the path are resolved before this check, and admin shares (`\\host\C$\Windows`, `\\?\UNC\host\C$\...`, any host) and `\\?\C:\` paths are checked as their drive path. `storeAs` stores `{ path, deleted, type }` (`type` is `file`, `dir`, `link`, or `null` when nothing was there).
+- **`deletePath`** deletes a file, a folder or a link. `path` must be a full path with a drive letter or a share (`C:\...`, `\\server\share\...`) or a WSL path; `\tmp` (and `/tmp` without `wsl: true`) are refused because Windows would put them on the current drive. A folder with contents needs `recursive: true`; without it the step fails and nothing is deleted. A missing path fails the step unless `optional: true` (then it is skipped). A link or junction is removed as a link: the folder it points to is never touched. Drive and share roots (`C:\`, `\\server\share`, `\\?\UNC\server\share`), your home folder and the folders above it (e.g. `C:\Users`), and the Windows, Program Files and ProgramData folders are always refused; folders inside them (e.g. a cache under your home folder) are allowed. Short names (`C:\PROGRA~1`) and junctions in the path are resolved before this check, and admin shares (`\\host\C$\Windows`, `\\?\UNC\host\C$\...`, any host) and `\\?\C:\` paths are checked as their drive path. `storeAs` stores `{ path, deleted, type }` (`type` is `file`, `dir`, `link`, or `null` when nothing was there).
 - **`copyPath`** copies the file or folder at `from` to the exact path `to` (like `cp -a from/. to/`: a folder's contents go into `to`, creating it and its parents). `exclude` lists names or patterns to skip at any depth (e.g. `["node_modules", "*.log"]`; names only, matched case-insensitively). Existing files are replaced unless `overwrite: false`, which fails the step when `to` already exists. Timestamps are kept, and links and junctions are copied as links to the same target (their contents are not copied); a real file or folder in the destination is never replaced by a link. A folder copy is not atomic: if it fails halfway, the files copied so far stay; for that reason `overwrite: false` can't be combined with `retry`. On Windows, creating a file symlink or a relative folder symlink needs Developer Mode or admin rights; a permission error when creating one (no Developer Mode, or a folder that isn't writable) fails the step at once (not retried) with a hint to fix it or add the link's name to `exclude`. Junctions don't need Developer Mode. `storeAs` stores the destination path.
 - **`listPaths`** lists the entries of the folder `path` whose name matches `pattern` (`*` any characters, `?` one character; default `*`; case-insensitive unless `caseSensitive: true`) and stores them in `storeAs` as a list of `{ path, name, type, relativePath }` (`path` is the absolute path, `type` is `file` or `dir`), sorted by `relativePath`. `type` limits the result to `file` or `dir` (default `any`). `recursive: true` also lists subfolders, up to `maxDepth` levels (1–100; 1 = only the folder's own entries); links and junctions are listed but not walked into, and subfolders that can't be read are skipped. `contains` keeps only folders that directly contain that exact name, e.g. `".git"` to find repositories (`.` and `..` are refused: every folder has them; `*` and `?` are refused too, also when the value comes from a template). A missing folder fails the step unless `optional: true` (then `[]` is stored).
 
@@ -399,6 +405,29 @@ Set `outputFormat` (together with `storeAs`, which it requires) to turn stdout i
   { "action": "listPaths", "path": "C:\\Users\\me\\.cursor", "pattern": "statsig-cache.json*.tmp", "type": "file", "storeAs": "tempFiles" },
   { "action": "forEach", "list": "{{context.tempFiles}}", "as": "tempFile",
     "steps": [{ "action": "deletePath", "path": "{{context.tempFile.path}}", "optional": true }] }
+]
+```
+
+**WSL paths.** On Windows, the path steps, `readFile`, `writeFile`, `apiRequest` `saveTo`/`saveToDir` and `ifElse` `fileExists`/`dirExists` also accept WSL paths. Each step then runs inside WSL (through `wsl.exe`), so Linux files keep their permissions and links and nothing goes through the slow `\\wsl.localhost` file share.
+
+- WSL is opt-in. Set `"wsl": true` on the step: a path starting with a single `/` (e.g. `/home/me/repos`) is then a WSL path in your default distro. Setting `wslDistro` (e.g. `"Ubuntu"`) also opts in and picks the distro. Without either, `/foo` keeps its Windows meaning (`C:\foo`, the root of the current drive).
+- `\\wsl.localhost\<distro>\...` and `\\wsl$\<distro>\...` paths are always WSL paths in that distro (`wslDistro`, if set, must match). This is the only form `ifElse` `fileExists`/`dirExists` treats as WSL, since `ifElse` has no `wsl` option.
+- Results (`storeAs`, `listPaths` entries, logs) use the form you wrote.
+- With `wsl: true`, `/mnt/<drive>/...` paths are Windows paths (`/mnt/c/x` is `C:\x`) and get the Windows rules. Other Windows paths (`C:\...`, relative paths) are an error on an opted-in step, and `"wsl": false` with a `wslDistro` is an error too.
+- Write full paths: `~` and `$HOME` are not expanded.
+- `timeout` (milliseconds) on the path steps, `readFile` and `writeFile` stops the step when WSL takes longer (for example when `wsl.exe` is stuck starting); the step then fails, and is retried if it has `retry`. On `apiRequest`, `timeout` limits the request and, separately, the move of the saved file into WSL. Without `timeout` there is no limit. It has no effect on Windows paths.
+- `copyPath` copies only within one place: Windows to Windows, or within one WSL distro. Copying between Windows and WSL fails. Inside WSL a folder is copied with `tar` (`exclude` names still match case-insensitively; links are kept as links).
+- `deletePath` refuses `/`, top-level folders (`/home`, `/usr`, ...), `/home/<name>`, `/mnt/<name>`, your WSL home folder and the folders above it, after resolving links. A path that really lives on a Windows drive (through a link to `/mnt/c/...`) is refused too: delete it with its Windows path.
+- `listPaths` `contains` does not look inside linked folders.
+- Each WSL step starts `wsl.exe`, which takes about half a second to a second even when WSL is running. A missing `wsl.exe` or an unknown distro fails at once, without retries.
+- Before 1.3.0, `\\wsl.localhost\...` paths were read and written through the Windows file share; they now run inside WSL.
+
+```json
+[
+  { "action": "listPaths", "wsl": true, "path": "/home/me/templates", "contains": ".git", "type": "dir", "storeAs": "repos" },
+  { "action": "forEach", "list": "{{context.repos}}", "as": "repo",
+    "steps": [{ "action": "copyPath", "wsl": true, "from": "{{context.repo.path}}", "to": "/home/me/workspaces/{{context.ticket}}/{{context.repo.name}}", "exclude": ["node_modules"], "timeout": 600000 }] },
+  { "action": "deletePath", "wsl": true, "path": "/home/me/.npm/_cacache", "recursive": true, "optional": true }
 ]
 ```
 
@@ -478,7 +507,7 @@ Example of a composable action:
 | `matches` | `left` matches the JavaScript regex in `right`. Optional `flags`: `i`, `m`, `s`, `u`. | required |
 | `fileExists`, `dirExists` | `left` is the path of an existing file / folder. Relative paths resolve from the runner's working directory. A whole-field placeholder with no value, or a path that can't be read (no access, invalid path), counts as not existing. | — |
 
-In the UI editor, `left` must be a single `{{context.*}}` or `{{env.*}}` placeholder, except for `fileExists` and `dirExists`, where it is a path that can contain placeholders.
+In the UI editor, `left` must be a single `{{context.*}}`, `{{env.*}}` or `{{date.*}}` placeholder, except for `fileExists` and `dirExists`, where it is a path that can contain placeholders.
 
 To combine conditions, use `condition` instead of `left`/`operator`/`right`. Each node is `{ "and": [...] }`, `{ "or": [...] }`, `{ "not": {...} }` or a single condition. `and` stops at the first false condition and `or` at the first true one, so later conditions are not resolved (a missing variable there does not fail the step).
 
@@ -547,8 +576,21 @@ All string fields in steps support interpolation:
 
 - `{{context.some.path}}` reads values produced by earlier steps.
 - `{{env.VARIABLE_NAME}}` reads environment variables from your machine.
+- `{{date.*}}` inserts the current date or time (see **Date values** below).
 
 A placeholder whose value is missing (`undefined` or `null`) fails the step. Add `??` and a default to use instead: `{{context.name ?? 'guest'}}`, `{{env.PORT ?? 8080}}`. The default is one literal: a quoted string (`'text'` or `"text"`), a number, `true`, `false` or `[]`. It is used only when the value is missing, not when it is `""`, `0` or `false`. When the placeholder is the whole field, the default keeps its type (`{{context.retries ?? 3}}` is the number `3`); inside a longer string it is inserted as text. An invalid default is reported when the config is validated, and so is a quoted default containing `{` or `}` (e.g. `{{context.x ?? '{}'}}`), which can't be used. A default is not registered as a secret (only a real env value is). Useful cases: `"list": "{{context.items ?? []}}"` runs a `forEach` zero times when `items` was never set (a `list` default must be `[]`), and `"left": "{{context.ticket ?? ''}}"` with `contains` or `matches` makes `ifElse` take the `else` branch instead of failing (`exists`, `fileExists` and `dirExists` already treat a missing value as false).
+
+**Date values:** `{{date.*}}` takes one of these keys:
+
+| Placeholder | Value | Example |
+| --- | --- | --- |
+| `{{date.now}}` | UTC date and time (ISO 8601) | `2026-12-20T14:03:05.123Z` |
+| `{{date.localNow}}` | Local date and time with the UTC offset | `2026-12-20T11:03:05.123-03:00` |
+| `{{date.today}}` | Local date | `2026-12-20` |
+| `{{date.time}}` | Local time | `11:03:05` |
+| `{{date.timestamp}}` | Milliseconds since 1970-01-01 UTC | `1797775385123` |
+
+Local values use the time zone of the machine running the action (the `TZ` environment variable overrides it). The clock is read once per step, so every `{{date.*}}` in one step (and every condition of one `ifElse`) shows the same moment, and a step retried with `retry` keeps the value of its first attempt (for `invokeAction`, that covers its `args`; the child action's steps read the clock again on each attempt); the next step reads the clock again. `{{date.timestamp}}` is a number when it is the whole field and text inside a longer string. An unknown key (e.g. `{{date.week}}`) and a `??` default (a date always has a value) are reported when the config is validated. Date values are not secrets and can't be used as a `forEach` `list`. For date math (week or month ranges, other formats), use `Date` in a `transform` step, e.g. `"expression": "new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)"`. Example: `{ "action": "writeFile", "path": "C:\\work\\STATUS.md", "content": "- {{date.localNow}} planned\n", "append": true }`.
 
 Example:
 
@@ -680,17 +722,21 @@ Get-ScheduledTask -TaskName "YourTaskName" | Get-ScheduledTaskInfo
 The repository now includes a desktop manager under `ui/` to configure:
 
 - pre-defined commands and aliases (20 commands; Action Runner listed first)
-- custom actions from `config/config.json` (with `availableOnCLI` toggles and aliases)
+- custom actions from `config/config.json` (with `availableOnCLI` toggles, favorites, and aliases)
 - scheduled task script files in `scheduled-tasks/`
 
 Desktop UI behavior highlights:
 
 - tab header search filters rows in all tabs (search resets when switching tabs)
+- the star next to a custom action's name marks it as a favorite (saved as `ui.customActions.<name>.favorite`); favorites are always listed first, also while searching
 - pre-defined commands tab includes category filter chips (`Core`, `Shell lifecycle`, `Unix parity`, `Windows utilities`)
 - edit modals auto-save after 10 seconds without field changes and also support manual save
 - create modals save only on `Save`
 - edit modal save button states are `Save`, `Saving...`, and `Saved`
-- scheduled task row toggles execute the related `.ps1` script (`-Remove` is used when toggling off)
+- scheduled task row toggles execute the related `.ps1` script (`-Remove` is used when toggling off); after turning a task off, the app checks Windows Task Scheduler and reports an error if the task is still registered
+- each scheduled task row shows its Windows Task Scheduler state when it won't run: **Not registered**, **Disabled in Task Scheduler**, or **Status unknown** (Task Scheduler couldn't be read; a warning appears above the list and the toggles are locked). **Refresh** reloads the states
+- deleting a registered scheduled task asks whether to also remove it from Windows Task Scheduler (checked by default; needs administrator rights). Deleting only the script leaves the Windows task running
+- **Windows tasks without a ShellForge script** lists tasks that a ShellForge setup script registered (in the Task Scheduler root folder, running `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". '<profile>'; <command>"`) but that no script in `scheduled-tasks/` refers to anymore; they can be removed from Task Scheduler there (administrator rights required)
 
 For setup and development commands, see [`ui/README.md`](ui/README.md).
 
@@ -712,7 +758,7 @@ See also [`commands/README.md`](commands/README.md).
 
 ## License
 
-This project is licensed under the GNU Affero General Public License v3.0 (AGPLv3) — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the Elastic License 2.0 (ELv2) — see the [LICENSE](LICENSE) file for details.
 
 # Other versions
 

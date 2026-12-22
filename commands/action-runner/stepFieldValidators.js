@@ -1,15 +1,8 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
@@ -140,6 +133,32 @@ function validateShellStep(step, actionName, stepIndex) {
   }
 }
 
+// Checked on every step, so liveOutput on another step type isn't silently ignored. stdout of a
+// secret step becomes a secret only once the command ends, so it can't be streamed.
+function validateLiveOutput(step, actionName, stepIndex) {
+  if (step.liveOutput === undefined) {
+    return;
+  }
+
+  if (typeof step.liveOutput !== "boolean") {
+    throw new Error(formatStepError(actionName, stepIndex, 'shell "liveOutput" must be a boolean'));
+  }
+
+  if (step.action !== "shell") {
+    throw new Error(formatStepError(actionName, stepIndex, '"liveOutput" is only supported on shell steps'));
+  }
+
+  if (step.liveOutput === true && step.secret === true) {
+    throw new Error(
+      formatStepError(
+        actionName,
+        stepIndex,
+        'shell "liveOutput" can\'t be used with "secret" (stdout would be printed before it is masked)'
+      )
+    );
+  }
+}
+
 // An empty string counts as unset (the editor clears a select to "").
 function validateFormatField(step, fieldName, actionName, stepIndex) {
   const formatValue = step[fieldName];
@@ -261,5 +280,6 @@ module.exports = {
   validateGetArgumentsStep,
   validateSecretFlag,
   validateSecretPaths,
+  validateLiveOutput,
   validateSecretEnv,
 };

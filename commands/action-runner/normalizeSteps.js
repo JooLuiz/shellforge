@@ -1,15 +1,8 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
@@ -31,6 +24,7 @@ const {
   validateGetArgumentsStep,
   validateSecretFlag,
   validateSecretPaths,
+  validateLiveOutput,
   validateSecretEnv,
 } = require("./stepFieldValidators");
 const {
@@ -54,6 +48,7 @@ const {
   validateCopyPathStep,
 } = require("./pathStepValidators");
 const { validateListPathsStep } = require("./listPathsValidator");
+const { validateWslStepOptions } = require("./wslStepOptionsValidator");
 
 const LEGACY_FIELDS = [
   "url",
@@ -125,8 +120,10 @@ function validateStep(step, actionName, stepIndex) {
   validateSecretFlag(step, actionName, stepIndex);
   validateTemplateDefaults(step, actionName, stepIndex);
   validateSecretPaths(step, actionName, stepIndex);
+  validateLiveOutput(step, actionName, stepIndex);
   validateRetry(step, actionName, stepIndex);
   validatePaginate(step, actionName, stepIndex);
+  validateWslStepOptions(step, actionName, stepIndex);
 
   if (step.action === "setWebStorage") {
     validateSetWebStorageStep(step, actionName, stepIndex);

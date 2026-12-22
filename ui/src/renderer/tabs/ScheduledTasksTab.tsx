@@ -4,20 +4,24 @@ import { DeleteConfirmModal } from "../components/DeleteConfirmModal";
 import { useAppCommandBridge } from "../context/AppCommandBridge";
 import { useDeleteConfirmModal } from "../hooks/useDeleteConfirmModal";
 import { useTranslation } from "../i18n";
+import { LeftoverScheduledTasksSection } from "./scheduled-tasks/components/LeftoverScheduledTasksSection";
+import { ScheduledTaskDeleteOptions } from "./scheduled-tasks/components/ScheduledTaskDeleteOptions";
 import { ScheduledTaskModal } from "./scheduled-tasks/components/ScheduledTaskModal";
 import { ScheduledTaskPrivilegesBanner } from "./scheduled-tasks/components/ScheduledTaskPrivilegesBanner";
 import { ScheduledTasksList } from "./scheduled-tasks/components/ScheduledTasksList";
+import { ScheduledTasksStatusBar } from "./scheduled-tasks/components/ScheduledTasksStatusBar";
 import { useScheduledTaskActions } from "./scheduled-tasks/hooks/useScheduledTaskActions";
+import { useScheduledTaskDelete } from "./scheduled-tasks/hooks/useScheduledTaskDelete";
 import { useScheduledTaskEditor } from "./scheduled-tasks/hooks/useScheduledTaskEditor";
 import { useScheduledTaskPrivileges } from "./scheduled-tasks/hooks/useScheduledTaskPrivileges";
 import type { ScheduledTasksTabProps } from "./scheduled-tasks/types";
 import { normalizeCommandOptions } from "./scheduled-tasks/utils";
-import { filterScheduledTasks } from "./scheduled-tasks/utils/scheduledTaskSearch";
+import { filterLeftoverTasks, filterScheduledTasks } from "./scheduled-tasks/utils/scheduledTaskSearch";
 
 export function ScheduledTasksTab({
   actionRunner,
   customActions,
-  scheduledTasks,
+  scheduledTasksOverview,
   refreshScheduledTasks,
   isLoadingScheduledTasks,
   scheduledTasksLoadError,
@@ -26,6 +30,7 @@ export function ScheduledTasksTab({
 }: ScheduledTasksTabProps): JSX.Element {
   const { t } = useTranslation();
   const { registerScheduledTaskCreate } = useAppCommandBridge();
+  const { tasks: scheduledTasks, leftoverTasks, registryError } = scheduledTasksOverview;
   const editor = useScheduledTaskEditor({
     actionRunner,
     customActions,
@@ -36,19 +41,38 @@ export function ScheduledTasksTab({
     return registerScheduledTaskCreate(editor.openCreate);
   }, [editor.openCreate, registerScheduledTaskCreate]);
 
-  const actions = useScheduledTaskActions({
-    refreshScheduledTasks,
-    setErrorMessage: editor.setErrorMessage,
-    toggleErrorMessages: {
+  const toggleErrorMessages = useMemo(
+    () => ({
       adminRequiredErrorMessage: t.scheduledTasks.privileges.toggleError,
       invalidActionNameMessage: t.scheduledTasks.invalidActionName,
       toggleFailedMessage: t.scheduledTasks.toggleFailed,
       toggleRegistrationFailedMessage: t.scheduledTasks.toggleRegistrationFailed,
-    },
+      stillRegisteredMessage: t.scheduledTasks.unregisterStillRegistered,
+    }),
+    [t],
+  );
+  const removalErrorMessages = useMemo(
+    () => ({
+      adminRequiredMessage: t.scheduledTasks.unregisterAdminRequired,
+      stillRegisteredMessage: t.scheduledTasks.unregisterStillRegistered,
+    }),
+    [t],
+  );
+
+  const actions = useScheduledTaskActions({
+    refreshScheduledTasks,
+    setErrorMessage: editor.setErrorMessage,
+    toggleErrorMessages,
+    removalErrorMessages,
   });
   const privileges = useScheduledTaskPrivileges();
-  const deleteModal = useDeleteConfirmModal({ deleteItem: actions.deleteScheduledTask });
   const canManageTasks = privileges.isAdministrator;
+  const deleteModal = useScheduledTaskDelete({
+    canManageTasks,
+    deleteScheduledTask: actions.deleteScheduledTask,
+    tasks: scheduledTasks,
+  });
+  const leftoverModal = useDeleteConfirmModal({ deleteItem: actions.removeLeftoverTask });
 
   const sortedTasks = useMemo(
     () => [...scheduledTasks].sort((leftTask, rightTask) => leftTask.fileName.localeCompare(rightTask.fileName)),
@@ -60,6 +84,11 @@ export function ScheduledTasksTab({
     [sortedTasks, searchQuery],
   );
 
+  const visibleLeftoverTasks = useMemo(
+    () => filterLeftoverTasks(leftoverTasks, searchQuery),
+    [leftoverTasks, searchQuery],
+  );
+
   const normalizedCommandOptions = useMemo(
     () => normalizeCommandOptions(commandOptions),
     [commandOptions],
@@ -69,8 +98,17 @@ export function ScheduledTasksTab({
     editor.openEdit(task);
   };
 
+  const pendingLeftover = leftoverModal.pendingDelete
+    ? leftoverTasks.find((task) => task.taskName === leftoverModal.pendingDelete?.id)
+    : undefined;
+
   return (
     <section className="dashed-section">
+      <ScheduledTasksStatusBar
+        isRefreshing={isLoadingScheduledTasks}
+        onRefresh={() => void refreshScheduledTasks().catch(() => undefined)}
+        registryError={registryError}
+      />
       {isLoadingScheduledTasks ? (
         <div className="info-banner">{t.app.loading}</div>
       ) : null}
@@ -96,6 +134,12 @@ export function ScheduledTasksTab({
         onEditTask={openEdit}
         onRequestRemoveTask={deleteModal.openDeleteModal}
         onToggleTask={actions.toggleTask}
+      />
+
+      <LeftoverScheduledTasksSection
+        canManageTasks={canManageTasks}
+        leftoverTasks={visibleLeftoverTasks}
+        onRequestRemove={(taskName) => leftoverModal.openDeleteModal(taskName)}
       />
 
       {editor.errorMessage && editor.modalMode === null ? (
@@ -127,7 +171,33 @@ export function ScheduledTasksTab({
           isDeleting={deleteModal.isDeleting}
           itemName={deleteModal.pendingDelete.label}
           variant="scheduledTask"
-        />
+        >
+          {deleteModal.offersUnregister ? (
+            <ScheduledTaskDeleteOptions
+              canManageTasks={canManageTasks}
+              isDeleting={deleteModal.isDeleting}
+              onUnregisterChange={deleteModal.setUnregister}
+              statusUnknown={deleteModal.isStatusUnknown}
+              unregister={deleteModal.unregister}
+            />
+          ) : null}
+        </DeleteConfirmModal>
+      ) : null}
+      {leftoverModal.pendingDelete ? (
+        <DeleteConfirmModal
+          closeDeleteModal={leftoverModal.closeDeleteModal}
+          confirmDelete={leftoverModal.confirmDelete}
+          errorMessage={editor.errorMessage}
+          isDeleting={leftoverModal.isDeleting}
+          itemName={leftoverModal.pendingDelete.label}
+          variant="leftoverScheduledTask"
+        >
+          {pendingLeftover ? (
+            <p className="status-text">
+              {t.scheduledTasks.leftovers.command} <code>{pendingLeftover.command}</code>
+            </p>
+          ) : null}
+        </DeleteConfirmModal>
       ) : null}
     </section>
   );

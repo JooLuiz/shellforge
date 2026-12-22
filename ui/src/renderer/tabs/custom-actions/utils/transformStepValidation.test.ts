@@ -11,7 +11,7 @@ function transformIssueKeys(stepFields: Partial<ActionStep>): string[] {
     actionConfig: {
       steps: [{ action: "transform", expression: "context.items.length", storeAs: "count", ...stepFields }],
     },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   } as ActionEditorDraft;
 
   return validateActionEditorDraft(draft, baseConfig).map((issue) => issue.fieldKey);
@@ -30,6 +30,7 @@ describe("transform step validation", () => {
   it("rejects {{context.*}} and {{env.*}} templates in the expression", () => {
     expect(transformIssueKeys({ expression: "{{context.items}}.length" })).toEqual(["expression"]);
     expect(transformIssueKeys({ expression: "'{{ env.TOKEN }}'" })).toEqual(["expression"]);
+    expect(transformIssueKeys({ expression: "'{{date.now}}'" })).toEqual(["expression"]);
   });
 
   it("checks the timeout range", () => {

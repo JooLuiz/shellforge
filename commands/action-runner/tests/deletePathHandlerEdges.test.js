@@ -30,7 +30,8 @@ test("deletePath rejects an empty, blank or non-string path without retry", asyn
   for (const value of ["", "   ", undefined, 7, { path: "C:\\x" }]) {
     await assert.rejects(
       remove({ path: value }),
-      (error) => error.message === '[Action Runner] deletePath: "path" must be a non-empty path' && isNotRetryable(error)
+      // An entry object also gets a hint to use its ".path".
+      (error) => error.message.startsWith('[Action Runner] deletePath: "path" must be a non-empty path') && isNotRetryable(error)
     );
   }
 });

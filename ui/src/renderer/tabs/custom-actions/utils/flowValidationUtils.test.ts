@@ -75,7 +75,7 @@ describe("flowValidationUtils", () => {
     const draft: ActionEditorDraft = {
       actionName: "",
       actionConfig: { steps: [] },
-      customActionUi: { availableOnCLI: true, aliases: [] },
+      customActionUi: { availableOnCLI: true, favorite: false, aliases: [] },
     };
     const config: AppConfig = {
       actionRunner: {},
@@ -149,7 +149,7 @@ describe("flowValidationUtils", () => {
     const draft: ActionEditorDraft = {
       actionName: "demo",
       actionConfig: { steps: [] },
-      customActionUi: { availableOnCLI: true, aliases: [] },
+      customActionUi: { availableOnCLI: true, favorite: false, aliases: [] },
     };
     const config: AppConfig = {
       actionRunner: {},
@@ -182,7 +182,7 @@ describe("flowValidationUtils", () => {
     const draft: ActionEditorDraft = {
       actionName: "",
       actionConfig: { steps: rootSteps, browserProfile: "bad/profile" },
-      customActionUi: { availableOnCLI: true, aliases: [] },
+      customActionUi: { availableOnCLI: true, favorite: false, aliases: [] },
     };
     const config: AppConfig = {
       actionRunner: {},
@@ -224,7 +224,7 @@ describe("flowValidationUtils", () => {
     const draft: ActionEditorDraft = {
       actionName: "",
       actionConfig: { steps: [] },
-      customActionUi: { availableOnCLI: true, aliases: [] },
+      customActionUi: { availableOnCLI: true, favorite: false, aliases: [] },
     };
     const config: AppConfig = {
       actionRunner: {},

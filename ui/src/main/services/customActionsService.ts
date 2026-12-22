@@ -1,18 +1,55 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
-import type { RunCustomActionInput, RunCustomActionResult } from "../../shared/types";
+import type {
+  RunCustomActionInput,
+  RunCustomActionResult,
+  RunCustomActionStatus,
+  RunOutputChunk,
+} from "../../shared/types";
 import { readConfig } from "./configService";
+import { isRunActive, registerRun, unregisterRun, wasStopRequested } from "./customActionRuns";
 import { getRepoPaths, resolvePredefinedCommandBatPath } from "./repoPaths";
+import { createRunOutputBatcher } from "./runOutputBatcher";
+
+/** How long a stopped run waits for its output pipes to close after its process exited. */
+export const STOP_SETTLE_GRACE_MS = 2000;
+
+export interface RunCustomActionOptions {
+  /** Receives the runner's output in batches while it runs. */
+  onOutput?: (chunks: RunOutputChunk[]) => void;
+}
 
 function buildCliArgs(input: RunCustomActionInput): string[] {
   const actionArgs = Object.entries(input.args)
     .filter((entry) => entry[1].trim().length > 0)
     .map(([argName, argValue]) => `--arg.${argName}=${argValue}`);
 
-  return [`--action=${input.actionName}`, ...actionArgs];
+  const verboseArgs = input.verbose === true ? ["--verbose"] : [];
+  return [`--action=${input.actionName}`, ...verboseArgs, ...actionArgs];
 }
 
-export async function runCustomAction(input: RunCustomActionInput): Promise<RunCustomActionResult> {
+function toStatus(exitCode: number | null, stopRequested: boolean): RunCustomActionStatus {
+  if (exitCode === 0) {
+    return "success";
+  }
+  return stopRequested ? "stopped" : "failed";
+}
+
+function validateRunId(runId: unknown): string {
+  if (typeof runId !== "string" || runId.trim().length === 0) {
+    throw new Error("Run id cannot be empty.");
+  }
+  if (isRunActive(runId)) {
+    throw new Error(`Run "${runId}" is already running.`);
+  }
+  return runId;
+}
+
+export async function runCustomAction(
+  input: RunCustomActionInput,
+  options: RunCustomActionOptions = {},
+): Promise<RunCustomActionResult> {
+  const runId = validateRunId(input.runId);
   const actionName = input.actionName.trim();
   if (!actionName) {
     throw new Error("Action name cannot be empty.");
@@ -26,12 +63,10 @@ export async function runCustomAction(input: RunCustomActionInput): Promise<RunC
   const { userDataRoot } = getRepoPaths();
   const actionRunnerBatPath = resolvePredefinedCommandBatPath("action-runner");
   const actionRunnerWorkingDirectory = path.dirname(actionRunnerBatPath);
-  const args = buildCliArgs({
-    actionName,
-    args: input.args,
-  });
+  const args = buildCliArgs({ ...input, actionName });
+  const onOutput = options.onOutput ?? (() => undefined);
 
-  const executionResult = await new Promise<RunCustomActionResult>((resolve, reject) => {
+  return new Promise<RunCustomActionResult>((resolve, reject) => {
     const childProcess = spawn(actionRunnerBatPath, args, {
       cwd: actionRunnerWorkingDirectory,
       shell: true,
@@ -41,37 +76,69 @@ export async function runCustomAction(input: RunCustomActionInput): Promise<RunC
         SHELLFORGE_USER_DATA: userDataRoot,
       },
     });
+    const batcher = createRunOutputBatcher(onOutput);
+    let isSettled = false;
+    let hasExited = false;
+    let lastExitCode: number | null = null;
+    let isForceSettleRequested = false;
+    let forceSettleTimer: ReturnType<typeof setTimeout> | null = null;
 
-    let stdoutContent = "";
-    let stderrContent = "";
-
-    childProcess.stdout.on("data", (chunk: Buffer | string) => {
-      stdoutContent += chunk.toString();
-    });
-    childProcess.stderr.on("data", (chunk: Buffer | string) => {
-      stderrContent += chunk.toString();
-    });
-
-    childProcess.on("error", (error) => {
-      reject(error);
-    });
-
-    childProcess.on("close", (exitCode) => {
-      const result = {
-        stdout: stdoutContent.trim(),
-        stderr: stderrContent.trim(),
-      };
-      if (exitCode === 0) {
-        resolve(result);
+    const settle = (finish: () => void): void => {
+      if (isSettled) {
         return;
       }
-      reject(
-        new Error(
-          `Action runner failed with exit code ${String(exitCode)}.\n${result.stderr || result.stdout}`
-        )
-      );
+      isSettled = true;
+      if (forceSettleTimer !== null) {
+        clearTimeout(forceSettleTimer);
+        forceSettleTimer = null;
+      }
+      // Output first: Electron delivers it to the window before the result.
+      batcher.flush();
+      unregisterRun(runId);
+      finish();
+    };
+
+    // After a successful stop, a leftover background process can still hold the output pipes,
+    // so "close" may never come: end the run a little after the process itself exited.
+    const startForceSettleTimer = (): void => {
+      if (isSettled || forceSettleTimer !== null) {
+        return;
+      }
+      forceSettleTimer = setTimeout(() => {
+        childProcess.stdout?.destroy();
+        childProcess.stderr?.destroy();
+        settle(() => resolve({ status: toStatus(lastExitCode, true), exitCode: lastExitCode }));
+      }, STOP_SETTLE_GRACE_MS);
+    };
+
+    registerRun(runId, childProcess, () => {
+      isForceSettleRequested = true;
+      if (hasExited) {
+        startForceSettleTimer();
+      }
+    });
+
+    // Decoding per stream keeps a multi-byte character split across chunks whole.
+    childProcess.stdout?.setEncoding("utf8");
+    childProcess.stderr?.setEncoding("utf8");
+    childProcess.stdout?.on("data", (chunk: string) => batcher.push("stdout", String(chunk)));
+    childProcess.stderr?.on("data", (chunk: string) => batcher.push("stderr", String(chunk)));
+
+    childProcess.on("error", (error) => {
+      settle(() => reject(error));
+    });
+
+    childProcess.on("exit", (exitCode: number | null) => {
+      hasExited = true;
+      lastExitCode = exitCode;
+      if (isForceSettleRequested) {
+        startForceSettleTimer();
+      }
+    });
+
+    childProcess.on("close", (exitCode: number | null) => {
+      const status = toStatus(exitCode, wasStopRequested(runId));
+      settle(() => resolve({ status, exitCode }));
     });
   });
-
-  return executionResult;
 }

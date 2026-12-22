@@ -73,9 +73,25 @@ export const ptBrDictionary: AppTranslationDictionary = {
       managedBlockMissing: {
         message: "O bloco gerenciado do ShellForge está ausente no seu profile do PowerShell.",
         remediation:
-          "Salve qualquer alteração em Comandos Predefinidos ou Ações Personalizadas para regenerar o bloco, ou clique em Regenerar bloco do profile abaixo.",
+          "Clique em Regenerar bloco do profile abaixo para gravar o bloco do ShellForge no seu profile.",
       },
     },
+  },
+  profileSync: {
+    statusLabel: "Status de sincronização do profile do PowerShell",
+    phases: {
+      checking: "Verificando profile…",
+      synced: "Profile sincronizado",
+      outOfSync: "Profile dessincronizado",
+      pending: "Sincronização pendente",
+      syncing: "Sincronizando profile…",
+      failed: "Falha ao sincronizar profile",
+    },
+    syncNow: "Sincronizar agora",
+    retry: "Tentar novamente",
+    failedTitle: "Falha ao sincronizar o profile do PowerShell",
+    failedConfigSaved:
+      "Suas alterações foram salvas no ShellForge, mas os aliases do seu profile do PowerShell não foram atualizados. Corrija o problema e tente novamente.",
   },
   footer: {
     copyright: "© 2024–2026 ShellForge. Todos os direitos reservados. Desenvolvido por Joao Luiz de Castro",
@@ -83,8 +99,20 @@ export const ptBrDictionary: AppTranslationDictionary = {
     themeDark: "Escuro",
     themeToggleLabel: "Alternar tema",
   },
+  predefinedCommands: {
+    filtersToolbarLabel: "Filtros de comandos predefinidos",
+  },
   customActions: {
-    noSearchResults: "Nenhuma ação personalizada corresponde à busca atual.",
+    noActions: 'Nenhuma ação personalizada ainda. Use "Nova Ação" para criar uma.',
+    noSearchResults: "Nenhuma ação personalizada corresponde à busca ou ao filtro atual.",
+    favoriteAdd: "Adicionar aos favoritos",
+    favoriteRemove: "Remover dos favoritos",
+    filters: {
+      toolbarLabel: "Filtros de ações personalizadas",
+      all: "Todas",
+      cliOnly: "Disponíveis no CLI",
+      notCli: "Fora do CLI",
+    },
   },
   scheduledTasks: {
     noSearchResults: "Nenhuma tarefa agendada corresponde à busca atual.",
@@ -102,6 +130,42 @@ export const ptBrDictionary: AppTranslationDictionary = {
     toggleFailed: "Falha ao atualizar a tarefa agendada. Verifique o nome da tarefa e tente novamente.",
     toggleRegistrationFailed:
       "A tarefa agendada do Windows não foi registrada. Renomeie a tarefa para usar apenas caracteres ASCII e tente novamente.",
+    registration: {
+      notRegistered: "Não registrada",
+      notRegisteredHint:
+        "Esta tarefa não está no Agendador de Tarefas do Windows, então não é executada. Ative-a para registrá-la.",
+      disabled: "Desativada no Agendador de Tarefas",
+      disabledHint:
+        "A tarefa está registrada, mas desativada no Agendador de Tarefas do Windows, então não é executada. Desative e ative de novo aqui para registrá-la ativada.",
+      unknown: "Status desconhecido",
+      unknownHint: "O ShellForge não conseguiu verificar esta tarefa no Agendador de Tarefas do Windows.",
+    },
+    registryError:
+      "Não foi possível ler o Agendador de Tarefas do Windows, então os status de registro são desconhecidos. Use Atualizar para tentar de novo.",
+    refresh: "Atualizar",
+    refreshing: "Atualizando...",
+    unregisterOnDelete: {
+      label: "Também remover do Agendador de Tarefas do Windows",
+      keepWarning:
+        "Se você excluir apenas o script, a tarefa do Windows continua sendo executada e aparece em Tarefas do Windows sem script do ShellForge.",
+      adminRequired:
+        "Execute o ShellForge como administrador para removê-la do Agendador de Tarefas. Excluir apenas o script deixa a tarefa do Windows em execução.",
+      unknownStatus:
+        "Não foi possível consultar o Agendador de Tarefas. Se esta tarefa estiver registrada lá, ela também será removida.",
+    },
+    leftovers: {
+      title: "Tarefas do Windows sem script do ShellForge",
+      description:
+        "Estas tarefas foram registradas por um script de configuração do ShellForge que não existe mais. Elas continuam sendo executadas no horário agendado.",
+      state: "Estado: {state}",
+      command: "Comando:",
+      remove: "Remover do Agendador de Tarefas",
+      adminRequired: "Execute o ShellForge como administrador para remover estas tarefas.",
+    },
+    unregisterAdminRequired:
+      "Privilégios de administrador são necessários para remover tarefas agendadas do Windows. Reinicie o ShellForge como administrador.",
+    unregisterStillRegistered:
+      "A tarefa ainda está registrada no Agendador de Tarefas do Windows. Verifique se o ShellForge está em execução como administrador e tente novamente.",
   },
   deleteConfirm: {
     cancel: "Cancelar",
@@ -116,6 +180,13 @@ export const ptBrDictionary: AppTranslationDictionary = {
       title: "Excluir tarefa agendada {itemName}?",
       description:
         "Isso remove permanentemente o arquivo da tarefa agendada. Esta ação não pode ser desfeita.",
+    },
+    leftoverScheduledTask: {
+      title: "Remover a tarefa do Windows {itemName}?",
+      description:
+        "Isso cancela o registro da tarefa no Agendador de Tarefas do Windows, então ela deixa de ser executada. Esta ação não pode ser desfeita.",
+      confirm: "Remover",
+      deleting: "Removendo...",
     },
   },
 };

@@ -1,215 +1,84 @@
-import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { collectActionArgumentSchema } from "../../shared/actionArgumentSchema";
-import {
-  buildAliasToActionMap,
-  parseScheduledCommandDraft,
-  validateScheduledCommandDraft,
-} from "../../shared/scheduledTaskCommand";
-import type { ScheduledTaskInput, ScheduledTaskRecord } from "../../shared/types";
-import { readConfig } from "./configService";
-import { listScheduledTaskRecords, parseScheduledTaskContent } from "./ps1Parser";
-import { buildScheduledTaskFileName, generateScheduledTaskScript } from "./ps1Template";
-import { getRepoPaths } from "./repoPaths";
-import { resolveScheduledTaskScriptPath } from "./scheduledTaskPathUtils";
 import { validateScheduledTaskActionName } from "../../shared/scheduledTaskActionName";
 import {
-  outputReportsRegistrationFailure,
-  outputReportsRegistrationSuccess,
-  outputRequiresAdministrator,
-  SCHEDULED_TASK_ADMIN_REQUIRED_ERROR,
-  SCHEDULED_TASK_REGISTRATION_FAILED_ERROR,
-} from "./scheduledTaskScriptErrors";
+  SCHEDULED_TASK_REGISTRY_UNAVAILABLE_ERROR,
+  SCHEDULED_TASK_UNREGISTER_ADMIN_REQUIRED_ERROR,
+} from "../../shared/scheduledTaskMessages";
+import type {
+  DeleteScheduledTaskOptions,
+  ScheduledTaskInput,
+  ScheduledTaskRecord,
+  ScheduledTasksOverview,
+} from "../../shared/types";
+import { toErrorMessage } from "./powerShellRunner";
+import { listScheduledTaskRecords, parseScheduledTaskContent, readTaskNameFromContent } from "./ps1Parser";
+import { buildScheduledTaskFileName, generateScheduledTaskScript } from "./ps1Template";
+import { getRepoPaths } from "./repoPaths";
+import { validateScheduledTaskInput } from "./scheduledTaskInputValidation";
+import { findLeftoverTasks, removeLeftoverTask } from "./scheduledTaskLeftovers";
+import { resolveScheduledTaskScriptPath } from "./scheduledTaskPathUtils";
+import {
+  findRootTask,
+  isRegisteredStatus,
+  readTaskRegistry,
+  readTaskRegistryOrThrow,
+  toRegistrationStatus,
+  type RegisteredTask,
+} from "./scheduledTaskRegistry";
+import { SCHEDULED_TASK_ADMIN_REQUIRED_ERROR, SCHEDULED_TASK_REGISTRATION_FAILED_ERROR } from "./scheduledTaskScriptErrors";
+import { assertTaskRemoved, runScheduledTaskScript } from "./scheduledTaskScriptRunner";
 
-function validateTime(timeValue: string): boolean {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(timeValue);
+export { buildScheduledTaskCommandArgs } from "./scheduledTaskScriptRunner";
+
+/** The Windows task name a script registers (also read from scripts that failed to parse). */
+function readScriptTaskName(taskRecord: ScheduledTaskRecord): string | undefined {
+  return taskRecord.parseError === undefined ? taskRecord.actionName : taskRecord.taskName;
 }
 
-function validateScheduledTaskInput(input: ScheduledTaskInput): void {
-  if (input.actionName.trim().length === 0) {
-    throw new Error("Action name cannot be empty.");
-  }
+export async function listScheduledTasks(): Promise<ScheduledTasksOverview> {
+  const snapshot = await readTaskRegistry();
+  const taskRecords = listScheduledTaskRecords();
 
-  const actionNameValidationError = validateScheduledTaskActionName(input.actionName);
-  if (actionNameValidationError) {
-    throw new Error(actionNameValidationError);
-  }
-
-  if (input.triggerTimes.length === 0) {
-    throw new Error("Provide at least one trigger time.");
-  }
-
-  if (!input.triggerTimes.every(validateTime)) {
-    throw new Error("Trigger times must be formatted as HH:mm.");
-  }
-
-  if (input.weekdays.length === 0) {
-    throw new Error("Provide at least one weekday.");
-  }
-
-  if (input.command.trim().length === 0) {
-    throw new Error("Command cannot be empty.");
-  }
-
-  const appConfig = readConfig();
-  const aliasMap = buildAliasToActionMap(appConfig.ui.customActions);
-  const commandDraft = parseScheduledCommandDraft(
-    input.command,
-    input.commandMetadata ?? null,
-    aliasMap,
-  );
-  const schema =
-    commandDraft.actionName && appConfig.actionRunner[commandDraft.actionName]
-      ? collectActionArgumentSchema(appConfig.actionRunner[commandDraft.actionName])
-      : null;
-  const commandValidationError = validateScheduledCommandDraft(commandDraft, schema);
-  if (commandValidationError) {
-    throw new Error(commandValidationError);
-  }
-}
-
-function runPowerShellCommandAsync(commandArgs: string[]): Promise<string> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      "powershell",
-      commandArgs,
-      {
-        encoding: "utf8",
-        windowsHide: true,
-        timeout: 15000,
-        maxBuffer: 1024 * 1024,
-      },
-      (error, stdout) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        resolve(stdout);
-      }
-    );
-  });
-}
-
-async function listRegisteredTaskNames(): Promise<Set<string>> {
-  try {
-    const output = await runPowerShellCommandAsync([
-      "-NoProfile",
-      "-Command",
-      "$ErrorActionPreference = 'SilentlyContinue'; Get-ScheduledTask | Select-Object -ExpandProperty TaskName",
-    ]);
-
-    const taskNames = output
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
-    return new Set(taskNames);
-  } catch {
-    return new Set();
-  }
-}
-
-function toErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return "Unknown command execution error";
-}
-
-function extractExecOutput(error: unknown): { stdout: string; stderr: string } {
-  if (error && typeof error === "object") {
-    const execError = error as { stdout?: string | Buffer; stderr?: string | Buffer };
-    return {
-      stdout: String(execError.stdout ?? ""),
-      stderr: String(execError.stderr ?? ""),
-    };
-  }
-
-  return { stdout: "", stderr: "" };
-}
-
-function assertScheduledTaskScriptSucceeded(
-  stdout: string,
-  stderr: string,
-  fileName: string,
-  isEnabled: boolean,
-): void {
-  if (outputRequiresAdministrator(stdout, stderr)) {
-    throw new Error(SCHEDULED_TASK_ADMIN_REQUIRED_ERROR);
-  }
-
-  if (outputReportsRegistrationFailure(stdout, stderr)) {
-    throw new Error(
-      `Failed to ${isEnabled ? "enable" : "disable"} scheduled task from "${fileName}". The Windows scheduled task could not be created.`,
-    );
-  }
-
-  if (isEnabled && !outputReportsRegistrationSuccess(stdout, stderr)) {
-    throw new Error(SCHEDULED_TASK_REGISTRATION_FAILED_ERROR);
-  }
-}
-
-export function buildScheduledTaskCommandArgs(scriptPath: string, isEnabled: boolean): string[] {
-  const commandArgs = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath];
-  if (!isEnabled) {
-    commandArgs.push("-Remove");
-  }
-  return commandArgs;
-}
-
-function runScheduledTaskScript(fileName: string, isEnabled: boolean): void {
-  const { scheduledTasksDir } = getRepoPaths();
-  const scriptPath = resolveScheduledTaskScriptPath(scheduledTasksDir, fileName);
-  if (!fs.existsSync(scriptPath)) {
-    throw new Error(`Scheduled task script not found: ${scriptPath}`);
-  }
-
-  const commandArgs = buildScheduledTaskCommandArgs(scriptPath, isEnabled);
-
-  let stdout = "";
-  let stderr = "";
-
-  try {
-    stdout = execFileSync("powershell", commandArgs, {
-      encoding: "utf8",
-      stdio: "pipe",
-    });
-  } catch (error) {
-    const extractedOutput = extractExecOutput(error);
-    stdout = extractedOutput.stdout;
-    stderr = extractedOutput.stderr;
-    assertScheduledTaskScriptSucceeded(stdout, stderr, fileName, isEnabled);
-    throw new Error(
-      `Failed to ${isEnabled ? "enable" : "disable"} scheduled task from "${fileName}". ${toErrorMessage(
-        error,
-      )}`,
-    );
-  }
-
-  assertScheduledTaskScriptSucceeded(stdout, stderr, fileName, isEnabled);
-}
-
-export async function listScheduledTasks(): Promise<ScheduledTaskRecord[]> {
-  const registeredTaskNames = await listRegisteredTaskNames();
-  return listScheduledTaskRecords().map((taskRecord) => {
+  const tasks = taskRecords.map((taskRecord): ScheduledTaskRecord => {
     const actionNameError =
       taskRecord.parseError === undefined
         ? validateScheduledTaskActionName(taskRecord.actionName) ?? undefined
         : undefined;
+    const taskName = readScriptTaskName(taskRecord);
+    const registrationStatus =
+      taskName === undefined ? "unknown" : toRegistrationStatus(snapshot, taskName);
 
     return {
       ...taskRecord,
       actionNameError,
-      isEnabled: registeredTaskNames.has(taskRecord.actionName),
+      registrationStatus,
+      isEnabled: isRegisteredStatus(registrationStatus),
     };
   });
+
+  if (!snapshot.ok) {
+    return {
+      tasks,
+      leftoverTasks: [],
+      registryError: `${SCHEDULED_TASK_REGISTRY_UNAVAILABLE_ERROR} ${snapshot.error}`,
+    };
+  }
+
+  const scriptTaskNames = taskRecords
+    .map(readScriptTaskName)
+    .filter((taskName): taskName is string => taskName !== undefined);
+  return { tasks, leftoverTasks: findLeftoverTasks(snapshot.tasks, scriptTaskNames) };
+}
+
+function readScriptContent(fileName: string): string {
+  const { scheduledTasksDir } = getRepoPaths();
+  const scriptPath = resolveScheduledTaskScriptPath(scheduledTasksDir, fileName);
+  return fs.readFileSync(scriptPath, "utf8");
 }
 
 function readActionNameFromScript(fileName: string): string {
-  const { scheduledTasksDir } = getRepoPaths();
-  const scriptPath = resolveScheduledTaskScriptPath(scheduledTasksDir, fileName);
-  const scriptContent = fs.readFileSync(scriptPath, "utf8");
-  return parseScheduledTaskContent(fileName, scriptContent).actionName;
+  return parseScheduledTaskContent(fileName, readScriptContent(fileName)).actionName;
 }
 
 function readPreviousActionName(
@@ -225,31 +94,68 @@ function readPreviousActionName(
   return parseScheduledTaskContent(originalFileName, oldScriptContent).actionName;
 }
 
+/** Reads Task Scheduler before anything is written, so a failed lookup leaves no file behind. */
+async function readRegistryBeforeSave(): Promise<RegisteredTask[]> {
+  try {
+    return await readTaskRegistryOrThrow();
+  } catch (error) {
+    throw new Error(`${toErrorMessage(error)} Nothing was saved.`);
+  }
+}
+
+interface PreviousScript {
+  fileName: string;
+  actionName: string | null;
+}
+
+/**
+ * The old task was already removed when the renamed one failed to register: register the old
+ * script again (its file is still there), so the task keeps running. Always throws.
+ */
+function restorePreviousTask(
+  previousFileName: string,
+  previousActionName: string,
+  registerError: unknown,
+): never {
+  const registerMessage = toErrorMessage(registerError);
+  try {
+    runScheduledTaskScript(previousFileName, true);
+  } catch (restoreError) {
+    throw new Error(
+      `${registerMessage} Registering "${previousActionName}" again also failed, so it is no longer in Task Scheduler: ${toErrorMessage(restoreError)}`,
+    );
+  }
+  throw new Error(`${registerMessage} The old task was registered again.`);
+}
+
+function isSameScriptFile(originalFileName: string | undefined, nextFileName: string): boolean {
+  // Windows file names ignore case.
+  return originalFileName?.toLowerCase() === nextFileName.toLowerCase();
+}
+
 async function syncScheduledTaskAfterSave(
   input: ScheduledTaskInput,
   nextFileName: string,
-  previousActionName: string | null,
+  previousScript: PreviousScript | null,
+  registeredTasks: RegisteredTask[],
 ): Promise<void> {
-  const registeredTaskNames = await listRegisteredTaskNames();
-  const isRename = Boolean(input.originalFileName && input.originalFileName !== nextFileName);
-
-  try {
-    if (isRename && input.originalFileName && previousActionName) {
-      const wasRegistered = registeredTaskNames.has(previousActionName);
-      if (wasRegistered) {
-        runScheduledTaskScript(input.originalFileName, false);
+  if (previousScript) {
+    const previousActionName = previousScript.actionName;
+    if (previousActionName && findRootTask(registeredTasks, previousActionName)) {
+      const output = runScheduledTaskScript(previousScript.fileName, false);
+      // Without this check the old task could keep running next to the renamed one.
+      await assertTaskRemoved(previousActionName, output, SCHEDULED_TASK_ADMIN_REQUIRED_ERROR);
+      try {
         runScheduledTaskScript(nextFileName, true);
+      } catch (registerError) {
+        restorePreviousTask(previousScript.fileName, previousActionName, registerError);
       }
-      return;
     }
+    return;
+  }
 
-    if (registeredTaskNames.has(input.actionName)) {
-      runScheduledTaskScript(nextFileName, true);
-    }
-  } catch (error) {
-    throw new Error(
-      `Saved script but failed to update Windows scheduled task. ${toErrorMessage(error)}`,
-    );
+  if (findRootTask(registeredTasks, input.actionName)) {
+    runScheduledTaskScript(nextFileName, true);
   }
 }
 
@@ -259,19 +165,40 @@ export async function saveScheduledTask(input: ScheduledTaskInput): Promise<stri
   const { scheduledTasksDir } = getRepoPaths();
   const nextFileName = buildScheduledTaskFileName(input.actionName);
   const nextFilePath = path.join(scheduledTasksDir, nextFileName);
+  const isSameFile = isSameScriptFile(input.originalFileName, nextFileName);
+  if (!isSameFile && fs.existsSync(nextFilePath)) {
+    throw new Error(
+      `A scheduled task script named "${nextFileName}" already exists. Choose another action name.`,
+    );
+  }
+  const previousScript: PreviousScript | null =
+    input.originalFileName && !isSameFile
+      ? {
+          fileName: input.originalFileName,
+          actionName: readPreviousActionName(scheduledTasksDir, input.originalFileName),
+        }
+      : null;
 
-  let previousActionName: string | null = null;
-  if (input.originalFileName && input.originalFileName !== nextFileName) {
-    previousActionName = readPreviousActionName(scheduledTasksDir, input.originalFileName);
+  const registeredTasks = await readRegistryBeforeSave();
+
+  fs.writeFileSync(nextFilePath, generateScheduledTaskScript(input), "utf8");
+
+  try {
+    await syncScheduledTaskAfterSave(input, nextFileName, previousScript, registeredTasks);
+  } catch (error) {
+    if (!previousScript) {
+      throw new Error(
+        `Saved script but failed to update Windows scheduled task. ${toErrorMessage(error)}`,
+      );
+    }
+    // Keep only the old script, so the list matches what Windows still has. The new file
+    // didn't exist before this save (saving onto another script is refused above).
+    fs.unlinkSync(nextFilePath);
+    throw new Error(`Could not rename the scheduled task. ${toErrorMessage(error)}`);
   }
 
-  const scriptContent = generateScheduledTaskScript(input);
-  fs.writeFileSync(nextFilePath, scriptContent, "utf8");
-
-  await syncScheduledTaskAfterSave(input, nextFileName, previousActionName);
-
-  if (input.originalFileName && input.originalFileName !== nextFileName) {
-    const oldFilePath = resolveScheduledTaskScriptPath(scheduledTasksDir, input.originalFileName);
+  if (previousScript) {
+    const oldFilePath = resolveScheduledTaskScriptPath(scheduledTasksDir, previousScript.fileName);
     if (fs.existsSync(oldFilePath)) {
       fs.unlinkSync(oldFilePath);
     }
@@ -280,12 +207,32 @@ export async function saveScheduledTask(input: ScheduledTaskInput): Promise<stri
   return nextFileName;
 }
 
-export function deleteScheduledTask(fileName: string): void {
+/**
+ * Deletes a script. With `unregister`, the Windows task is removed first (and checked); if that
+ * fails, the script is kept so the task can still be managed from the app.
+ */
+export async function deleteScheduledTask(
+  fileName: string,
+  options?: DeleteScheduledTaskOptions,
+): Promise<void> {
   const { scheduledTasksDir } = getRepoPaths();
   const filePath = resolveScheduledTaskScriptPath(scheduledTasksDir, fileName);
-  if (fs.existsSync(filePath)) {
-    fs.unlinkSync(filePath);
+  if (!fs.existsSync(filePath)) {
+    return;
   }
+
+  if (options?.unregister === true) {
+    const taskName = readTaskNameFromContent(readScriptContent(fileName));
+    if (taskName === undefined) {
+      throw new Error(
+        `Cannot remove the Windows scheduled task: "${fileName}" has no "$TaskName" assignment.`,
+      );
+    }
+    const output = runScheduledTaskScript(fileName, false);
+    await assertTaskRemoved(taskName, output, SCHEDULED_TASK_UNREGISTER_ADMIN_REQUIRED_ERROR);
+  }
+
+  fs.unlinkSync(filePath);
 }
 
 export async function toggleScheduledTask(fileName: string, isEnabled: boolean): Promise<void> {
@@ -295,12 +242,24 @@ export async function toggleScheduledTask(fileName: string, isEnabled: boolean):
     throw new Error(actionNameValidationError);
   }
 
-  runScheduledTaskScript(fileName, isEnabled);
+  const output = runScheduledTaskScript(fileName, isEnabled);
 
-  if (isEnabled) {
-    const registeredTaskNames = await listRegisteredTaskNames();
-    if (!registeredTaskNames.has(actionName)) {
-      throw new Error(SCHEDULED_TASK_REGISTRATION_FAILED_ERROR);
-    }
+  if (!isEnabled) {
+    await assertTaskRemoved(actionName, output, SCHEDULED_TASK_ADMIN_REQUIRED_ERROR);
+    return;
   }
+
+  // The script already reported success; only a lookup that works and misses the task is a failure.
+  const snapshot = await readTaskRegistry();
+  if (snapshot.ok && !findRootTask(snapshot.tasks, actionName)) {
+    throw new Error(SCHEDULED_TASK_REGISTRATION_FAILED_ERROR);
+  }
+}
+
+/** Removes a ShellForge-created Windows task that no script refers to. */
+export async function removeLeftoverScheduledTask(taskName: string): Promise<void> {
+  const scriptTaskNames = listScheduledTaskRecords()
+    .map(readScriptTaskName)
+    .filter((name): name is string => name !== undefined);
+  await removeLeftoverTask(taskName, scriptTaskNames);
 }

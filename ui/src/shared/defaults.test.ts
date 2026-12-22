@@ -38,6 +38,7 @@ describe("ensureAppConfig", () => {
         customActions: {
           "modern-action": {
             availableOnCLI: false,
+            favorite: false,
             aliases: ["modern-action"],
           },
         },

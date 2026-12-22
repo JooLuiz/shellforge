@@ -1,29 +1,32 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { AppConfig, ProfileStatus } from "../../shared/types";
+import { writeFileAtomically } from "./atomicFileWrite";
 import {
   assertProfileWritableForRegeneration,
+  buildProfileHealthStatus,
   getProfileHealthStatus,
+  readProfileContent,
 } from "./profileHealth";
 import {
   buildProfileBlock,
+  isManagedBlockInSync,
   mergeManagedBlock,
 } from "./profileBlockCore";
-import { getProfilePath } from "./profilePath";
+import { resolveProfilePath } from "./profilePath";
 import { resolvePredefinedCommandExecutablePaths } from "./repoPaths";
 
 let hasBackedUpProfileInSession = false;
 
-function readProfileContent(profilePath: string): string {
-  if (!fs.existsSync(profilePath)) {
-    return "";
-  }
-
-  return fs.readFileSync(profilePath, "utf8");
+function pathExists(targetPath: string): Promise<boolean> {
+  return fs.promises.access(targetPath).then(
+    () => true,
+    () => false,
+  );
 }
 
-function backupProfileIfNeeded(profilePath: string): void {
-  if (hasBackedUpProfileInSession || !fs.existsSync(profilePath)) {
+async function backupProfileIfNeeded(profilePath: string): Promise<void> {
+  if (hasBackedUpProfileInSession || !(await pathExists(profilePath))) {
     return;
   }
 
@@ -31,36 +34,41 @@ function backupProfileIfNeeded(profilePath: string): void {
   const fileName = path.basename(profilePath);
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const backupPath = path.join(directoryName, `${fileName}.bak-${timestamp}`);
-  fs.copyFileSync(profilePath, backupPath);
+  await fs.promises.copyFile(profilePath, backupPath);
   hasBackedUpProfileInSession = true;
 }
 
-export function getProfileStatus(): ProfileStatus {
+function buildManagedBlockForConfig(config: AppConfig): string {
+  return buildProfileBlock(config, resolvePredefinedCommandExecutablePaths());
+}
+
+export function getProfileStatus(): Promise<ProfileStatus> {
   return getProfileHealthStatus();
 }
 
-export function regenerateProfileManagedBlock(config: AppConfig): void {
-  const profileStatus = getProfileHealthStatus();
-  assertProfileWritableForRegeneration(profileStatus);
+/** True when the managed block in $PROFILE matches what this config would generate. */
+export async function checkProfileInSync(config: AppConfig): Promise<boolean> {
+  const profilePath = await resolveProfilePath();
+  const profileContent = await readProfileContent(profilePath);
+  return isManagedBlockInSync(profileContent, buildManagedBlockForConfig(config));
+}
 
-  const profilePath = getProfilePath();
+export async function regenerateProfileManagedBlock(config: AppConfig): Promise<void> {
+  const profilePath = await resolveProfilePath();
   const profileDirectory = path.dirname(profilePath);
-  const profileContent = readProfileContent(profilePath);
-  const managedBlock = buildProfileBlock(config, resolvePredefinedCommandExecutablePaths());
+  const profileContent = await readProfileContent(profilePath);
+  // Only path and writability matter here; skipping the execution policy avoids a PowerShell spawn.
+  assertProfileWritableForRegeneration(buildProfileHealthStatus(profilePath, profileContent, null));
+  const managedBlock = buildManagedBlockForConfig(config);
 
-  if (!fs.existsSync(profileDirectory)) {
-    fs.mkdirSync(profileDirectory, { recursive: true });
-  }
-
-  backupProfileIfNeeded(profilePath);
+  await fs.promises.mkdir(profileDirectory, { recursive: true });
+  await backupProfileIfNeeded(profilePath);
 
   try {
     const updatedProfile = mergeManagedBlock(profileContent, managedBlock);
-    fs.writeFileSync(profilePath, updatedProfile, "utf8");
+    await writeFileAtomically(profilePath, updatedProfile);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to write PowerShell profile.";
     throw new Error(message);
   }
 }
-
-export { getProfilePath } from "./profilePath";

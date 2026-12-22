@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PROFILE_BLOCK_BEGIN, PROFILE_BLOCK_END } from "./profileBlockCore";
-import { buildProfileHealthStatus } from "./profileHealth";
+import { buildProfileHealthStatus, findNearestExistingDirectory } from "./profileHealth";
 
 describe("profileHealth", () => {
   let tempRoot = "";
@@ -49,6 +49,26 @@ describe("profileHealth", () => {
 
     expect(status.isHealthy).toBe(false);
     expect(status.issues.some((issue) => issue.code === "managedBlockMissing")).toBe(true);
+  });
+
+  it("treats a missing profile folder under a writable folder as fine (only the block is missing)", () => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "shellforge-profile-health-"));
+    const profileDirectoryPath = path.join(tempRoot, "Documents", "WindowsPowerShell");
+    const profilePath = path.join(profileDirectoryPath, "Microsoft.PowerShell_profile.ps1");
+
+    const status = buildProfileHealthStatus(profilePath, "", "RemoteSigned");
+
+    expect(status.issues.map((issue) => issue.code)).toEqual(["managedBlockMissing"]);
+    expect(fs.existsSync(path.join(tempRoot, "Documents"))).toBe(false);
+  });
+
+  it("finds the closest existing folder", () => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "shellforge-profile-health-"));
+    expect(findNearestExistingDirectory(path.join(tempRoot, "a", "b", "c"))).toBe(path.resolve(tempRoot));
+    expect(findNearestExistingDirectory(tempRoot)).toBe(path.resolve(tempRoot));
+    const filePath = path.join(tempRoot, "file.txt");
+    fs.writeFileSync(filePath, "x");
+    expect(findNearestExistingDirectory(path.join(filePath, "sub"))).toBe(path.resolve(tempRoot));
   });
 
   it("flags restricted execution policy", () => {

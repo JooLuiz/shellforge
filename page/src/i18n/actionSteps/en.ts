@@ -4,7 +4,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
   title: "Action Steps",
   subtitle: "Complete reference for every step type and parameter.",
   introInterpolation:
-    "String fields support {{context.path}} (values from earlier steps) and {{env.VARIABLE_NAME}} (environment variables). Add ?? and a default for missing values: {{context.name ?? 'guest'}} (a quoted string, a number, true, false or []). A quoted default can't contain { or }.",
+    "String fields support {{context.path}} (values from earlier steps) and {{env.VARIABLE_NAME}} (environment variables). {{date.now}}, {{date.localNow}}, {{date.today}}, {{date.time}} and {{date.timestamp}} insert the current date or time (read once per step; local values use the machine's time zone). Add ?? and a default for missing values: {{context.name ?? 'guest'}} (a quoted string, a number, true, false or []). A quoted default can't contain { or }; date values take no default.",
   introNested:
     "Nested step arrays: steps (forEach, forEachElement), try/catch/finally (tryCatch), then/else (ifElse).",
   introBrowserProfile:
@@ -39,7 +39,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     setVariable: { summary: "Store a resolved value into runtime context." },
     shell: {
       summary: "Run PowerShell (default) or custom shell commands.",
-      notes: "storeAs shape: { stdout, stderr, exitCode }. With outputFormat (json, lines, text) it also has parsed; outputFormat requires storeAs. A cwd that doesn't exist fails with \"working directory not found\" (retried). env names can't be empty or contain =. A missing shell program is not retried (detected only without shellArgs).",
+      notes: "storeAs shape: { stdout, stderr, exitCode }. With outputFormat (json, lines, text) it also has parsed; outputFormat requires storeAs. A cwd that doesn't exist fails with \"working directory not found\" (retried). env names can't be empty or contain =. A missing shell program is not retried (detected only without shellArgs). liveOutput: true prints each line while the command runs (also without -v; a carriage return also ends a line, so progress updates print one per line) and skips the end-of-step output block; the stored result is unchanged.",
     },
     getArguments: { summary: "Map CLI or parent args into context with required/optional/defaults." },
     invokeAction: {
@@ -67,15 +67,15 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     },
     listPaths: {
       summary: "List a folder's files and/or folders whose name matches a pattern, as { path, name, type, relativePath } entries.",
-      notes: "Windows paths only (WSL paths not supported yet). pattern matches names only (* and ?), case-insensitive by default. recursive walks subfolders up to maxDepth; links and junctions are listed but not walked into. contains keeps folders that hold that exact name (e.g. .git; no * or ?, also when it comes from a template). A missing folder fails unless optional is true (then [] is stored).",
+      notes: "Windows or WSL paths (/home/... with wsl: true, or \\\\wsl.localhost\\<distro>\\...; wslDistro picks the distro). pattern matches names only (* and ?), case-insensitive by default. recursive walks subfolders up to maxDepth; links and junctions are listed but not walked into. contains keeps folders that hold that exact name (e.g. .git; no * or ?, also when it comes from a template). A missing folder fails unless optional is true (then [] is stored).",
     },
     copyPath: {
       summary: "Copy a file or folder to an exact destination path, skipping excluded names (e.g. node_modules).",
-      notes: "Windows paths only. Links and junctions are copied as links. Existing files are replaced unless overwrite is false (then an existing destination fails the step). A folder copy is not atomic, so overwrite: false can't be combined with retry. On Windows, file and relative folder symlinks need Developer Mode or admin rights; a permission error when creating one (no Developer Mode, or a folder that isn't writable) fails the step at once with a hint (or add the link's name to exclude). Junctions don't need it.",
+      notes: "Both paths on Windows, or both in the same WSL distro (copying between Windows and WSL fails; inside WSL folders are copied with tar). Links and junctions are copied as links. Existing files are replaced unless overwrite is false (then an existing destination fails the step). A folder copy is not atomic, so overwrite: false can't be combined with retry. On Windows, file and relative folder symlinks need Developer Mode or admin rights; a permission error when creating one (no Developer Mode, or a folder that isn't writable) fails the step at once with a hint (or add the link's name to exclude). Junctions don't need it.",
     },
     deletePath: {
-      summary: "Delete a file, folder or link at a full path (drive letter or \\\\server\\share).",
-      notes: "A non-empty folder needs recursive: true. A missing path fails unless optional is true. Links and junctions are removed as links, never their target. Drive and share roots (including \\\\?\\UNC\\host\\share), the home folder and the folders above it, and the Windows, Program Files and ProgramData folders are refused, also when reached through a short name, a junction, an admin share (\\\\host\\C$\\…, \\\\?\\UNC\\host\\C$\\…) or a \\\\?\\C:\\ path.",
+      summary: "Delete a file, folder or link at a full path (drive letter, \\\\server\\share or a WSL path).",
+      notes: "A non-empty folder needs recursive: true. A missing path fails unless optional is true. Links and junctions are removed as links, never their target. Drive and share roots (including \\\\?\\UNC\\host\\share), the home folder and the folders above it, and the Windows, Program Files and ProgramData folders are refused, also when reached through a short name, a junction, an admin share (\\\\host\\C$\\…, \\\\?\\UNC\\host\\C$\\…) or a \\\\?\\C:\\ path. On WSL paths, /, top-level folders, /home/<name>, /mnt/<name>, the WSL home folder and the folders above it are refused, after resolving links.",
     },
     createDir: { summary: "Create a folder and any missing parent folders (an existing folder is fine)." },
     readFile: {
@@ -96,7 +96,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     iframe: "iframe containing the target element",
     waitForSelector: "Wait until this selector is visible",
     waitForNavigation: "Wait for page navigation after click",
-    timeout: "Max wait time in milliseconds",
+    timeout: "Max wait time in milliseconds (path steps, readFile, writeFile: only for runs inside WSL)",
     jsClick: "Click via JavaScript instead of simulated mouse",
     ms: "Pause duration in milliseconds",
     urlContains: "Wait until current URL contains substring",
@@ -122,11 +122,14 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     shell: "Shell executable (default powershell.exe)",
     ignoreExitCode: "Continue when exit code is non-zero",
     maxBuffer: "Max stdout/stderr buffer in bytes",
+    liveOutput: "shell: print each stdout/stderr line while the command runs, also without -v (not with secret)",
     outputFormat: "shell: parse stdout into storeAs.parsed — json, lines, or text",
     format: "readFile: text (default), json, or lines",
     encoding: "readFile: Node.js file encoding — utf8 (default), utf16le, latin1, ascii",
     env: "Environment variables for the command — masking of {{env.*}} values follows the action's secretEnv setting; names can't be empty or contain =",
     forwardEnvToWsl: "Also forward env keys to WSL via WSLENV (requires env)",
+    wsl: "Path steps, readFile, writeFile, apiRequest saveTo: true makes /... paths WSL paths (default distro). Off, /x means C:\\x; \\\\wsl.localhost\\<distro>\\... paths always run in WSL",
+    wslDistro: "Path steps, readFile, writeFile, apiRequest saveTo: opts in to WSL and picks the distro for /... paths (default: your default distro); only with WSL paths",
     secret: "Hide the stored value in later logs",
     expression: "transform: one JavaScript expression that reads context (not interpolated)",
     timeoutMs: "transform: stop the expression after this many milliseconds (1–10000, default 1000)",
@@ -163,7 +166,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     excludeTextPatterns: "Skip elements whose text matches patterns",
     clickSelector: "Sub-selector to click within each element",
     skipIfPositionMatch: "Skip element when bounding-box matches",
-    left: "Left operand — a {{context.*}} or {{env.*}} placeholder, or a path for fileExists/dirExists",
+    left: "Left operand — a {{context.*}}, {{env.*}} or {{date.*}} placeholder, or a path for fileExists/dirExists",
     operator: "Comparison operator",
     right: "Right operand (not used by exists, fileExists, dirExists)",
     flags: "matches: regex flags (i, m, s, u)",

@@ -1,15 +1,8 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
@@ -137,7 +130,7 @@ async function sendRequest(
   const response = await fetch(requestUrl, requestOptions);
 
   if (saveTarget && response.ok) {
-    const saved = await saveResponseToFile(response, saveTarget);
+    const saved = await saveResponseToFile(response, saveTarget, { timeoutMs: step.timeout });
     logInfo(`Saved ${saved.bytes} bytes to ${saved.path}`);
     return buildPageResult(response, requestUrl, null, saved);
   }
@@ -176,7 +169,7 @@ function buildStoredValue(page, saveTarget) {
     return storedValue;
   }
 
-  return { ...storedValue, path: saveTarget, bytes: page.saved?.bytes ?? 0, saved: page.saved !== null };
+  return { ...storedValue, path: saveTarget.path, bytes: page.saved?.bytes ?? 0, saved: page.saved !== null };
 }
 
 async function handleApiRequest(resources, step, logInfo, runtimeContext) {

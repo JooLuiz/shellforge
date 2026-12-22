@@ -40,7 +40,7 @@ describe("configService integration", () => {
       ui: {
         predefinedCommands: {},
         customActions: {
-          demo: { availableOnCLI: true, aliases: ["demo"] },
+          demo: { availableOnCLI: true, favorite: false, aliases: ["demo"] },
         },
       },
     };

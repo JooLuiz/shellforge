@@ -11,6 +11,8 @@ export interface PredefinedCommandConfig {
 
 export interface CustomActionUiConfig {
   availableOnCLI: boolean;
+  /** Favorite actions are listed first in the Custom Actions tab. */
+  favorite: boolean;
   aliases: string[];
 }
 
@@ -57,6 +59,20 @@ export interface ProfileIssue {
   remediation: string;
 }
 
+export type ProfileSyncPhase = "checking" | "synced" | "outOfSync" | "pending" | "syncing" | "failed";
+
+export interface ProfileSyncState {
+  phase: ProfileSyncPhase;
+  errorMessage: string | null;
+  lastSyncedAt: string | null;
+}
+
+/** Sent by the main process whenever background $PROFILE sync changes state. */
+export interface ProfileSyncEvent {
+  state: ProfileSyncState;
+  profileStatus: ProfileStatus | null;
+}
+
 export interface ScheduledTaskCommandMetadata {
   version: 1;
   kind: "customActionAlias" | "custom";
@@ -66,6 +82,16 @@ export interface ScheduledTaskCommandMetadata {
   actionArgs?: Record<string, string>;
 }
 
+/**
+ * State of a script's task in Windows Task Scheduler (root folder only):
+ * registered and enabled, registered but disabled there, not registered, or unknown (lookup failed).
+ */
+export type ScheduledTaskRegistrationStatus =
+  | "registered"
+  | "disabled"
+  | "notRegistered"
+  | "unknown";
+
 export interface ScheduledTaskRecord {
   fileName: string;
   actionName: string;
@@ -73,9 +99,33 @@ export interface ScheduledTaskRecord {
   weekdays: string[];
   command: string;
   commandMetadata?: ScheduledTaskCommandMetadata;
+  /** True when the task is registered in Task Scheduler (enabled or disabled there). */
   isEnabled: boolean;
+  registrationStatus: ScheduledTaskRegistrationStatus;
+  /** For a script that failed to parse: its `$TaskName`, when that line could still be read. */
+  taskName?: string;
   parseError?: string;
   actionNameError?: string;
+}
+
+/** A task created by a ShellForge setup script that no script in scheduled-tasks/ refers to. */
+export interface LeftoverScheduledTask {
+  taskName: string;
+  /** Task Scheduler state, e.g. "Ready", "Disabled", "Running". */
+  state: string;
+  command: string;
+}
+
+export interface ScheduledTasksOverview {
+  tasks: ScheduledTaskRecord[];
+  leftoverTasks: LeftoverScheduledTask[];
+  /** Set when Task Scheduler could not be read; statuses are then "unknown". */
+  registryError?: string;
+}
+
+export interface DeleteScheduledTaskOptions {
+  /** Also remove the task from Windows Task Scheduler before deleting the script. */
+  unregister: boolean;
 }
 
 export interface ScheduledTaskInput {
@@ -88,13 +138,32 @@ export interface ScheduledTaskInput {
 }
 
 export interface RunCustomActionInput {
+  /** Made by the window; tags the output events and names the run for stop. */
+  runId: string;
   actionName: string;
   args: Record<string, string>;
+  /** Passes --verbose to the action runner. */
+  verbose?: boolean;
 }
 
+export type RunCustomActionStatus = "success" | "failed" | "stopped";
+
+/** Output arrives through output events, so the result only says how the run ended. */
 export interface RunCustomActionResult {
-  stdout: string;
-  stderr: string;
+  status: RunCustomActionStatus;
+  exitCode: number | null;
+}
+
+export type RunOutputStream = "stdout" | "stderr";
+
+export interface RunOutputChunk {
+  stream: RunOutputStream;
+  text: string;
+}
+
+export interface RunOutputEvent {
+  runId: string;
+  chunks: RunOutputChunk[];
 }
 
 export interface StepPathSegment {
@@ -133,18 +202,23 @@ export interface AppApi {
   };
   profile: {
     status: () => Promise<ProfileStatus>;
-    regenerate: () => Promise<void>;
+    syncState: () => Promise<ProfileSyncState>;
+    syncNow: () => Promise<ProfileSyncState>;
+    onSyncStateChanged: (callback: (event: ProfileSyncEvent) => void) => () => void;
     openFolder: () => Promise<void>;
   };
   scheduledTasks: {
-    list: () => Promise<ScheduledTaskRecord[]>;
+    list: () => Promise<ScheduledTasksOverview>;
     save: (input: ScheduledTaskInput) => Promise<string>;
-    delete: (fileName: string) => Promise<void>;
+    delete: (fileName: string, options?: DeleteScheduledTaskOptions) => Promise<void>;
+    removeLeftover: (taskName: string) => Promise<void>;
     toggle: (fileName: string, isEnabled: boolean) => Promise<void>;
     getPrivileges: () => Promise<ScheduledTaskPrivilegesStatus>;
   };
   customActions: {
     run: (input: RunCustomActionInput) => Promise<RunCustomActionResult>;
+    stop: (runId: string) => Promise<boolean>;
+    onOutput: (callback: (event: RunOutputEvent) => void) => () => void;
   };
   browserProfiles: {
     list: () => Promise<string[]>;

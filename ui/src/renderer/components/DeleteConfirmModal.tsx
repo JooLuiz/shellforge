@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatMessage } from "../../shared/i18n";
 import type { DeleteConfirmVariant } from "../../shared/i18n/types";
 import { useTranslation } from "../i18n";
@@ -5,6 +6,8 @@ import { useModalDismiss } from "../hooks/useModalDismiss";
 import { ModalCloseButton } from "./ModalCloseButton";
 
 interface DeleteConfirmModalProps {
+  /** Extra content shown under the description (e.g. options or details). */
+  children?: ReactNode;
   closeDeleteModal: () => void;
   confirmDelete: () => Promise<void>;
   errorMessage?: string | null;
@@ -14,6 +17,7 @@ interface DeleteConfirmModalProps {
 }
 
 export function DeleteConfirmModal({
+  children,
   closeDeleteModal,
   confirmDelete,
   errorMessage,
@@ -24,6 +28,8 @@ export function DeleteConfirmModal({
   const { t } = useTranslation();
   const { backdropProps, panelProps } = useModalDismiss(closeDeleteModal);
   const copy = t.deleteConfirm[variant];
+  const confirmLabel = "confirm" in copy ? copy.confirm : t.deleteConfirm.confirm;
+  const deletingLabel = "deleting" in copy ? copy.deleting : t.deleteConfirm.deleting;
 
   return (
     <div className="modal-backdrop" {...backdropProps}>
@@ -34,6 +40,7 @@ export function DeleteConfirmModal({
         </header>
         <div className="modal-body">
           <p className="status-text">{copy.description}</p>
+          {children}
 
           {errorMessage ? <div className="error-banner">{errorMessage}</div> : null}
 
@@ -52,7 +59,7 @@ export function DeleteConfirmModal({
               onClick={() => void confirmDelete()}
               disabled={isDeleting}
             >
-              {isDeleting ? t.deleteConfirm.deleting : t.deleteConfirm.confirm}
+              {isDeleting ? deletingLabel : confirmLabel}
             </button>
           </div>
         </div>

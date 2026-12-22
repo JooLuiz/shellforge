@@ -1,27 +1,34 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 import type { ProfileIssue, ProfileStatus } from "../../shared/types";
 import { findManagedBlock } from "./profileBlockCore";
-import { getProfilePath } from "./profilePath";
+import { resolveProfilePath } from "./profilePath";
+
+const execFileAsync = promisify(execFile);
 
 const RESTRICTED_EXECUTION_POLICIES = new Set(["Restricted", "AllSigned"]);
 
-function readProfileContent(profilePath: string): string {
-  if (!fs.existsSync(profilePath)) {
-    return "";
+export async function readProfileContent(profilePath: string): Promise<string> {
+  try {
+    return await fs.promises.readFile(profilePath, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return "";
+    }
+    throw error;
   }
-
-  return fs.readFileSync(profilePath, "utf8");
 }
 
-function readCurrentUserExecutionPolicy(): string | null {
+async function readCurrentUserExecutionPolicy(): Promise<string | null> {
   try {
-    const executionPolicy = execFileSync(
+    const { stdout } = await execFileAsync(
       "powershell",
       ["-NoProfile", "-Command", "(Get-ExecutionPolicy -Scope CurrentUser).ToString()"],
-      { encoding: "utf8" },
-    ).trim();
+      { encoding: "utf8", windowsHide: true },
+    );
+    const executionPolicy = stdout.trim();
 
     return executionPolicy.length > 0 ? executionPolicy : null;
   } catch {
@@ -29,9 +36,36 @@ function readCurrentUserExecutionPolicy(): string | null {
   }
 }
 
+/** The folder itself, or its closest parent that exists (null when none does). */
+export function findNearestExistingDirectory(directoryPath: string): string | null {
+  let current = path.resolve(directoryPath);
+  for (;;) {
+    try {
+      if (fs.statSync(current).isDirectory()) {
+        return current;
+      }
+    } catch {
+      // Missing: try the parent.
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return null;
+    }
+    current = parent;
+  }
+}
+
+/**
+ * A missing profile folder (e.g. no Documents\WindowsPowerShell yet) is fine: regenerating creates
+ * it. What matters is that the closest existing folder can be written.
+ */
 function canWriteDirectory(directoryPath: string): boolean {
+  const existingDirectory = findNearestExistingDirectory(directoryPath);
+  if (!existingDirectory) {
+    return false;
+  }
   try {
-    fs.accessSync(directoryPath, fs.constants.W_OK);
+    fs.accessSync(existingDirectory, fs.constants.W_OK);
     return true;
   } catch {
     return false;
@@ -39,6 +73,11 @@ function canWriteDirectory(directoryPath: string): boolean {
 }
 
 function canWriteProfileFile(profilePath: string, profileDirectoryPath: string): boolean {
+  if (!fs.existsSync(profileDirectoryPath)) {
+    // Created together with its folder; the folder check above covers it.
+    return true;
+  }
+
   if (fs.existsSync(profilePath)) {
     try {
       fs.accessSync(profilePath, fs.constants.W_OK);
@@ -107,7 +146,7 @@ export function buildProfileHealthStatus(
       code: "managedBlockMissing",
       message: "The ShellForge managed block is missing from your PowerShell profile.",
       remediation:
-        "Save any change in Pre-defined Commands or Custom Actions to regenerate the profile block, or click Regenerate profile block below.",
+        "Click Regenerate profile block below to write the ShellForge block to your profile.",
     });
   }
 
@@ -120,11 +159,13 @@ export function buildProfileHealthStatus(
   };
 }
 
-export function getProfileHealthStatus(): ProfileStatus {
+export async function getProfileHealthStatus(): Promise<ProfileStatus> {
   try {
-    const profilePath = getProfilePath();
-    const profileContent = readProfileContent(profilePath);
-    const currentUserExecutionPolicy = readCurrentUserExecutionPolicy();
+    const [profilePath, currentUserExecutionPolicy] = await Promise.all([
+      resolveProfilePath(),
+      readCurrentUserExecutionPolicy(),
+    ]);
+    const profileContent = await readProfileContent(profilePath);
 
     return buildProfileHealthStatus(profilePath, profileContent, currentUserExecutionPolicy);
   } catch (error) {

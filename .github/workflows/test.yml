@@ -63,6 +63,27 @@ jobs:
       - name: Run action-runner and command-lib tests with coverage
         run: npm run test:coverage
 
+  # The Windows runner has no WSL distro, so the WSL scripts run here in the local sh instead
+  # (same POSIX sh, GNU find and tar as Ubuntu in WSL).
+  test-wsl-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Run WSL script integration tests
+        run: node --test commands/action-runner/tests/wslPathSteps.integration.test.js commands/action-runner/tests/wslFileSteps.integration.test.js
+
   test-ui:
     runs-on: windows-latest
     steps:

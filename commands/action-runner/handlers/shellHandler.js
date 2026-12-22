@@ -1,30 +1,24 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
 
 /**
- * Role: Executes shell commands from action steps and exposes output to context.
- * Not in this file: Interactive terminal orchestration for long-running sessions,
- *   env building (shellEnv.js) and failure messages (shellFailure.js).
- * Key dependencies: Node.js child_process.exec and runtime context storage.
+ * Role: Executes shell commands from action steps and exposes output to context; with
+ *   liveOutput, prints each output line while the command runs.
+ * Not in this file: Running the process (shellProcess.js), env building (shellEnv.js)
+ *   and failure messages (shellFailure.js).
+ * Key dependencies: shellProcess.runShellProcess and runtime context storage.
  * See also: action-runner/runSteps.js, README.md
  */
 
-const { exec } = require("node:child_process");
 const { registerSecret, registerSecretValue } = require("../secretRegistry");
 const { parseOutput } = require("../parseOutput");
+const { runShellProcess } = require("./shellProcess");
 const { hasStepEnv, buildProcessEnv } = require("./shellEnv");
 const {
   DEFAULT_MAX_BUFFER,
@@ -48,25 +42,29 @@ function resolveCommand(step) {
   throw new Error('[Action Runner] shell step requires "command" or "commands"');
 }
 
-function executeCommand(command, options) {
-  const startedAt = Date.now();
+function executeCommand(command, options, lineHandlers) {
+  return runShellProcess(command, options, lineHandlers);
+}
 
-  return new Promise((resolve, reject) => {
-    try {
-      exec(command, options, (error, stdout, stderr) => {
-        if (error) {
-          reject({ error, stdout, stderr, elapsedMs: Date.now() - startedAt });
-          return;
-        }
+// With secret: true, stdout becomes a secret only once the command ends, so it is never streamed.
+function isLiveOutput(step) {
+  return step.liveOutput === true && step.secret !== true;
+}
 
-        resolve({ stdout, stderr, exitCode: 0 });
-      });
-    } catch (error) {
-      // exec throws at once for an empty env name (EINVAL) or a NUL byte (ERR_INVALID_ARG_VALUE).
-      // Keep the usual shape so storeAs still gets { stdout, stderr, exitCode }.
-      reject({ error, stdout: "", stderr: "", elapsedMs: Date.now() - startedAt, invalidInput: true });
+// Live lines always print (not only with --verbose) through the action logger, which masks secrets.
+function buildLineHandlers(resources, logInfo) {
+  const printLine = (streamName) => (line) => {
+    const text = `shell ${streamName}: ${line}`;
+
+    if (typeof resources?.logMessage === "function") {
+      resources.logMessage("info", resources.actionName, text);
+      return;
     }
-  });
+
+    logInfo(text);
+  };
+
+  return { onStdoutLine: printLine("stdout"), onStderrLine: printLine("stderr") };
 }
 
 // Bad input and a missing shell program can't be fixed by retrying.
@@ -135,6 +133,17 @@ function logOutput(logInfo, stdout, stderr) {
   }
 }
 
+// A stopped command's unfinished last line isn't printed live (it may end halfway through a
+// secret). Like the output block without liveOutput, it is shown only with --verbose (logInfo).
+function logUnprintedLines(logInfo, unprinted) {
+  for (const streamName of ["stdout", "stderr"]) {
+    const text = unprinted?.[streamName];
+    if (text) {
+      logInfo(`shell ${streamName} (unfinished line, not printed live): ${text}`);
+    }
+  }
+}
+
 function hasStoreAs(step) {
   return typeof step.storeAs === "string" && step.storeAs.length > 0;
 }
@@ -169,15 +178,15 @@ function buildStoredResult(step, result, logInfo, { lenient }) {
 }
 
 // A failure with no exit code (bad input, spawn error, timeout, signal) is stored as exitCode 1;
-// log why so it isn't silent. buildFailureReason masks secrets; stderr is already logged by
-// logOutput, so only the reason is shown. A plain exit code needs no line.
+// log why so it isn't silent. buildFailureReason masks secrets; stderr is already printed (by
+// logOutput, or line by line with liveOutput), so only the reason is shown. A plain exit code needs no line.
 function logIgnoredFailureReason(logInfo, executionError, step) {
   if (typeof executionError.error?.code !== "number") {
     logInfo(`Ignoring shell failure: ${buildFailureReason(executionError, step)}`);
   }
 }
 
-async function handleShell(_resources, step, logInfo, runtimeContext) {
+async function handleShell(resources, step, logInfo, runtimeContext) {
   const resolvedCommand = resolveCommand(step);
   const { command: finalCommand, options: execOptions } = buildExecOptions(step, resolvedCommand);
 
@@ -188,14 +197,22 @@ async function handleShell(_resources, step, logInfo, runtimeContext) {
     logInfo(`with env: ${Object.keys(step.env).join(", ")}`);
   }
 
+  const liveOutput = isLiveOutput(step);
+  const lineHandlers = liveOutput ? buildLineHandlers(resources, logInfo) : undefined;
   let shellResult;
 
   try {
-    shellResult = await executeCommand(finalCommand, execOptions);
+    shellResult = await executeCommand(finalCommand, execOptions, lineHandlers);
   } catch (executionError) {
+    if (liveOutput) {
+      logUnprintedLines(logInfo, executionError.unprinted);
+    }
+
     if (step.ignoreExitCode === true) {
       registerSecretOutput(step, executionError.stdout);
-      logOutput(logInfo, executionError.stdout, executionError.stderr);
+      if (!liveOutput) {
+        logOutput(logInfo, executionError.stdout, executionError.stderr);
+      }
       logIgnoredFailureReason(logInfo, executionError, step);
 
       if (hasStoreAs(step)) {
@@ -219,7 +236,9 @@ async function handleShell(_resources, step, logInfo, runtimeContext) {
 
   // Outside the try: a parse error must fail the step as itself, not as a shell failure.
   registerSecretOutput(step, shellResult.stdout);
-  logOutput(logInfo, shellResult.stdout, shellResult.stderr);
+  if (!liveOutput) {
+    logOutput(logInfo, shellResult.stdout, shellResult.stderr);
+  }
 
   if (hasStoreAs(step)) {
     runtimeContext[step.storeAs] = buildStoredResult(step, shellResult, logInfo, { lenient: false });

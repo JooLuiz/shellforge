@@ -9,7 +9,7 @@ function validateShellStep(stepFields: Partial<ActionStep>) {
   const draft: ActionEditorDraft = {
     actionName: "MyAction",
     actionConfig: { steps: [{ action: "shell", command: "echo ok", ...stepFields }] },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   } as ActionEditorDraft;
 
   return validateActionEditorDraft(draft, baseConfig);
@@ -59,5 +59,16 @@ describe("shell step validation", () => {
 
       expect(issues.filter((issue) => issue.fieldKey === "env")).toHaveLength(1);
     }
+  });
+
+  it("rejects liveOutput together with secret", () => {
+    const issues = validateShellStep({ liveOutput: true, secret: true });
+
+    expect(issues.filter((issue) => issue.fieldKey === "liveOutput")).toHaveLength(1);
+  });
+
+  it("accepts liveOutput without secret, and secret without liveOutput", () => {
+    expect(validateShellStep({ liveOutput: true })).toEqual([]);
+    expect(validateShellStep({ liveOutput: false, secret: true })).toEqual([]);
   });
 });

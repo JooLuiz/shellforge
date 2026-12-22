@@ -1,6 +1,7 @@
 import type { ActionStep, ProtectedDeletePaths, StepPath } from "../../../../shared/types";
 import type { ActionEditorValidationIssue } from "./actionEditorValidation";
 import { findProtectedDeletePathIssue, toAdminShareDriveForm } from "./protectedDeletePath";
+import { classifyEditorPath, findWslDeletePathIssue, stepUsesWsl } from "./wslPathRules";
 
 // Mirrors commands/action-runner/pathStepValidators.js and listPathsValidator.js. The deletePath
 // home-folder and system-folder list comes from the main process (useProtectedDeletePaths).
@@ -110,9 +111,19 @@ function validateDeletePath(
   }
 
   // Not trimmed: the runner checks the path as written, so " C:\x" is not a full path there.
-  const rawPath = String(targetPath);
+  // A WSL path gets the WSL rules; with Run in WSL, "/mnt/c/x" is checked as "C:\x".
+  const target = classifyEditorPath(String(targetPath), stepUsesWsl(step));
+  if (target.kind === "wsl") {
+    const wslIssue = findWslDeletePathIssue(target.posixPath);
+    if (wslIssue) {
+      addIssue("path", wslIssue);
+    }
+    return;
+  }
+
+  const rawPath = target.path;
   if (!WINDOWS_DRIVE_PATH.test(rawPath) && !WINDOWS_UNC_PATH.test(rawPath)) {
-    addIssue("path", "Path must be absolute (e.g. C:\\folder\\file.txt).");
+    addIssue("path", "Path must be absolute (e.g. C:\\folder\\file.txt, or /home/me/folder with Run in WSL).");
   } else if (WINDOWS_ROOT_PATH.test(rawPath) || WINDOWS_ROOT_PATH.test(toAdminShareDriveForm(rawPath))) {
     addIssue("path", "Deleting a drive or share root is not allowed.");
   } else {

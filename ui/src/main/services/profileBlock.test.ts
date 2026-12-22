@@ -4,6 +4,7 @@ import { buildPredefinedCommandExecutablePaths } from "../../shared/predefinedCo
 import {
   buildProfileBlock,
   findManagedBlock,
+  isManagedBlockInSync,
   mergeManagedBlock,
   PROFILE_BLOCK_BEGIN,
   PROFILE_BLOCK_END,
@@ -43,6 +44,7 @@ describe("profileBlock", () => {
     baseConfig.ui.predefinedCommands.touch.enabled = true;
     baseConfig.ui.customActions["bater-ponto"] = {
       availableOnCLI: true,
+      favorite: false,
       aliases: ["bater-ponto", "bp"],
     };
 
@@ -63,5 +65,30 @@ describe("profileBlock", () => {
     expect(block).not.toContain("Invoke-Expression");
     expect(block).toContain("Set-Alias -Name bp -Value bater-ponto");
     expect(findManagedBlock(block)).not.toBeNull();
+  });
+
+  describe("isManagedBlockInSync", () => {
+    const CRLF = "\r\n";
+    const expectedBlock = [PROFILE_BLOCK_BEGIN, "Set-Alias -Name a -Value b", PROFILE_BLOCK_END, ""].join(CRLF);
+
+    it("matches the same block surrounded by user content", () => {
+      const profile = ["# mine", "", expectedBlock, "# after", ""].join(CRLF);
+      expect(isManagedBlockInSync(profile, expectedBlock)).toBe(true);
+    });
+
+    it("ignores LF vs CRLF line endings", () => {
+      const profile = expectedBlock.split(CRLF).join("\n");
+      expect(isManagedBlockInSync(profile, expectedBlock)).toBe(true);
+    });
+
+    it("detects a changed block", () => {
+      const profile = expectedBlock.replace("-Value b", "-Value c");
+      expect(isManagedBlockInSync(profile, expectedBlock)).toBe(false);
+    });
+
+    it("treats a missing block as out of sync", () => {
+      expect(isManagedBlockInSync(`# only user content${CRLF}`, expectedBlock)).toBe(false);
+      expect(isManagedBlockInSync("", expectedBlock)).toBe(false);
+    });
   });
 });

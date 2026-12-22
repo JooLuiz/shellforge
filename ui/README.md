@@ -23,6 +23,7 @@ This folder contains the ShellForge Electron desktop manager for:
 - Edit modal save button states follow: `Save` -> `Saving...` -> `Saved`.
 - Custom action CLI exposure is stored as `availableOnCLI` in `config.ui.customActions`.
 - Custom Actions rows keep `Available on CLI` right-aligned, remove per-row step counts, and align `Run Now`/`Command alias` controls on the right side.
+- The `Run Now` modal streams the action runner's output live (raw lines, stderr colored, last 5,000 lines kept, follows the bottom unless scrolled up). Output reaches the window as batched `customActions:output` events (about every 50 ms, tagged with the run id), and the `customActions:run` reply only carries `{ status, exitCode }`. It has a `Verbose` checkbox (`--verbose`) and a `Stop` button that ends the process tree with `%SystemRoot%\System32\taskkill.exe /T /F` (if taskkill fails, the child is killed as a fallback and the modal shows "Couldn't stop the action. Try again."). After a successful stop the run ends about 2 seconds after the runner process exited, even if a leftover background process keeps the output pipes open. Closing the modal with ✕, closing, reloading or crashing the window (`destroyed`, `did-start-navigation` for a new main-frame document, `render-process-gone`) or quitting the app also stops the run. While a run is in progress, Escape and a click outside don't close the modal.
 - Custom actions editor supports flow-canvas `+` insertion nodes, richer field editors (list/object/JSON), and keeps canvas/details in a two-column layout.
 - Scheduled task modal keeps a two-column layout with `Task Name`/`Command`/`Hours` on the left and `Days of week` on the right.
 - Scheduled task weekday checkboxes are rendered in a single, left-aligned column.
@@ -32,7 +33,10 @@ This folder contains the ShellForge Electron desktop manager for:
 - Scheduled task parser accepts both `$triggerTimes = @(...)` and legacy `$triggerTime = "HH:mm"` formats.
 - Scheduled task row toggles execute the corresponding `scheduled-tasks/*.ps1` script:
   - toggle ON: runs the script to register/update the Windows scheduled task
-  - toggle OFF: runs the same script with `-Remove`
+  - toggle OFF: runs the same script with `-Remove`, then checks Task Scheduler (the script reports success even when `Unregister-ScheduledTask` fails)
+- Registration state comes from one `Get-ScheduledTask` lookup per list load (`scheduledTaskRegistry.ts`, UTF-8 JSON output). Only tasks in the root folder (`\`) count, matched case-insensitively by `$TaskName`. Rows show **Not registered**, **Disabled in Task Scheduler** or **Status unknown** (lookup failed: warning above the list, toggles locked). The toggle stays ON for a task that is disabled in Task Scheduler. **Refresh** reloads the list.
+- Deleting a registered task asks whether to also remove it from Task Scheduler (checked by default, disabled without administrator rights). With the option, the script runs with `-Remove`, the removal is checked, and only then is the `.ps1` deleted; on failure the script is kept.
+- **Windows tasks without a ShellForge script** (`scheduledTaskLeftovers.ts`): root-folder tasks whose action is `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". '<profile>'; <command>"` and whose name no script uses (scripts that fail to parse still protect their `$TaskName`). **Remove from Task Scheduler** re-checks the task in the main process before unregistering it (the name is passed through an environment variable), so the renderer can't remove other tasks.
 
 ## Tech stack
 
@@ -43,7 +47,7 @@ This folder contains the ShellForge Electron desktop manager for:
 ## Renderer styles
 
 - The renderer stylesheet entrypoint is `src/renderer/styles/index.css`.
-- Styles are organized by domain under `src/renderer/styles/` (`themes`, `base`, `layout`, `components`, `custom-actions`, `scheduled`, `editors`, `responsive`) and imported in a fixed order to preserve cascade behavior.
+- Styles are organized by domain under `src/renderer/styles/` (`themes`, `base`, `layout`, `components`, `custom-actions`, `scheduled`, `scheduled-status`, `editors`, `responsive`) and imported in a fixed order to preserve cascade behavior.
 
 ## Run locally
 

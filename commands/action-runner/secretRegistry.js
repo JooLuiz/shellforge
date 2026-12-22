@@ -1,15 +1,8 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
@@ -66,10 +59,11 @@ function registerSecret(value, minLength = MIN_SECRET_LENGTH) {
   const secretText = String(value);
   addSecretText(secretText, minLength);
 
-  // Multi-line secrets (PEM keys, pretty-printed JSON) may later be logged one line at a time.
+  // Multi-line secrets (PEM keys, pretty-printed JSON) may later be logged one line at a time;
+  // a bare "\r" counts as a line break too, as in shell liveOutput.
   if (/[\r\n]/.test(secretText)) {
     secretText
-      .split(/\r?\n/)
+      .split(/\r\n|\r|\n/)
       .forEach((line) => addSecretText(line.trim(), MIN_IMPLICIT_SECRET_LENGTH));
   }
 }
@@ -187,6 +181,11 @@ function getSecretsLongestFirst() {
   return sortedSecretsCache;
 }
 
+/** Every registered secret form (raw, JSON-escaped, URL-encoded), longest first. */
+function getRegisteredSecrets() {
+  return getSecretsLongestFirst();
+}
+
 function redactSecrets(text) {
   if (typeof text !== "string" || registeredSecrets.size === 0) {
     return text;
@@ -214,6 +213,7 @@ module.exports = {
   registerEnvSecret,
   normalizeEnvName,
   redactSecrets,
+  getRegisteredSecrets,
   clearSecrets,
   MIN_SECRET_LENGTH,
   MIN_IMPLICIT_SECRET_LENGTH,

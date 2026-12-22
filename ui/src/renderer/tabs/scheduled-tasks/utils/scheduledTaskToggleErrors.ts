@@ -1,11 +1,15 @@
 import { SCHEDULED_TASK_INVALID_ACTION_NAME_MESSAGE } from "../../../../shared/scheduledTaskActionName";
-import { SCHEDULED_TASK_REGISTRATION_FAILED_ERROR } from "../../../../shared/scheduledTaskMessages";
+import {
+  SCHEDULED_TASK_REGISTRATION_FAILED_ERROR,
+  SCHEDULED_TASK_STILL_REGISTERED_ERROR,
+} from "../../../../shared/scheduledTaskMessages";
 
 interface ScheduledTaskToggleErrorMessages {
   adminRequiredErrorMessage: string;
   invalidActionNameMessage: string;
   toggleFailedMessage: string;
   toggleRegistrationFailedMessage: string;
+  stillRegisteredMessage: string;
 }
 
 export function mapScheduledTaskToggleErrorMessage(
@@ -25,6 +29,10 @@ export function mapScheduledTaskToggleErrorMessage(
 
   if (errorMessage.includes(SCHEDULED_TASK_REGISTRATION_FAILED_ERROR)) {
     return messages.toggleRegistrationFailedMessage;
+  }
+
+  if (errorMessage.includes(SCHEDULED_TASK_STILL_REGISTERED_ERROR)) {
+    return messages.stillRegisteredMessage;
   }
 
   if (errorMessage.startsWith("Failed to enable scheduled task") ||

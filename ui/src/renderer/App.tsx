@@ -1,39 +1,31 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type {
-  AppConfig,
-  ProfileStatus,
-  ScheduledTaskRecord,
-} from "../shared/types";
+import { useEffect, useMemo, useState } from "react";
+import type { AppConfig } from "../shared/types";
 import { AppFooter } from "./components/AppFooter";
 import { ProfileHealthBanner } from "./components/ProfileHealthBanner";
+import { ProfileSyncFailureBanner } from "./components/ProfileSyncFailureBanner";
+import { ProfileSyncIndicator } from "./components/ProfileSyncIndicator";
+import { TabHeaderFilters } from "./components/TabHeaderFilters";
 import { TabHeaderSearch } from "./components/TabHeaderSearch";
 import { useAppCommandBridge } from "./context/AppCommandBridge";
+import { useProfileSync } from "./hooks/useProfileSync";
+import { useScheduledTasksOverview } from "./hooks/useScheduledTasksOverview";
+import { type TabId, useTabDefinitions } from "./hooks/useTabDefinitions";
 import { useTheme } from "./hooks/useTheme";
 import { useTranslation } from "./i18n";
 import { CustomActionsTab } from "./tabs/CustomActionsTab";
 import { PredefinedCommandsTab } from "./tabs/PredefinedCommandsTab";
-import { PredefinedCommandFilters } from "./tabs/predefined-commands/PredefinedCommandFilters";
+import type { CustomActionCliFilter } from "./tabs/custom-actions/utils/customActionCliFilter";
 import type { PredefinedCommandFilterCategory } from "./tabs/predefined-commands/predefinedCommandFilterUtils";
 import { ScheduledTasksTab } from "./tabs/ScheduledTasksTab";
 import { buildCliAvailableCommandOptions } from "./tabs/scheduled-tasks/utils";
 import shellForgeMark from "./assets/logo/shell-forge-mark.svg";
-
-type TabId = "predefined" | "custom" | "scheduled";
-type ScheduledTasksLoadStatus = "idle" | "loading" | "loaded" | "error";
 
 function getApiOrThrow() {
   if (
@@ -52,47 +44,25 @@ export default function App(): JSX.Element {
   const { requestCustomActionCreate, requestScheduledTaskCreate } = useAppCommandBridge();
   const [activeTab, setActiveTab] = useState<TabId>("predefined");
   const [config, setConfig] = useState<AppConfig | null>(null);
-  const [profileStatus, setProfileStatus] = useState<ProfileStatus | null>(null);
-  const [scheduledTasks, setScheduledTasks] = useState<ScheduledTaskRecord[]>([]);
-  const [scheduledTasksLoadStatus, setScheduledTasksLoadStatus] =
-    useState<ScheduledTasksLoadStatus>("idle");
-  const [scheduledTasksLoadError, setScheduledTasksLoadError] = useState<string | null>(null);
+  const profileSync = useProfileSync({
+    unknownLoadErrorMessage: t.app.unknownLoadError,
+    unknownSyncErrorMessage: t.app.regenerateProfileFailed,
+  });
+  const scheduledTasks = useScheduledTasksOverview({
+    isActive: activeTab === "scheduled",
+    unknownLoadErrorMessage: t.app.unknownScheduledTasksLoadError,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [tabSearchQuery, setTabSearchQuery] = useState("");
   const [predefinedCategoryFilter, setPredefinedCategoryFilter] =
     useState<PredefinedCommandFilterCategory>("all");
+  const [customActionCliFilter, setCustomActionCliFilter] =
+    useState<CustomActionCliFilter>("all");
   const { setTheme, theme } = useTheme();
 
-  const tabDefinitions = useMemo(
-    () => [
-      {
-        id: "predefined" as const,
-        label: t.tabs.predefined,
-        title: t.tabs.predefinedTitle,
-        description: t.tabs.predefinedDescription,
-      },
-      {
-        id: "custom" as const,
-        label: t.tabs.custom,
-        title: t.tabs.customTitle,
-        description: t.tabs.customDescription,
-      },
-      {
-        id: "scheduled" as const,
-        label: t.tabs.scheduled,
-        title: t.tabs.scheduledTitle,
-        description: t.tabs.scheduledDescription,
-      },
-    ],
-    [t],
-  );
-
-  const activeTabDefinition = useMemo(
-    () => tabDefinitions.find((tab) => tab.id === activeTab) ?? tabDefinitions[0],
-    [activeTab, tabDefinitions],
-  );
+  const { tabDefinitions, activeTabDefinition } = useTabDefinitions(activeTab);
 
   const customActionCommandOptions = useMemo(() => {
     if (!config) {
@@ -106,12 +76,7 @@ export default function App(): JSX.Element {
     setErrorMessage(null);
     try {
       const appApi = getApiOrThrow();
-      const [nextConfig, nextProfileStatus] = await Promise.all([
-        appApi.config.read(),
-        appApi.profile.status(),
-      ]);
-      setConfig(nextConfig);
-      setProfileStatus(nextProfileStatus);
+      setConfig(await appApi.config.read());
     } catch (error) {
       const message =
         error instanceof Error ? error.message : t.app.unknownLoadError;
@@ -125,22 +90,14 @@ export default function App(): JSX.Element {
     void loadInitialData();
   }, []);
 
-  const refreshProfileStatus = async (): Promise<void> => {
-    const appApi = getApiOrThrow();
-    const nextProfileStatus = await appApi.profile.status();
-    setProfileStatus(nextProfileStatus);
-  };
-
   const saveConfig = async (nextConfig: AppConfig): Promise<void> => {
     setIsSaving(true);
     setErrorMessage(null);
     try {
       const appApi = getApiOrThrow();
+      // Returns once config.json is written; $PROFILE is synced in the background.
       await appApi.config.write(nextConfig);
-      await appApi.profile.regenerate();
-      const nextProfileStatus = await appApi.profile.status();
       setConfig(nextConfig);
-      setProfileStatus(nextProfileStatus);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : t.app.unknownSaveError;
@@ -151,38 +108,10 @@ export default function App(): JSX.Element {
     }
   };
 
-  const refreshScheduledTasks = useCallback(async (): Promise<void> => {
-    setScheduledTasksLoadStatus("loading");
-    setScheduledTasksLoadError(null);
-    try {
-      const appApi = getApiOrThrow();
-      const nextTasks = await appApi.scheduledTasks.list();
-      setScheduledTasks(nextTasks);
-      setScheduledTasksLoadStatus("loaded");
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : t.app.unknownScheduledTasksLoadError;
-      setScheduledTasksLoadError(message);
-      setScheduledTasksLoadStatus("error");
-      throw error;
-    }
-  }, [t.app.unknownScheduledTasksLoadError]);
-
-  useEffect(() => {
-    if (activeTab !== "scheduled" || scheduledTasksLoadStatus !== "idle") {
-      return;
-    }
-
-    void refreshScheduledTasks().catch(() => {
-      // Error state is already set inside refreshScheduledTasks.
-    });
-  }, [activeTab, refreshScheduledTasks, scheduledTasksLoadStatus]);
-
   useEffect(() => {
     setTabSearchQuery("");
     setPredefinedCategoryFilter("all");
+    setCustomActionCliFilter("all");
   }, [activeTab]);
 
   const tabSearchPlaceholder =
@@ -262,14 +191,13 @@ export default function App(): JSX.Element {
               {tabHeaderAction}
             </div>
           </div>
-          {activeTab === "predefined" ? (
-            <div className="tab-header-filters">
-              <PredefinedCommandFilters
-                activeCategory={predefinedCategoryFilter}
-                onCategoryChange={setPredefinedCategoryFilter}
-              />
-            </div>
-          ) : null}
+          <TabHeaderFilters
+            activeTab={activeTab}
+            predefinedCategoryFilter={predefinedCategoryFilter}
+            onPredefinedCategoryFilterChange={setPredefinedCategoryFilter}
+            customActionCliFilter={customActionCliFilter}
+            onCustomActionCliFilterChange={setCustomActionCliFilter}
+          />
         </section>
 
         <div className="tab-content-scroll">
@@ -278,23 +206,21 @@ export default function App(): JSX.Element {
             <div className="error-banner">{t.app.failedToLoadConfig}</div>
           ) : null}
           {errorMessage ? <div className="error-banner">{errorMessage}</div> : null}
+          {profileSync.syncRequestError ? (
+            <div className="error-banner">{profileSync.syncRequestError}</div>
+          ) : null}
 
-          {profileStatus ? (
+          <ProfileSyncFailureBanner
+            syncState={profileSync.syncState}
+            isBusy={profileSync.isSyncBusy}
+            onRetry={profileSync.syncNow}
+          />
+
+          {profileSync.profileStatus ? (
             <ProfileHealthBanner
-              profileStatus={profileStatus}
-              isSaving={isSaving}
-              onRegenerate={async () => {
-                setErrorMessage(null);
-                try {
-                  const appApi = getApiOrThrow();
-                  await appApi.profile.regenerate();
-                  await refreshProfileStatus();
-                } catch (error) {
-                  const message =
-                    error instanceof Error ? error.message : t.app.regenerateProfileFailed;
-                  setErrorMessage(message);
-                }
-              }}
+              profileStatus={profileSync.profileStatus}
+              isSyncing={profileSync.isSyncBusy}
+              onRegenerate={profileSync.syncNow}
               onOpenFolder={async () => {
                 const appApi = getApiOrThrow();
                 await appApi.profile.openFolder();
@@ -317,18 +243,18 @@ export default function App(): JSX.Element {
                   config={config}
                   onSave={saveConfig}
                   searchQuery={tabSearchQuery}
+                  cliFilter={customActionCliFilter}
+                  onCliFilterChange={setCustomActionCliFilter}
                 />
               ) : null}
               {activeTab === "scheduled" ? (
                 <ScheduledTasksTab
                   actionRunner={config.actionRunner}
                   customActions={config.ui.customActions}
-                  scheduledTasks={scheduledTasks}
-                  refreshScheduledTasks={refreshScheduledTasks}
-                  isLoadingScheduledTasks={
-                    scheduledTasksLoadStatus === "loading"
-                  }
-                  scheduledTasksLoadError={scheduledTasksLoadError}
+                  scheduledTasksOverview={scheduledTasks.overview}
+                  refreshScheduledTasks={scheduledTasks.refresh}
+                  isLoadingScheduledTasks={scheduledTasks.isLoading}
+                  scheduledTasksLoadError={scheduledTasks.loadError}
                   commandOptions={customActionCommandOptions}
                   searchQuery={tabSearchQuery}
                 />
@@ -339,7 +265,14 @@ export default function App(): JSX.Element {
 
         <AppFooter setTheme={setTheme} theme={theme} />
       </div>
-      {isSaving ? <div className="saving-chip">{t.app.saving}</div> : null}
+      <div className="status-chip-stack">
+        {isSaving ? <div className="saving-chip">{t.app.saving}</div> : null}
+        <ProfileSyncIndicator
+          syncState={profileSync.syncState}
+          isBusy={profileSync.isSyncBusy}
+          onSyncNow={profileSync.syncNow}
+        />
+      </div>
     </div>
   );
 }

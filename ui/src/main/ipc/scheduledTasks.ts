@@ -1,9 +1,10 @@
 import { ipcMain } from "electron";
-import type { ScheduledTaskInput } from "../../shared/types";
+import type { DeleteScheduledTaskOptions, ScheduledTaskInput } from "../../shared/types";
 import { IPC_CHANNELS } from "./channels";
 import {
   deleteScheduledTask,
   listScheduledTasks,
+  removeLeftoverScheduledTask,
   saveScheduledTask,
   toggleScheduledTask,
 } from "../services/scheduledTasksService";
@@ -18,8 +19,15 @@ export function registerScheduledTasksIpcHandlers(): void {
     return await saveScheduledTask(input);
   });
 
-  ipcMain.handle(IPC_CHANNELS.scheduledTasksDelete, (_event, fileName: string) => {
-    deleteScheduledTask(fileName);
+  ipcMain.handle(
+    IPC_CHANNELS.scheduledTasksDelete,
+    async (_event, fileName: string, options?: DeleteScheduledTaskOptions) => {
+      await deleteScheduledTask(fileName, { unregister: options?.unregister === true });
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.scheduledTasksRemoveLeftover, async (_event, taskName: string) => {
+    await removeLeftoverScheduledTask(taskName);
   });
 
   ipcMain.handle(

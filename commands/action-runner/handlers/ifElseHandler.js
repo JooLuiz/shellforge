@@ -1,21 +1,15 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 "use strict";
 
 /**
  * Role: Resolves and evaluates an ifElse condition (one leaf or an and/or/not tree) and runs then/else.
+ * fileExists/dirExists on a WSL path are checked inside WSL (pathTypeCheck.js).
  * Not in this file: Operator logic (conditionEvaluator.js) and step validation (ifElseValidator.js).
  * Key dependencies: interpolateContext (condition fields arrive raw), resources.runSteps for branches.
  * See also: action-runner/conditionEvaluator.js, action-runner/runSteps.js
@@ -23,6 +17,7 @@
 
 const { interpolateStep } = require("../interpolateContext");
 const { evaluateCondition, evaluateConditionTree } = require("../conditionEvaluator");
+const { evaluateConditionWithWsl } = require("../pathTypeCheck");
 const { operatorNeedsRight } = require("../conditionOperators");
 const { redactSecrets } = require("../secretRegistry");
 
@@ -46,17 +41,18 @@ function buildRootCondition(step) {
 /**
  * Resolves one leaf's templates, then evaluates it. Operators without "right" (exists, fileExists,
  * dirExists) tolerate a missing whole-field placeholder (it resolves to undefined, so the leaf is
- * false); other operators still fail.
+ * false); other operators still fail. Every leaf uses the same `now`, so {{date.*}} values match
+ * across leaves (one clock read per step).
  */
-function createLeafEvaluator(runtimeContext, logInfo) {
-  return (leaf) => {
+function createLeafEvaluator(runtimeContext, logInfo, now) {
+  return async (leaf) => {
     const operator = leaf.operator;
     const resolvedLeaf = interpolateStep(
       { left: leaf.left, right: leaf.right, flags: leaf.flags },
       runtimeContext,
-      { allowMissing: !operatorNeedsRight(operator) }
+      { allowMissing: !operatorNeedsRight(operator), now }
     );
-    const result = evaluateCondition(resolvedLeaf.left, operator, resolvedLeaf.right, resolvedLeaf.flags);
+    const result = await evaluateConditionWithWsl(resolvedLeaf.left, operator, resolvedLeaf.right, resolvedLeaf.flags);
     const rightText = operatorNeedsRight(operator) ? ` ${formatLoggedValue(resolvedLeaf.right)}` : "";
 
     logInfo(`Condition "${formatLoggedValue(resolvedLeaf.left)}" ${operator}${rightText} → ${result}`);
@@ -79,9 +75,9 @@ async function handleIfElse(resources, step, logInfo, runtimeContext) {
   const elseSteps = Array.isArray(step.else) ? step.else : [];
   const isCombined = step.condition !== undefined;
 
-  const conditionResult = evaluateConditionTree(
+  const conditionResult = await evaluateConditionTree(
     buildRootCondition(step),
-    createLeafEvaluator(runtimeContext ?? {}, logInfo)
+    createLeafEvaluator(runtimeContext ?? {}, logInfo, new Date())
   );
 
   if (isCombined) {

@@ -1,4 +1,5 @@
 import { PREDEFINED_COMMAND_CATEGORY_LABELS } from "../../../shared/predefinedCommandsRegistry";
+import { useTranslation } from "../../i18n";
 import type { PredefinedCommandFilterCategory } from "./predefinedCommandFilterUtils";
 
 interface PredefinedCommandFiltersProps {
@@ -24,8 +25,13 @@ export function PredefinedCommandFilters({
   activeCategory,
   onCategoryChange,
 }: PredefinedCommandFiltersProps): JSX.Element {
+  const { t } = useTranslation();
   return (
-    <div className="predefined-command-filters" role="toolbar" aria-label="Predefined command filters">
+    <div
+      className="predefined-command-filters"
+      role="toolbar"
+      aria-label={t.predefinedCommands.filtersToolbarLabel}
+    >
       {FILTER_OPTIONS.map((filterOption) => (
         <button
           key={filterOption.id}

@@ -1,23 +1,27 @@
 /*
  * Copyright (C) 2026 João Luiz de Castro
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as
- * published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU Affero General Public License for more details.
+ * Licensed under the Elastic License 2.0; see the LICENSE file.
+ * SPDX-License-Identifier: Elastic-2.0
  */
 
 import { contextBridge, ipcRenderer } from "electron";
 import type { Locale } from "../shared/i18n/types";
 import type { ThemeMode } from "../shared/themeBridge";
-import type { AppApi, AppConfig, RunCustomActionInput, ScheduledTaskInput, ScheduledTaskPrivilegesStatus } from "../shared/types";
+import type {
+  AppApi,
+  AppConfig,
+  DeleteScheduledTaskOptions,
+  ProfileSyncEvent,
+  RunCustomActionInput,
+  RunOutputEvent,
+  ScheduledTaskInput,
+  ScheduledTaskPrivilegesStatus,
+} from "../shared/types";
 import { IPC_CHANNELS } from "../main/ipc/channels";
 import { isLocale } from "../shared/i18n";
+import { isProfileSyncEvent } from "../shared/profileSyncEvent";
+import { isRunOutputEvent } from "../shared/runOutputEvent";
 
 function subscribeIpcEvent<T>(
   channel: string,
@@ -42,15 +46,24 @@ const api: AppApi = {
   },
   profile: {
     status: async () => ipcRenderer.invoke(IPC_CHANNELS.profileStatus),
-    regenerate: async () => ipcRenderer.invoke(IPC_CHANNELS.profileRegenerate),
+    syncState: async () => ipcRenderer.invoke(IPC_CHANNELS.profileSyncState),
+    syncNow: async () => ipcRenderer.invoke(IPC_CHANNELS.profileSyncNow),
+    onSyncStateChanged: (callback) =>
+      subscribeIpcEvent<ProfileSyncEvent>(
+        IPC_CHANNELS.profileSyncStateChanged,
+        callback,
+        isProfileSyncEvent,
+      ),
     openFolder: async () => ipcRenderer.invoke(IPC_CHANNELS.profileOpenFolder),
   },
   scheduledTasks: {
     list: async () => ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksList),
     save: async (input: ScheduledTaskInput) =>
       ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksSave, input),
-    delete: async (fileName: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksDelete, fileName),
+    delete: async (fileName: string, options?: DeleteScheduledTaskOptions) =>
+      ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksDelete, fileName, options),
+    removeLeftover: async (taskName: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksRemoveLeftover, taskName),
     toggle: async (fileName: string, isEnabled: boolean) =>
       ipcRenderer.invoke(IPC_CHANNELS.scheduledTasksToggle, fileName, isEnabled),
     getPrivileges: async (): Promise<ScheduledTaskPrivilegesStatus> =>
@@ -58,6 +71,9 @@ const api: AppApi = {
   },
   customActions: {
     run: async (input: RunCustomActionInput) => ipcRenderer.invoke(IPC_CHANNELS.customActionsRun, input),
+    stop: async (runId: string) => ipcRenderer.invoke(IPC_CHANNELS.customActionsStop, runId),
+    onOutput: (callback) =>
+      subscribeIpcEvent<RunOutputEvent>(IPC_CHANNELS.customActionsOutput, callback, isRunOutputEvent),
   },
   browserProfiles: {
     list: async () => ipcRenderer.invoke(IPC_CHANNELS.browserProfilesList),

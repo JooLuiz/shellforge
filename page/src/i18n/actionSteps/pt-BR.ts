@@ -4,7 +4,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
   title: "Passos de ação",
   subtitle: "Referência completa de cada tipo de passo e parâmetro.",
   introInterpolation:
-    "Campos string suportam {{context.caminho}} (valores de passos anteriores) e {{env.NOME_VARIAVEL}} (variáveis de ambiente). Adicione ?? e um padrão para valores ausentes: {{context.nome ?? 'visitante'}} (uma string entre aspas, um número, true, false ou []). Um padrão entre aspas não pode conter { ou }.",
+    "Campos string suportam {{context.caminho}} (valores de passos anteriores) e {{env.NOME_VARIAVEL}} (variáveis de ambiente). {{date.now}}, {{date.localNow}}, {{date.today}}, {{date.time}} e {{date.timestamp}} inserem a data ou hora atual (lidas uma vez por passo; valores locais usam o fuso da máquina). Adicione ?? e um padrão para valores ausentes: {{context.nome ?? 'visitante'}} (uma string entre aspas, um número, true, false ou []). Um padrão entre aspas não pode conter { ou }; valores de data não aceitam padrão.",
   introNested:
     "Arrays aninhados: steps (forEach, forEachElement), try/catch/finally (tryCatch), then/else (ifElse).",
   introBrowserProfile:
@@ -44,7 +44,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     setVariable: { summary: "Armazena valor resolvido no contexto de execução." },
     shell: {
       summary: "Executa PowerShell (padrão) ou shell personalizado.",
-      notes: "Formato storeAs: { stdout, stderr, exitCode }. Com outputFormat (json, lines, text) também inclui parsed; outputFormat exige storeAs. Um cwd inexistente falha com \"working directory not found\" (é repetido). Nomes de env não podem ser vazios nem conter =. Um programa de shell ausente não é repetido (detectado só sem shellArgs).",
+      notes: "Formato storeAs: { stdout, stderr, exitCode }. Com outputFormat (json, lines, text) também inclui parsed; outputFormat exige storeAs. Um cwd inexistente falha com \"working directory not found\" (é repetido). Nomes de env não podem ser vazios nem conter =. Um programa de shell ausente não é repetido (detectado só sem shellArgs). liveOutput: true mostra cada linha enquanto o comando roda (também sem -v; um retorno de carro também encerra a linha, então cada atualização de progresso aparece em uma linha) e omite o bloco de saída no fim do passo; o resultado armazenado não muda.",
     },
     getArguments: {
       summary: "Mapeia argumentos CLI ou do pai para o contexto com required/optional/defaults.",
@@ -74,15 +74,15 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     },
     listPaths: {
       summary: "Lista arquivos e/ou pastas de uma pasta cujo nome corresponde a um padrão, como entradas { path, name, type, relativePath }.",
-      notes: "Apenas caminhos do Windows (caminhos do WSL ainda não são suportados). pattern compara apenas nomes (* e ?), sem diferenciar maiúsculas por padrão. recursive percorre subpastas até maxDepth; links e junctions são listados mas não percorridos. contains mantém pastas que contêm aquele nome exato (ex.: .git; sem * ou ?, inclusive quando vem de um template). Uma pasta inexistente falha, a menos que optional seja true (então [] é guardado).",
+      notes: "Caminhos do Windows ou do WSL (/home/... com wsl: true, ou \\\\wsl.localhost\\<distro>\\...; wslDistro escolhe a distro). pattern compara apenas nomes (* e ?), sem diferenciar maiúsculas por padrão. recursive percorre subpastas até maxDepth; links e junctions são listados mas não percorridos. contains mantém pastas que contêm aquele nome exato (ex.: .git; sem * ou ?, inclusive quando vem de um template). Uma pasta inexistente falha, a menos que optional seja true (então [] é guardado).",
     },
     copyPath: {
       summary: "Copia um arquivo ou pasta para um caminho de destino exato, ignorando nomes excluídos (ex.: node_modules).",
-      notes: "Apenas caminhos do Windows. Links e junctions são copiados como links. Arquivos existentes são substituídos, a menos que overwrite seja false (então um destino existente falha o passo). A cópia de uma pasta não é atômica, por isso overwrite: false não pode ser combinado com retry. No Windows, symlinks de arquivo e de pasta relativos exigem o Modo de Desenvolvedor ou direitos de administrador; um erro de permissão ao criar um (sem o Modo de Desenvolvedor, ou uma pasta sem permissão de escrita) falha o passo na hora com uma dica (ou adicione o nome do link em exclude). Junctions não precisam dele.",
+      notes: "Os dois caminhos no Windows, ou os dois na mesma distro do WSL (copiar entre Windows e WSL falha; dentro do WSL as pastas são copiadas com tar). Links e junctions são copiados como links. Arquivos existentes são substituídos, a menos que overwrite seja false (então um destino existente falha o passo). A cópia de uma pasta não é atômica, por isso overwrite: false não pode ser combinado com retry. No Windows, symlinks de arquivo e de pasta relativos exigem o Modo de Desenvolvedor ou direitos de administrador; um erro de permissão ao criar um (sem o Modo de Desenvolvedor, ou uma pasta sem permissão de escrita) falha o passo na hora com uma dica (ou adicione o nome do link em exclude). Junctions não precisam dele.",
     },
     deletePath: {
-      summary: "Apaga um arquivo, pasta ou link em um caminho completo (letra de unidade ou \\\\servidor\\compartilhamento).",
-      notes: "Uma pasta com conteúdo precisa de recursive: true. Um caminho inexistente falha, a menos que optional seja true. Links e junctions são removidos como links, nunca o destino. Raízes de unidade e de compartilhamento (inclusive \\\\?\\UNC\\host\\share), a pasta pessoal e as pastas acima dela e as pastas Windows, Program Files e ProgramData são recusadas, também quando alcançadas por um nome curto, uma junction, um compartilhamento administrativo (\\\\host\\C$\\…, \\\\?\\UNC\\host\\C$\\…) ou um caminho \\\\?\\C:\\.",
+      summary: "Apaga um arquivo, pasta ou link em um caminho completo (letra de unidade, \\\\servidor\\compartilhamento ou um caminho do WSL).",
+      notes: "Uma pasta com conteúdo precisa de recursive: true. Um caminho inexistente falha, a menos que optional seja true. Links e junctions são removidos como links, nunca o destino. Raízes de unidade e de compartilhamento (inclusive \\\\?\\UNC\\host\\share), a pasta pessoal e as pastas acima dela e as pastas Windows, Program Files e ProgramData são recusadas, também quando alcançadas por um nome curto, uma junction, um compartilhamento administrativo (\\\\host\\C$\\…, \\\\?\\UNC\\host\\C$\\…) ou um caminho \\\\?\\C:\\. Em caminhos do WSL, /, pastas de primeiro nível, /home/<nome>, /mnt/<nome>, a pasta pessoal do WSL e as pastas acima dela são recusadas, depois de resolver links.",
     },
     createDir: { summary: "Cria uma pasta e as pastas pai que faltam (uma pasta existente não é erro)." },
     readFile: {
@@ -103,7 +103,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     iframe: "iframe que contém o elemento alvo",
     waitForSelector: "Aguardar até este seletor ficar visível",
     waitForNavigation: "Aguardar navegação após o clique",
-    timeout: "Tempo máximo de espera em milissegundos",
+    timeout: "Tempo máximo de espera em milissegundos (passos de caminho, readFile, writeFile: só para execuções dentro do WSL)",
     jsClick: "Clique via JavaScript em vez de mouse simulado",
     ms: "Duração da pausa em milissegundos",
     urlContains: "Aguardar até a URL conter substring",
@@ -129,11 +129,14 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     shell: "Executável shell (padrão powershell.exe)",
     ignoreExitCode: "Continuar com código de saída diferente de zero",
     maxBuffer: "Buffer máximo stdout/stderr em bytes",
+    liveOutput: "shell: mostra cada linha de stdout/stderr enquanto o comando roda, também sem -v (não com secret)",
     outputFormat: "shell: interpreta o stdout em storeAs.parsed — json, lines ou text",
     format: "readFile: text (padrão), json ou lines",
     encoding: "readFile: codificação Node.js do arquivo — utf8 (padrão), utf16le, latin1, ascii",
     env: "Variáveis de ambiente do comando — o mascaramento de valores de {{env.*}} segue a configuração secretEnv da ação; nomes não podem ser vazios nem conter =",
     forwardEnvToWsl: "Também encaminha as chaves de env ao WSL via WSLENV (requer env)",
+    wsl: "Passos de caminho, readFile, writeFile, apiRequest saveTo: true faz caminhos /... serem caminhos do WSL (distro padrão). Desligado, /x significa C:\\x; caminhos \\\\wsl.localhost\\<distro>\\... sempre rodam no WSL",
+    wslDistro: "Passos de caminho, readFile, writeFile, apiRequest saveTo: ativa o WSL e escolhe a distro para caminhos /... (padrão: sua distro padrão); só com caminhos do WSL",
     secret: "Oculta o valor armazenado nos logs seguintes",
     expression: "transform: uma expressão JavaScript que lê context (não é interpolada)",
     timeoutMs: "transform: interrompe a expressão após estes milissegundos (1–10000, padrão 1000)",
@@ -170,7 +173,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     excludeTextPatterns: "Ignorar elementos cujo texto corresponda aos padrões",
     clickSelector: "Sub-seletor para clicar em cada elemento",
     skipIfPositionMatch: "Ignorar elemento quando bounding-box corresponder",
-    left: "Operando esquerdo — placeholder {{context.*}} ou {{env.*}}, ou um caminho para fileExists/dirExists",
+    left: "Operando esquerdo — placeholder {{context.*}}, {{env.*}} ou {{date.*}}, ou um caminho para fileExists/dirExists",
     operator: "Operador de comparação",
     right: "Operando direito (não usado por exists, fileExists, dirExists)",
     flags: "matches: flags da regex (i, m, s, u)",
