@@ -1,0 +1,84 @@
+.status-chip-stack {
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.saving-chip {
+  background: var(--color-button-teal);
+  color: #fff;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.profile-sync-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-chip);
+  color: var(--color-text-status);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+.profile-sync-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+
+.profile-sync-chip-synced .profile-sync-chip-dot {
+  background: var(--color-button-green);
+}
+
+.profile-sync-chip-pending .profile-sync-chip-dot,
+.profile-sync-chip-syncing .profile-sync-chip-dot {
+  background: var(--color-button-blue);
+}
+
+.profile-sync-chip-syncing .profile-sync-chip-dot {
+  animation: profile-sync-pulse 1s ease-in-out infinite;
+}
+
+.profile-sync-chip-outOfSync .profile-sync-chip-dot {
+  background: var(--color-border-warning);
+}
+
+.profile-sync-chip-failed {
+  border-color: var(--color-border-error);
+}
+
+.profile-sync-chip-failed .profile-sync-chip-dot {
+  background: var(--color-button-red);
+}
+
+.profile-sync-chip-action {
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-button-teal);
+  color: var(--color-text-on-accent);
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.profile-sync-chip-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@keyframes profile-sync-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}

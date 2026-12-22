@@ -3,7 +3,8 @@ import { useTranslation } from "../i18n";
 
 interface ProfileHealthBannerProps {
   profileStatus: ProfileStatus;
-  isSaving: boolean;
+  /** A background sync is queued or running; Regenerate would only duplicate it. */
+  isSyncing: boolean;
   onRegenerate: () => Promise<void>;
   onOpenFolder: () => Promise<void>;
 }
@@ -18,7 +19,7 @@ function canRegenerateProfileBlock(issues: ProfileIssue[]): boolean {
 
 export function ProfileHealthBanner({
   profileStatus,
-  isSaving,
+  isSyncing,
   onRegenerate,
   onOpenFolder,
 }: ProfileHealthBannerProps): JSX.Element | null {
@@ -57,7 +58,7 @@ export function ProfileHealthBanner({
           <button
             type="button"
             className="button button-teal"
-            disabled={isSaving}
+            disabled={isSyncing}
             onClick={() => void onRegenerate()}
           >
             {t.profileHealth.regenerateProfileBlock}

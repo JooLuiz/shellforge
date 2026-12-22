@@ -1,27 +1,34 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 import type { ProfileIssue, ProfileStatus } from "../../shared/types";
 import { findManagedBlock } from "./profileBlockCore";
-import { getProfilePath } from "./profilePath";
+import { resolveProfilePath } from "./profilePath";
+
+const execFileAsync = promisify(execFile);
 
 const RESTRICTED_EXECUTION_POLICIES = new Set(["Restricted", "AllSigned"]);
 
-function readProfileContent(profilePath: string): string {
-  if (!fs.existsSync(profilePath)) {
-    return "";
+export async function readProfileContent(profilePath: string): Promise<string> {
+  try {
+    return await fs.promises.readFile(profilePath, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return "";
+    }
+    throw error;
   }
-
-  return fs.readFileSync(profilePath, "utf8");
 }
 
-function readCurrentUserExecutionPolicy(): string | null {
+async function readCurrentUserExecutionPolicy(): Promise<string | null> {
   try {
-    const executionPolicy = execFileSync(
+    const { stdout } = await execFileAsync(
       "powershell",
       ["-NoProfile", "-Command", "(Get-ExecutionPolicy -Scope CurrentUser).ToString()"],
-      { encoding: "utf8" },
-    ).trim();
+      { encoding: "utf8", windowsHide: true },
+    );
+    const executionPolicy = stdout.trim();
 
     return executionPolicy.length > 0 ? executionPolicy : null;
   } catch {
@@ -107,7 +114,7 @@ export function buildProfileHealthStatus(
       code: "managedBlockMissing",
       message: "The ShellForge managed block is missing from your PowerShell profile.",
       remediation:
-        "Save any change in Pre-defined Commands or Custom Actions to regenerate the profile block, or click Regenerate profile block below.",
+        "Click Regenerate profile block below to write the ShellForge block to your profile.",
     });
   }
 
@@ -120,11 +127,13 @@ export function buildProfileHealthStatus(
   };
 }
 
-export function getProfileHealthStatus(): ProfileStatus {
+export async function getProfileHealthStatus(): Promise<ProfileStatus> {
   try {
-    const profilePath = getProfilePath();
-    const profileContent = readProfileContent(profilePath);
-    const currentUserExecutionPolicy = readCurrentUserExecutionPolicy();
+    const [profilePath, currentUserExecutionPolicy] = await Promise.all([
+      resolveProfilePath(),
+      readCurrentUserExecutionPolicy(),
+    ]);
+    const profileContent = await readProfileContent(profilePath);
 
     return buildProfileHealthStatus(profilePath, profileContent, currentUserExecutionPolicy);
   } catch (error) {

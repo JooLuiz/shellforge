@@ -150,17 +150,6 @@
   text-decoration: underline;
 }
 
-.saving-chip {
-  position: fixed;
-  top: 12px;
-  right: 16px;
-  background: var(--color-button-teal);
-  color: #fff;
-  border-radius: 999px;
-  padding: 6px 10px;
-  font-size: 13px;
-}
-
 .modal-backdrop {
   position: fixed;
   inset: 0;

@@ -1,4 +1,4 @@
-import type { ProfileIssueCode } from "../types";
+import type { ProfileIssueCode, ProfileSyncPhase } from "../types";
 
 export type Locale = "en" | "pt-BR";
 
@@ -54,6 +54,14 @@ export interface AppTranslationDictionary {
     regenerateProfileBlock: string;
     openProfileFolder: string;
     issues: Record<ProfileIssueCode, ProfileIssueTranslation>;
+  };
+  profileSync: {
+    statusLabel: string;
+    phases: Record<ProfileSyncPhase, string>;
+    syncNow: string;
+    retry: string;
+    failedTitle: string;
+    failedConfigSaved: string;
   };
   footer: {
     copyright: string;

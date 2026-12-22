@@ -73,9 +73,25 @@ export const enDictionary: AppTranslationDictionary = {
       managedBlockMissing: {
         message: "The ShellForge managed block is missing from your PowerShell profile.",
         remediation:
-          "Save any change in Pre-defined Commands or Custom Actions to regenerate the profile block, or click Regenerate profile block below.",
+          "Click Regenerate profile block below to write the ShellForge block to your profile.",
       },
     },
+  },
+  profileSync: {
+    statusLabel: "PowerShell profile sync status",
+    phases: {
+      checking: "Checking profile…",
+      synced: "Profile synced",
+      outOfSync: "Profile out of sync",
+      pending: "Profile sync pending",
+      syncing: "Syncing profile…",
+      failed: "Profile sync failed",
+    },
+    syncNow: "Sync now",
+    retry: "Retry",
+    failedTitle: "PowerShell profile sync failed",
+    failedConfigSaved:
+      "Your changes are saved in ShellForge, but the aliases in your PowerShell profile were not updated. Fix the issue and retry.",
   },
   footer: {
     copyright: "© 2024–2026 ShellForge. All rights reserved. Developed by Joao Luiz de Castro",

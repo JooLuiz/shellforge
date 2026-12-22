@@ -12,6 +12,7 @@ import type {
   AppApi,
   AppConfig,
   DeleteScheduledTaskOptions,
+  ProfileSyncEvent,
   RunCustomActionInput,
   RunOutputEvent,
   ScheduledTaskInput,
@@ -19,6 +20,7 @@ import type {
 } from "../shared/types";
 import { IPC_CHANNELS } from "../main/ipc/channels";
 import { isLocale } from "../shared/i18n";
+import { isProfileSyncEvent } from "../shared/profileSyncEvent";
 import { isRunOutputEvent } from "../shared/runOutputEvent";
 
 function subscribeIpcEvent<T>(
@@ -44,7 +46,14 @@ const api: AppApi = {
   },
   profile: {
     status: async () => ipcRenderer.invoke(IPC_CHANNELS.profileStatus),
-    regenerate: async () => ipcRenderer.invoke(IPC_CHANNELS.profileRegenerate),
+    syncState: async () => ipcRenderer.invoke(IPC_CHANNELS.profileSyncState),
+    syncNow: async () => ipcRenderer.invoke(IPC_CHANNELS.profileSyncNow),
+    onSyncStateChanged: (callback) =>
+      subscribeIpcEvent<ProfileSyncEvent>(
+        IPC_CHANNELS.profileSyncStateChanged,
+        callback,
+        isProfileSyncEvent,
+      ),
     openFolder: async () => ipcRenderer.invoke(IPC_CHANNELS.profileOpenFolder),
   },
   scheduledTasks: {
