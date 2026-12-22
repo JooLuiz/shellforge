@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
 ### Added
+
+- **Custom Actions filter**: **All**, **Available on CLI** and **Not on CLI** buttons next to the search in the Custom Actions tab show only the actions with that CLI availability (an action without UI settings counts as not on the CLI). The filter works together with the search and goes back to **All** when you create an action. With no custom actions at all, the list says **No custom actions yet. Use "New Action" to create one.** instead of the no-match message.
+- **Background PowerShell profile sync**: saving in Pre-defined Commands or Custom Actions no longer waits for the `$PROFILE` write. The managed block is written in the background from the latest saved config, and quick saves in a row end in a single write (about 750 ms after the last one). A status indicator shows **Checking profile…**, **Profile synced**, **Profile out of sync**, **Profile sync pending**, **Syncing profile…** or **Profile sync failed**, with a **Sync now** button. When a write fails, a banner explains that the changes are saved in ShellForge but the profile aliases weren't updated, with **Retry**. A pending sync is finished before the app quits.
 
 - **Favorite custom actions**: a star next to each action's name in the Custom Actions tab marks it as a favorite. Favorites are always listed first (alphabetically), followed by the other actions, also while searching. The choice is saved in `config.json` as `ui.customActions.<name>.favorite` and is kept when the action is renamed or its CLI availability or alias changes. Existing configs load unchanged, with no favorites.
 
@@ -45,8 +50,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Windows, `\\wsl.localhost\...` and `\\wsl$\...` paths in the steps above now run inside WSL instead of going through the Windows file share.
 - `copyPath` `exclude` entries can't contain control characters (e.g. a newline).
 - `ifElse` conditions are evaluated one leaf at a time with `await` (needed for WSL path checks); `and`/`or` still stop at the first deciding condition.
+- The "managed block missing" profile warning now points only to **Regenerate profile block** (saving a change no longer rewrites the profile right away).
 
 ### Fixed
+
+- Quick successive edits to a Custom Actions row (favorite, CLI availability, alias) no longer overwrite each other; row saves are queued and applied in order.
 
 - Turning a scheduled task off now checks that the task really left Task Scheduler. The generated script reports success even when `Unregister-ScheduledTask` fails (for example, without administrator rights), so the toggle used to show off while the task kept running.
 - Editing a scheduled task while Task Scheduler can't be read now reports an error and saves nothing, instead of saving the script and silently leaving the registered task with the old settings.
