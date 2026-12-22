@@ -21,7 +21,7 @@ function issues(step: ActionStep) {
   const draft = {
     actionName: "MyAction",
     actionConfig: { steps: [step] },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   } as ActionEditorDraft;
   return validateActionEditorDraft(draft, baseConfig, null).map((issue) => `${issue.fieldKey}: ${issue.message}`);
 }

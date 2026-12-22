@@ -11,7 +11,7 @@ function validateApiRequestStep(stepFields: Partial<ActionStep>) {
     actionConfig: {
       steps: [{ action: "apiRequest", url: "https://api.example.com/token", ...stepFields }],
     },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   } as ActionEditorDraft;
 
   return validateActionEditorDraft(draft, baseConfig);

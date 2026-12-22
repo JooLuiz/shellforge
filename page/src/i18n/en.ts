@@ -99,7 +99,7 @@ export const en: TranslationDictionary = {
       "Twenty commands grouped by category (Core, Shell lifecycle, Unix parity, Windows utilities). Filter with category chips, customize aliases, and toggle commands ON/OFF. Toggles update the managed $PROFILE block.",
     customTitle: "Custom Actions tab",
     customBody:
-      "Create and edit multi-step flows in a React Flow canvas. The step detail panel edits fields with hints and interpolation support. Set browserProfile per action, validate flows, run actions from the UI, and expose actions on CLI with availableOnCLI.",
+      "Create and edit multi-step flows in a React Flow canvas. The step detail panel edits fields with hints and interpolation support. Set browserProfile per action, validate flows, run actions from the UI, and expose actions on CLI with availableOnCLI. Star an action to make it a favorite: favorites always stay at the top of the list.",
     scheduledTitle: "Scheduled Tasks tab",
     scheduledBody:
       "Create schedules with task name, command (custom action alias), trigger times, and weekdays. Toggle ON registers the Windows scheduled task; toggle OFF runs the script with -Remove. Rows flag tasks that are not registered or are disabled in Task Scheduler, deleting a task can also remove it from Task Scheduler, and Windows tasks left behind by deleted scripts are listed so you can remove them.",
@@ -116,7 +116,7 @@ export const en: TranslationDictionary = {
     subtitle: "Developer reference for config files, interpolation, and CLI usage.",
     configTitle: "config.json structure",
     configBody:
-      "actionRunner holds custom actions (steps arrays). ui.customActions stores CLI availability and aliases. scheduler holds optional scheduler settings.",
+      "actionRunner holds custom actions (steps arrays). ui.customActions stores CLI availability, favorites, and aliases. scheduler holds optional scheduler settings.",
     interpolationTitle: "Interpolation",
     interpolationBody:
       "{{context.some.path}} reads runtime context. {{env.VARIABLE_NAME}} reads environment variables. All step string fields support interpolation unless noted.",

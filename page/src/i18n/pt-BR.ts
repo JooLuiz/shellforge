@@ -100,7 +100,7 @@ export const ptBR: TranslationDictionary = {
       "Vinte comandos por categoria (Core, Ciclo do shell, Paridade Unix, Utilitários Windows). Filtre com chips, personalize aliases e ative/desative. Toggles atualizam o bloco gerenciado no $PROFILE.",
     customTitle: "Aba Ações personalizadas",
     customBody:
-      "Crie e edite fluxos no canvas React Flow. O painel de detalhes edita campos com dicas e interpolação. Defina browserProfile por ação, valide fluxos, execute pela UI e exponha na CLI com availableOnCLI.",
+      "Crie e edite fluxos no canvas React Flow. O painel de detalhes edita campos com dicas e interpolação. Defina browserProfile por ação, valide fluxos, execute pela UI e exponha na CLI com availableOnCLI. Marque a estrela de uma ação para torná-la favorita: as favoritas ficam sempre no topo da lista.",
     scheduledTitle: "Aba Tarefas agendadas",
     scheduledBody:
       "Crie agendamentos com nome, comando (alias de ação), horários e dias da semana. Ativar registra a tarefa no Windows; desativar executa o script com -Remove. As linhas indicam tarefas não registradas ou desativadas no Agendador de Tarefas, excluir uma tarefa também pode removê-la do Agendador de Tarefas, e tarefas do Windows deixadas por scripts excluídos são listadas para você removê-las.",
@@ -118,7 +118,7 @@ export const ptBR: TranslationDictionary = {
     subtitle: "Referência para arquivos de config, interpolação e uso da CLI.",
     configTitle: "Estrutura do config.json",
     configBody:
-      "actionRunner contém ações personalizadas (arrays steps). ui.customActions guarda disponibilidade CLI e aliases. scheduler tem configurações opcionais.",
+      "actionRunner contém ações personalizadas (arrays steps). ui.customActions guarda disponibilidade CLI, favoritas e aliases. scheduler tem configurações opcionais.",
     interpolationTitle: "Interpolação",
     interpolationBody:
       "{{context.algum.caminho}} lê o contexto. {{env.NOME}} lê variáveis de ambiente. Campos string dos passos suportam interpolação salvo indicação contrária.",

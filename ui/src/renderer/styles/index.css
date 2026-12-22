@@ -4,6 +4,7 @@
 @import "./components.css";
 @import "./profile-sync.css";
 @import "./custom-actions.css";
+@import "./favorite-toggle.css";
 @import "./run-output.css";
 @import "./action-editor-toolbar.css";
 @import "./action-settings.css";

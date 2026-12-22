@@ -16,7 +16,7 @@ function validateStep(step: ActionStep, protectedPaths?: ProtectedDeletePaths) {
   const draft: ActionEditorDraft = {
     actionName: "MyAction",
     actionConfig: { steps: [step] },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   } as ActionEditorDraft;
 
   return validateActionEditorDraft(draft, baseConfig, protectedPaths);

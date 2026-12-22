@@ -722,12 +722,13 @@ Get-ScheduledTask -TaskName "YourTaskName" | Get-ScheduledTaskInfo
 The repository now includes a desktop manager under `ui/` to configure:
 
 - pre-defined commands and aliases (20 commands; Action Runner listed first)
-- custom actions from `config/config.json` (with `availableOnCLI` toggles and aliases)
+- custom actions from `config/config.json` (with `availableOnCLI` toggles, favorites, and aliases)
 - scheduled task script files in `scheduled-tasks/`
 
 Desktop UI behavior highlights:
 
 - tab header search filters rows in all tabs (search resets when switching tabs)
+- the star next to a custom action's name marks it as a favorite (saved as `ui.customActions.<name>.favorite`); favorites are always listed first, also while searching
 - pre-defined commands tab includes category filter chips (`Core`, `Shell lifecycle`, `Unix parity`, `Windows utilities`)
 - edit modals auto-save after 10 seconds without field changes and also support manual save
 - create modals save only on `Save`

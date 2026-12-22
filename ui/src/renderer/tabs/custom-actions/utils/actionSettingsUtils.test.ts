@@ -84,14 +84,14 @@ describe("readBrowserProfileValue", () => {
       readBrowserProfileValue({
         actionName: "A",
         actionConfig: { browserProfile: "work" },
-        customActionUi: { availableOnCLI: false, aliases: [] },
+        customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
       }),
     ).toBe("work");
     expect(
       readBrowserProfileValue({
         actionName: "A",
         actionConfig: {},
-        customActionUi: { availableOnCLI: false, aliases: [] },
+        customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
       }),
     ).toBe("");
   });

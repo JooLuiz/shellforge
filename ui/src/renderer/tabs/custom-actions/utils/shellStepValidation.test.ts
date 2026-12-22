@@ -9,7 +9,7 @@ function validateShellStep(stepFields: Partial<ActionStep>) {
   const draft: ActionEditorDraft = {
     actionName: "MyAction",
     actionConfig: { steps: [{ action: "shell", command: "echo ok", ...stepFields }] },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   } as ActionEditorDraft;
 
   return validateActionEditorDraft(draft, baseConfig);

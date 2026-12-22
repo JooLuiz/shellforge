@@ -13,7 +13,7 @@ function createDraft(
   return {
     actionName: "MyAction",
     actionConfig: { steps: [] },
-    customActionUi: { availableOnCLI: true, aliases: ["my-alias"] },
+    customActionUi: { availableOnCLI: true, favorite: false, aliases: ["my-alias"] },
     ...overrides,
   };
 }
@@ -39,7 +39,7 @@ describe("buildSelfInvocationTokens", () => {
   it("includes only action name when not available on CLI", () => {
     const tokens = buildSelfInvocationTokens(
       createDraft({
-        customActionUi: { availableOnCLI: false, aliases: ["my-alias"] },
+        customActionUi: { availableOnCLI: false, favorite: false, aliases: ["my-alias"] },
       }),
     );
     expect(tokens).toEqual(["MyAction"]);

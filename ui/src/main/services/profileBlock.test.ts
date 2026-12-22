@@ -44,6 +44,7 @@ describe("profileBlock", () => {
     baseConfig.ui.predefinedCommands.touch.enabled = true;
     baseConfig.ui.customActions["bater-ponto"] = {
       availableOnCLI: true,
+      favorite: false,
       aliases: ["bater-ponto", "bp"],
     };
 

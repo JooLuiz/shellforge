@@ -11,7 +11,7 @@ function transformIssueKeys(stepFields: Partial<ActionStep>): string[] {
     actionConfig: {
       steps: [{ action: "transform", expression: "context.items.length", storeAs: "count", ...stepFields }],
     },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   } as ActionEditorDraft;
 
   return validateActionEditorDraft(draft, baseConfig).map((issue) => issue.fieldKey);

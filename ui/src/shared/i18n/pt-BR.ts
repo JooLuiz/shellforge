@@ -101,6 +101,8 @@ export const ptBrDictionary: AppTranslationDictionary = {
   },
   customActions: {
     noSearchResults: "Nenhuma ação personalizada corresponde à busca atual.",
+    favoriteAdd: "Adicionar aos favoritos",
+    favoriteRemove: "Remover dos favoritos",
   },
   scheduledTasks: {
     noSearchResults: "Nenhuma tarefa agendada corresponde à busca atual.",

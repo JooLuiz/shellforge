@@ -46,6 +46,7 @@ function createBaseConfig(): AppConfig {
       customActions: {
         MyAction: {
           availableOnCLI: true,
+          favorite: false,
           aliases: ["my-alias"],
         },
       },
@@ -57,7 +58,7 @@ function createDraft(steps: ActionEditorDraft["actionConfig"]["steps"]): ActionE
   return {
     actionName: "MyAction",
     actionConfig: { steps },
-    customActionUi: { availableOnCLI: true, aliases: ["my-alias"] },
+    customActionUi: { availableOnCLI: true, favorite: false, aliases: ["my-alias"] },
   };
 }
 

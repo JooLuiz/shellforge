@@ -15,7 +15,7 @@ function createDraft(steps: ActionStep[], actionName = "MyAction"): ActionEditor
   return {
     actionName,
     actionConfig: { steps },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   };
 }
 
@@ -177,7 +177,7 @@ describe("validateActionEditorDraft step routing", () => {
   it("returns no issues for an action without steps", () => {
     expect(
       validateActionEditorDraft(
-        { actionName: "x", actionConfig: {}, customActionUi: { availableOnCLI: false, aliases: [] } },
+        { actionName: "x", actionConfig: {}, customActionUi: { availableOnCLI: false, favorite: false, aliases: [] } },
         config,
       ),
     ).toEqual([]);

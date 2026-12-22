@@ -11,7 +11,7 @@ function logIssues(stepFields: Partial<ActionStep>): { fieldKey: string; message
     actionConfig: {
       steps: [{ action: "log", message: "Found {{context.count}}", ...stepFields }],
     },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   } as ActionEditorDraft;
 
   return validateActionEditorDraft(draft, baseConfig).map(({ fieldKey, message }) => ({

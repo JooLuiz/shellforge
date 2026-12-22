@@ -11,6 +11,8 @@ export interface PredefinedCommandConfig {
 
 export interface CustomActionUiConfig {
   availableOnCLI: boolean;
+  /** Favorite actions are listed first in the Custom Actions tab. */
+  favorite: boolean;
   aliases: string[];
 }
 
