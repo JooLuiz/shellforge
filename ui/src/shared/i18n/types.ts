@@ -69,10 +69,20 @@ export interface AppTranslationDictionary {
     themeDark: string;
     themeToggleLabel: string;
   };
+  predefinedCommands: {
+    filtersToolbarLabel: string;
+  };
   customActions: {
+    noActions: string;
     noSearchResults: string;
     favoriteAdd: string;
     favoriteRemove: string;
+    filters: {
+      toolbarLabel: string;
+      all: string;
+      cliOnly: string;
+      notCli: string;
+    };
   };
   scheduledTasks: {
     noSearchResults: string;

@@ -99,10 +99,20 @@ export const enDictionary: AppTranslationDictionary = {
     themeDark: "Dark",
     themeToggleLabel: "Toggle theme",
   },
+  predefinedCommands: {
+    filtersToolbarLabel: "Predefined command filters",
+  },
   customActions: {
-    noSearchResults: "No custom actions match the current search.",
+    noActions: 'No custom actions yet. Use "New Action" to create one.',
+    noSearchResults: "No custom actions match the current search or filter.",
     favoriteAdd: "Add to favorites",
     favoriteRemove: "Remove from favorites",
+    filters: {
+      toolbarLabel: "Custom action filters",
+      all: "All",
+      cliOnly: "Available on CLI",
+      notCli: "Not on CLI",
+    },
   },
   scheduledTasks: {
     noSearchResults: "No scheduled tasks match the current search.",
