@@ -222,6 +222,16 @@ test("shellProcess does not print the unfinished last line after a timeout kill,
   assert.equal(failure.error.killed, true);
   assert.equal(failure.stdout, "done\npartial");
   assert.deepStrictEqual(lines, ["done"]);
+  assert.deepStrictEqual(failure.unprinted, { stdout: "partial", stderr: "" });
+});
+
+test("shellProcess hands back no unprinted text without line callbacks", async (t) => {
+  const { child } = useFakeChild(t);
+  const running = settle(runShellProcess("x", { timeout: 20 }));
+  child.stdout.write("done\npartial");
+  const { failure } = await running;
+  assert.equal(failure.error.killed, true);
+  assert.equal("unprinted" in failure, false);
 });
 
 test("shellProcess still prints the unfinished last line on a plain non-zero exit", async (t) => {

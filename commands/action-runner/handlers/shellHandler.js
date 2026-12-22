@@ -133,6 +133,17 @@ function logOutput(logInfo, stdout, stderr) {
   }
 }
 
+// A stopped command's unfinished last line isn't printed live (it may end halfway through a
+// secret). Like the output block without liveOutput, it is shown only with --verbose (logInfo).
+function logUnprintedLines(logInfo, unprinted) {
+  for (const streamName of ["stdout", "stderr"]) {
+    const text = unprinted?.[streamName];
+    if (text) {
+      logInfo(`shell ${streamName} (unfinished line, not printed live): ${text}`);
+    }
+  }
+}
+
 function hasStoreAs(step) {
   return typeof step.storeAs === "string" && step.storeAs.length > 0;
 }
@@ -193,6 +204,10 @@ async function handleShell(resources, step, logInfo, runtimeContext) {
   try {
     shellResult = await executeCommand(finalCommand, execOptions, lineHandlers);
   } catch (executionError) {
+    if (liveOutput) {
+      logUnprintedLines(logInfo, executionError.unprinted);
+    }
+
     if (step.ignoreExitCode === true) {
       registerSecretOutput(step, executionError.stdout);
       if (!liveOutput) {

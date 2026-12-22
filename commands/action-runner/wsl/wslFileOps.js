@@ -128,8 +128,13 @@ async function writeFileInWsl(target, content, { append, backupPath, timeoutMs }
 }
 
 /** "file", "dir" or null for `target` (links followed, like fs.statSync). */
-async function readPathTypeInWsl(target, prefix) {
-  const result = await runWslScript({ script: PATH_TYPE_SCRIPT, env: { SFW_PATH: target.path }, distro: target.distro });
+async function readPathTypeInWsl(target, prefix, { timeoutMs } = {}) {
+  const result = await runWslScript({
+    script: PATH_TYPE_SCRIPT,
+    env: { SFW_PATH: target.path },
+    distro: target.distro,
+    timeoutMs,
+  });
 
   if (!isWslSuccess(result)) {
     throw toWslFailure(result, { prefix, distro: target.distro });

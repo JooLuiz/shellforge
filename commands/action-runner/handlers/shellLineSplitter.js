@@ -29,7 +29,7 @@ const DEFAULT_MAX_SECRET_LENGTH = 64 * 1024;
 const LINE_BREAK_PATTERN = /\r\n|\r|\n/g;
 
 /**
- * Returns { push(text), flush() }. "\n", "\r\n" and a bare "\r" (a progress update) all end a
+ * Returns { push(text), flush(), pending() }. "\n", "\r\n" and a bare "\r" (a progress update) all end a
  * line; empty lines are skipped. Text that reaches `maxLineLength` characters without a line
  * break is passed on in pieces, and `flush()` passes on the unfinished last line.
  */
@@ -122,6 +122,10 @@ function createLineSplitter(
     flush() {
       endedWithCr = false;
       emit(takePending());
+    },
+    /** The unfinished last line not passed on yet (it stays kept). */
+    pending() {
+      return parts.join("");
     },
   };
 }

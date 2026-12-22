@@ -36,6 +36,16 @@ describe("killProcessTree", () => {
     expect(child.kill).not.toHaveBeenCalled();
   });
 
+  it("doesn't run taskkill once the process exited (its PID may belong to another process)", async () => {
+    const exited = { ...createChild(1234), exitCode: 0, signalCode: null } as unknown as ChildProcess;
+    const signalled = { ...createChild(1234), exitCode: null, signalCode: "SIGTERM" } as unknown as ChildProcess;
+
+    await expect(killProcessTree(exited, "win32", {})).resolves.toBe(true);
+    await expect(killProcessTree(signalled, "win32", {})).resolves.toBe(true);
+    expect(spawnMock).not.toHaveBeenCalled();
+    expect(exited.kill).not.toHaveBeenCalled();
+  });
+
   it("treats 'no such process' as already stopped and defaults the Windows folder", async () => {
     const killPromise = killProcessTree(createChild(5), "win32", {});
     killer.emit("exit", 128);

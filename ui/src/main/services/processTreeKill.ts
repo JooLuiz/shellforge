@@ -20,6 +20,12 @@ export function killProcessTree(
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<boolean> {
+  // Once the process exited, Windows may give its PID to an unrelated process, and taskkill /T
+  // would end that one's tree. Nothing of ours is left to reach through that PID anyway.
+  if (childProcess.exitCode != null || childProcess.signalCode != null) {
+    return Promise.resolve(true);
+  }
+
   if (platform !== "win32" || typeof childProcess.pid !== "number") {
     return Promise.resolve(childProcess.kill());
   }

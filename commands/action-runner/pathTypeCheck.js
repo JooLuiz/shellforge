@@ -19,9 +19,13 @@
 
 const { evaluateCondition } = require("./conditionEvaluator");
 const { classifyPath } = require("./wsl/wslPaths");
-const { readPathTypeInWsl } = require("./wsl/wslFileOps");
+// Used through the module object (not destructured) so tests can replace it.
+const wslFileOps = require("./wsl/wslFileOps");
 
 const TYPE_BY_OPERATOR = { fileExists: "file", dirExists: "dir" };
+// ifElse has no "timeout" option; this stops a stuck wsl.exe (e.g. a distro that never starts)
+// from hanging the action, with a retryable timeout error.
+const WSL_PATH_CHECK_TIMEOUT_MS = 60_000;
 
 /** Like evaluateCondition, but resolves to the result (async for WSL path checks). */
 async function evaluateConditionWithWsl(leftValue, operator, rightValue, flags) {
@@ -37,9 +41,13 @@ async function evaluateConditionWithWsl(leftValue, operator, rightValue, flags) 
     return evaluateCondition(leftValue, operator, rightValue, flags);
   }
 
-  return (await readPathTypeInWsl(target, "[Action Runner] ifElse:")) === expectedType;
+  const pathType = await wslFileOps.readPathTypeInWsl(target, "[Action Runner] ifElse:", {
+    timeoutMs: WSL_PATH_CHECK_TIMEOUT_MS,
+  });
+  return pathType === expectedType;
 }
 
 module.exports = {
+  WSL_PATH_CHECK_TIMEOUT_MS,
   evaluateConditionWithWsl,
 };

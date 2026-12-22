@@ -108,6 +108,31 @@ interface PreviousScript {
   actionName: string | null;
 }
 
+/**
+ * The old task was already removed when the renamed one failed to register: register the old
+ * script again (its file is still there), so the task keeps running. Always throws.
+ */
+function restorePreviousTask(
+  previousFileName: string,
+  previousActionName: string,
+  registerError: unknown,
+): never {
+  const registerMessage = toErrorMessage(registerError);
+  try {
+    runScheduledTaskScript(previousFileName, true);
+  } catch (restoreError) {
+    throw new Error(
+      `${registerMessage} Registering "${previousActionName}" again also failed, so it is no longer in Task Scheduler: ${toErrorMessage(restoreError)}`,
+    );
+  }
+  throw new Error(`${registerMessage} The old task was registered again.`);
+}
+
+function isSameScriptFile(originalFileName: string | undefined, nextFileName: string): boolean {
+  // Windows file names ignore case.
+  return originalFileName?.toLowerCase() === nextFileName.toLowerCase();
+}
+
 async function syncScheduledTaskAfterSave(
   input: ScheduledTaskInput,
   nextFileName: string,
@@ -120,7 +145,11 @@ async function syncScheduledTaskAfterSave(
       const output = runScheduledTaskScript(previousScript.fileName, false);
       // Without this check the old task could keep running next to the renamed one.
       await assertTaskRemoved(previousActionName, output, SCHEDULED_TASK_ADMIN_REQUIRED_ERROR);
-      runScheduledTaskScript(nextFileName, true);
+      try {
+        runScheduledTaskScript(nextFileName, true);
+      } catch (registerError) {
+        restorePreviousTask(previousScript.fileName, previousActionName, registerError);
+      }
     }
     return;
   }
@@ -136,8 +165,14 @@ export async function saveScheduledTask(input: ScheduledTaskInput): Promise<stri
   const { scheduledTasksDir } = getRepoPaths();
   const nextFileName = buildScheduledTaskFileName(input.actionName);
   const nextFilePath = path.join(scheduledTasksDir, nextFileName);
+  const isSameFile = isSameScriptFile(input.originalFileName, nextFileName);
+  if (!isSameFile && fs.existsSync(nextFilePath)) {
+    throw new Error(
+      `A scheduled task script named "${nextFileName}" already exists. Choose another action name.`,
+    );
+  }
   const previousScript: PreviousScript | null =
-    input.originalFileName && input.originalFileName !== nextFileName
+    input.originalFileName && !isSameFile
       ? {
           fileName: input.originalFileName,
           actionName: readPreviousActionName(scheduledTasksDir, input.originalFileName),
@@ -146,7 +181,6 @@ export async function saveScheduledTask(input: ScheduledTaskInput): Promise<stri
 
   const registeredTasks = await readRegistryBeforeSave();
 
-  const nextFileExisted = fs.existsSync(nextFilePath);
   fs.writeFileSync(nextFilePath, generateScheduledTaskScript(input), "utf8");
 
   try {
@@ -157,10 +191,9 @@ export async function saveScheduledTask(input: ScheduledTaskInput): Promise<stri
         `Saved script but failed to update Windows scheduled task. ${toErrorMessage(error)}`,
       );
     }
-    // Keep only the old script, so the list matches what Windows still has.
-    if (!nextFileExisted) {
-      fs.unlinkSync(nextFilePath);
-    }
+    // Keep only the old script, so the list matches what Windows still has. The new file
+    // didn't exist before this save (saving onto another script is refused above).
+    fs.unlinkSync(nextFilePath);
     throw new Error(`Could not rename the scheduled task. ${toErrorMessage(error)}`);
   }
 

@@ -149,6 +149,20 @@ test("fileExists and dirExists check WSL paths inside WSL and fail when WSL fail
   });
 });
 
+test("fileExists on a WSL path limits the check with a timeout", async (t) => {
+  const wslFileOps = require("../wsl/wslFileOps");
+  const { WSL_PATH_CHECK_TIMEOUT_MS } = require("../pathTypeCheck");
+  const seen = [];
+  t.mock.method(wslFileOps, "readPathTypeInWsl", async (_target, _prefix, options) => {
+    seen.push(options);
+    return "file";
+  });
+
+  assert.equal(await evaluateConditionWithWsl("\\\\wsl.localhost\\Ubuntu\\srv\\a", "fileExists"), true);
+  assert.deepEqual(seen, [{ timeoutMs: WSL_PATH_CHECK_TIMEOUT_MS }]);
+  assert.equal(WSL_PATH_CHECK_TIMEOUT_MS, 60_000);
+});
+
 test("ifElse runs the branch picked by a WSL path check", async () => {
   await withFakeWsl(() => ({ stdout: "dir" }), async () => {
     const ran = [];

@@ -59,6 +59,9 @@ export function createProfileSyncQueue({
   let isRunning = false;
   let rerunRequested = false;
   let activeRun: Promise<void> | null = null;
+  // Bumped by every queued save and every sync run, so a check that started before one of them
+  // (and read an older config or $PROFILE) never overwrites the newer state.
+  let activity = 0;
 
   const updateState = (patch: Partial<ProfileSyncState>): void => {
     const nextState = { ...state, ...patch };
@@ -86,6 +89,7 @@ export function createProfileSyncQueue({
     isRunning = true;
     let failureMessage: string | null = null;
     do {
+      activity += 1;
       rerunRequested = false;
       failureMessage = null;
       updateState({ phase: "syncing", errorMessage: null });
@@ -122,6 +126,7 @@ export function createProfileSyncQueue({
   };
 
   const schedule = (): void => {
+    activity += 1;
     clearTimer();
     timerHandle = timers.setTimeout(() => {
       timerHandle = null;
@@ -142,13 +147,15 @@ export function createProfileSyncQueue({
     if (!isIdle() || !VERIFIABLE_PHASES.has(state.phase)) {
       return state;
     }
+    const startedAt = activity;
+    const isStillCurrent = (): boolean => isIdle() && activity === startedAt;
     try {
       const isInSync = await checkInSync();
-      if (isIdle()) {
+      if (isStillCurrent()) {
         updateState({ phase: isInSync ? "synced" : "outOfSync", errorMessage: null });
       }
     } catch (error) {
-      if (isIdle()) {
+      if (isStillCurrent()) {
         updateState({
           phase: "failed",
           errorMessage: toErrorMessage(error, "Unable to check PowerShell profile."),

@@ -130,16 +130,33 @@ function createCollector(streamName, maxBuffer, onLine, onOverflow) {
     flush() {
       feedSplitter((lineSplitter) => lineSplitter.flush());
     },
+    hasLineHandler() {
+      return typeof onLine === "function";
+    },
+    unprintedText() {
+      return splitter ? splitter.pending() : "";
+    },
     text() {
       return chunks.join("");
     },
   };
 }
 
+// Only with line callbacks (liveOutput), and only when there is text, so exec-style results
+// keep their exact shape.
+function collectUnprinted(stdout, stderr) {
+  if (!stdout.hasLineHandler() && !stderr.hasLineHandler()) {
+    return null;
+  }
+  const unprinted = { stdout: stdout.unprintedText(), stderr: stderr.unprintedText() };
+  return unprinted.stdout || unprinted.stderr ? unprinted : null;
+}
+
 /**
  * Runs `command` with exec-style options ({ cwd, env, shell, timeout, maxBuffer, windowsHide }).
  * Resolves to { stdout, stderr, exitCode: 0 }; rejects with { error, stdout, stderr, elapsedMs,
- * invalidInput? }. `onStdoutLine` / `onStderrLine` (optional) get each line while it runs.
+ * invalidInput?, unprinted? }. `onStdoutLine` / `onStderrLine` (optional) get each line while it
+ * runs; `unprinted` ({ stdout, stderr }) holds the unfinished lines they didn't get when it was stopped.
  */
 function runShellProcess(command, options, { onStdoutLine, onStderrLine } = {}) {
   const startedAt = Date.now();
@@ -175,8 +192,10 @@ function runShellProcess(command, options, { onStdoutLine, onStderrLine } = {}) 
       finished = true;
       clearTimeout(timer);
       // A stopped process may have been cut mid-write (e.g. halfway through a secret, which
-      // then can't be masked), so its unfinished last line isn't printed; it is still stored.
-      if (!killed && signal == null) {
+      // then can't be masked), so its unfinished last line isn't printed live; it is still
+      // stored, and handed back as `unprinted` so the handler can show it with --verbose.
+      const isStopped = killed || signal != null;
+      if (!isStopped) {
         stdout.flush();
         stderr.flush();
       }
@@ -188,7 +207,8 @@ function runShellProcess(command, options, { onStdoutLine, onStderrLine } = {}) 
       }
 
       const error = failure ?? toExitError(code, signal ?? null, child.killed || killed);
-      reject({ error, ...result, elapsedMs: Date.now() - startedAt });
+      const unprinted = isStopped ? collectUnprinted(stdout, stderr) : null;
+      reject({ error, ...result, elapsedMs: Date.now() - startedAt, ...(unprinted ? { unprinted } : {}) });
     };
 
     const kill = () => {

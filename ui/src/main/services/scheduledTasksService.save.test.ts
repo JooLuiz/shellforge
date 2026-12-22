@@ -61,6 +61,8 @@ const REMOVED_OUTPUT = "[SUCCESS] - Scheduled task 'BaterPonto' has been removed
 const SCRIPT = "setup-bater-ponto-task.ps1";
 const SCRIPT_PATH = "C:\\repo\\scheduled-tasks\\setup-bater-ponto-task.ps1";
 
+const NEW_ACTION_PATH = "C:\\repo\\scheduled-tasks\\setup-new-action-task.ps1";
+
 describe("scheduledTasksService: save, delete and leftovers", () => {
   const execFileMock = vi.mocked(execFile);
   const execFileSyncMock = vi.mocked(execFileSync);
@@ -121,6 +123,12 @@ describe("scheduledTasksService: save, delete and leftovers", () => {
       vi.mocked(parseScheduledTaskContent).mockReturnValue(
         buildTaskRecord({ fileName: "setup-old-action-task.ps1", actionName: "OldAction" }),
       );
+      // The new script exists only once it is written.
+      let newFileWritten = false;
+      vi.mocked(fs.writeFileSync).mockImplementation(() => {
+        newFileWritten = true;
+      });
+      vi.mocked(fs.existsSync).mockImplementation((filePath) => filePath !== NEW_ACTION_PATH || newFileWritten);
 
       const fileName = await saveScheduledTask({
         ...BASE_TASK_INPUT,
@@ -152,6 +160,7 @@ describe("scheduledTasksService: save, delete and leftovers", () => {
       vi.mocked(parseScheduledTaskContent).mockReturnValue(
         buildTaskRecord({ fileName: "setup-old-action-task.ps1", actionName: "OldAction" }),
       );
+      vi.mocked(fs.existsSync).mockImplementation((filePath) => filePath !== NEW_ACTION_PATH);
 
       await saveScheduledTask({
         ...BASE_TASK_INPUT,

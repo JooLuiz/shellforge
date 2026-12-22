@@ -71,6 +71,25 @@ describe("profileSyncQueue verify", () => {
     expect((await verifying).phase).toBe("pending");
   });
 
+  it("verify ignores a result when a whole sync finished while it was checking", async () => {
+    let resolveCheck!: (value: boolean) => void;
+    const { queue, runSync } = setup({
+      checkInSync: () =>
+        new Promise<boolean>((resolve) => {
+          resolveCheck = resolve;
+        }),
+    });
+
+    const verifying = queue.verify();
+    queue.schedule();
+    await vi.advanceTimersByTimeAsync(PROFILE_SYNC_DEBOUNCE_MS);
+    expect(runSync).toHaveBeenCalledTimes(1);
+    expect(queue.getState().phase).toBe("synced");
+
+    resolveCheck(false);
+    expect((await verifying).phase).toBe("synced");
+  });
+
   it("verify ignores a failed check that lands after a save was queued", async () => {
     let rejectCheck!: (error: unknown) => void;
     const { queue } = setup({
