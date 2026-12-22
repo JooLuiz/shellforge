@@ -11,6 +11,7 @@ import { AppFooter } from "./components/AppFooter";
 import { ProfileHealthBanner } from "./components/ProfileHealthBanner";
 import { ProfileSyncFailureBanner } from "./components/ProfileSyncFailureBanner";
 import { ProfileSyncIndicator } from "./components/ProfileSyncIndicator";
+import { TabHeaderFilters } from "./components/TabHeaderFilters";
 import { TabHeaderSearch } from "./components/TabHeaderSearch";
 import { useAppCommandBridge } from "./context/AppCommandBridge";
 import { useProfileSync } from "./hooks/useProfileSync";
@@ -20,7 +21,7 @@ import { useTheme } from "./hooks/useTheme";
 import { useTranslation } from "./i18n";
 import { CustomActionsTab } from "./tabs/CustomActionsTab";
 import { PredefinedCommandsTab } from "./tabs/PredefinedCommandsTab";
-import { PredefinedCommandFilters } from "./tabs/predefined-commands/PredefinedCommandFilters";
+import type { CustomActionCliFilter } from "./tabs/custom-actions/utils/customActionCliFilter";
 import type { PredefinedCommandFilterCategory } from "./tabs/predefined-commands/predefinedCommandFilterUtils";
 import { ScheduledTasksTab } from "./tabs/ScheduledTasksTab";
 import { buildCliAvailableCommandOptions } from "./tabs/scheduled-tasks/utils";
@@ -57,6 +58,8 @@ export default function App(): JSX.Element {
   const [tabSearchQuery, setTabSearchQuery] = useState("");
   const [predefinedCategoryFilter, setPredefinedCategoryFilter] =
     useState<PredefinedCommandFilterCategory>("all");
+  const [customActionCliFilter, setCustomActionCliFilter] =
+    useState<CustomActionCliFilter>("all");
   const { setTheme, theme } = useTheme();
 
   const { tabDefinitions, activeTabDefinition } = useTabDefinitions(activeTab);
@@ -108,6 +111,7 @@ export default function App(): JSX.Element {
   useEffect(() => {
     setTabSearchQuery("");
     setPredefinedCategoryFilter("all");
+    setCustomActionCliFilter("all");
   }, [activeTab]);
 
   const tabSearchPlaceholder =
@@ -187,14 +191,13 @@ export default function App(): JSX.Element {
               {tabHeaderAction}
             </div>
           </div>
-          {activeTab === "predefined" ? (
-            <div className="tab-header-filters">
-              <PredefinedCommandFilters
-                activeCategory={predefinedCategoryFilter}
-                onCategoryChange={setPredefinedCategoryFilter}
-              />
-            </div>
-          ) : null}
+          <TabHeaderFilters
+            activeTab={activeTab}
+            predefinedCategoryFilter={predefinedCategoryFilter}
+            onPredefinedCategoryFilterChange={setPredefinedCategoryFilter}
+            customActionCliFilter={customActionCliFilter}
+            onCustomActionCliFilterChange={setCustomActionCliFilter}
+          />
         </section>
 
         <div className="tab-content-scroll">
@@ -240,6 +243,8 @@ export default function App(): JSX.Element {
                   config={config}
                   onSave={saveConfig}
                   searchQuery={tabSearchQuery}
+                  cliFilter={customActionCliFilter}
+                  onCliFilterChange={setCustomActionCliFilter}
                 />
               ) : null}
               {activeTab === "scheduled" ? (

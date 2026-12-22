@@ -11,6 +11,10 @@ import { ActionEditorProvider } from "./custom-actions/context/ActionEditorConte
 import { useActionEditor } from "./custom-actions/hooks/useActionEditor";
 import { useActionRows } from "./custom-actions/hooks/useActionRows";
 import { useRunActionModal } from "./custom-actions/hooks/useRunActionModal";
+import {
+  type CustomActionCliFilter,
+  filterCustomActionNamesByCli,
+} from "./custom-actions/utils/customActionCliFilter";
 import { sortCustomActionNames } from "./custom-actions/utils/customActionOrder";
 import { filterCustomActionNames } from "./custom-actions/utils/customActionSearch";
 
@@ -18,9 +22,17 @@ interface Props {
   config: AppConfig;
   onSave: (nextConfig: AppConfig) => Promise<void>;
   searchQuery: string;
+  cliFilter: CustomActionCliFilter;
+  onCliFilterChange: (nextFilter: CustomActionCliFilter) => void;
 }
 
-export function CustomActionsTab({ config, onSave, searchQuery }: Props): JSX.Element {
+export function CustomActionsTab({
+  config,
+  onSave,
+  searchQuery,
+  cliFilter,
+  onCliFilterChange,
+}: Props): JSX.Element {
   const { t } = useTranslation();
   const { registerCustomActionCreate } = useAppCommandBridge();
   const rows = useActionRows({ config, onSave });
@@ -28,17 +40,26 @@ export function CustomActionsTab({ config, onSave, searchQuery }: Props): JSX.El
   const runModal = useRunActionModal();
   const deleteModal = useDeleteConfirmModal({ deleteItem: rows.deleteAction });
 
+  const { openCreateEditor } = editor;
   useEffect(() => {
-    return registerCustomActionCreate(editor.openCreateEditor);
-  }, [editor.openCreateEditor, registerCustomActionCreate]);
+    // New actions start off the CLI, so show every action to keep the new row visible.
+    return registerCustomActionCreate(() => {
+      onCliFilterChange("all");
+      openCreateEditor();
+    });
+  }, [onCliFilterChange, openCreateEditor, registerCustomActionCreate]);
 
   const visibleActionNames = useMemo(
     () =>
       sortCustomActionNames(
-        filterCustomActionNames(rows.actionNames, config, searchQuery),
+        filterCustomActionNames(
+          filterCustomActionNamesByCli(rows.actionNames, config.ui.customActions, cliFilter),
+          config,
+          searchQuery,
+        ),
         config.ui.customActions,
       ),
-    [rows.actionNames, config, searchQuery],
+    [rows.actionNames, config, searchQuery, cliFilter],
   );
 
   const configuredActionNames = useMemo(() => {
@@ -51,7 +72,9 @@ export function CustomActionsTab({ config, onSave, searchQuery }: Props): JSX.El
 
   return (
     <section className="dashed-section">
-      {visibleActionNames.length === 0 ? (
+      {rows.actionNames.length === 0 ? (
+        <div className="info-banner">{t.customActions.noActions}</div>
+      ) : visibleActionNames.length === 0 ? (
         <div className="info-banner">{t.customActions.noSearchResults}</div>
       ) : null}
       <CustomActionsList

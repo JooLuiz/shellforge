@@ -99,10 +99,20 @@ export const ptBrDictionary: AppTranslationDictionary = {
     themeDark: "Escuro",
     themeToggleLabel: "Alternar tema",
   },
+  predefinedCommands: {
+    filtersToolbarLabel: "Filtros de comandos predefinidos",
+  },
   customActions: {
-    noSearchResults: "Nenhuma ação personalizada corresponde à busca atual.",
+    noActions: 'Nenhuma ação personalizada ainda. Use "Nova Ação" para criar uma.',
+    noSearchResults: "Nenhuma ação personalizada corresponde à busca ou ao filtro atual.",
     favoriteAdd: "Adicionar aos favoritos",
     favoriteRemove: "Remover dos favoritos",
+    filters: {
+      toolbarLabel: "Filtros de ações personalizadas",
+      all: "Todas",
+      cliOnly: "Disponíveis no CLI",
+      notCli: "Fora do CLI",
+    },
   },
   scheduledTasks: {
     noSearchResults: "Nenhuma tarefa agendada corresponde à busca atual.",
