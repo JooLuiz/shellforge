@@ -101,6 +101,8 @@ export const enDictionary: AppTranslationDictionary = {
   },
   customActions: {
     noSearchResults: "No custom actions match the current search.",
+    favoriteAdd: "Add to favorites",
+    favoriteRemove: "Remove from favorites",
   },
   scheduledTasks: {
     noSearchResults: "No scheduled tasks match the current search.",

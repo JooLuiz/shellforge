@@ -725,12 +725,13 @@ Get-ScheduledTask -TaskName "YourTaskName" | Get-ScheduledTaskInfo
 O repositório agora também possui um gerenciador desktop em `ui/` para configurar:
 
 - comandos pré-definidos e aliases (20 comandos; Action Runner sempre primeiro)
-- ações customizadas do `config/config.json` (com toggle `availableOnCLI` e aliases)
+- ações customizadas do `config/config.json` (com toggle `availableOnCLI`, favoritas e aliases)
 - arquivos de tarefas agendadas em `scheduled-tasks/`
 
 Comportamentos principais da UI desktop:
 
 - busca no cabeçalho da aba filtra linhas em todas as abas (a busca é resetada ao trocar de aba)
+- a estrela ao lado do nome de uma ação customizada a marca como favorita (salvo em `ui.customActions.<nome>.favorite`); as favoritas aparecem sempre primeiro, também durante a busca
 - aba de comandos pré-definidos inclui filtros por categoria (`Core`, `Shell lifecycle`, `Unix parity`, `Windows utilities`)
 - modais de edição salvam automaticamente após 10 segundos sem alterações e também aceitam salvar manualmente
 - modais de criação salvam apenas ao clicar em `Save`

@@ -23,7 +23,7 @@ const CONFIG = {
   ui: {
     predefinedCommands: {},
     customActions: {
-      "fetch-report": { availableOnCLI: true, aliases: ["fetch-report"] },
+      "fetch-report": { availableOnCLI: true, favorite: false, aliases: ["fetch-report"] },
     },
   },
 } as unknown as AppConfig;

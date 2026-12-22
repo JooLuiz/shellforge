@@ -17,7 +17,7 @@ const SECOND: StepPath = [{ arrayKey: "steps", stepIndex: 1 }];
 const config: AppConfig = { actionRunner: { taken: { steps: [] } }, ui: { predefinedCommands: {}, customActions: {} } as unknown as AppConfig["ui"] };
 
 function createDraft(actionName: string): ActionEditorDraft {
-  return { actionName, actionConfig: { steps: [] }, customActionUi: { availableOnCLI: true, aliases: [] } };
+  return { actionName, actionConfig: { steps: [] }, customActionUi: { availableOnCLI: true, favorite: false, aliases: [] } };
 }
 
 function collectItems(overrides: Partial<Parameters<typeof collectFlowValidationBannerItems>[0]>) {

@@ -71,6 +71,8 @@ export interface AppTranslationDictionary {
   };
   customActions: {
     noSearchResults: string;
+    favoriteAdd: string;
+    favoriteRemove: string;
   };
   scheduledTasks: {
     noSearchResults: string;

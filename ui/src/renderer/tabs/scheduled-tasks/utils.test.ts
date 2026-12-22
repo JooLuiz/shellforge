@@ -10,14 +10,17 @@ describe("scheduled-tasks utils", () => {
   const customActions: AppConfig["ui"]["customActions"] = {
     "cli-action": {
       availableOnCLI: true,
+      favorite: false,
       aliases: ["my-cli-command"],
     },
     "hidden-action": {
       availableOnCLI: false,
+      favorite: false,
       aliases: ["hidden-command"],
     },
     "fallback-name-action": {
       availableOnCLI: true,
+      favorite: false,
       aliases: [],
     },
   };
@@ -33,6 +36,7 @@ describe("scheduled-tasks utils", () => {
     const options = buildCliAvailableCommandOptions({
       "named-action": {
         availableOnCLI: true,
+        favorite: false,
         aliases: ["primary-alias"],
       },
     });

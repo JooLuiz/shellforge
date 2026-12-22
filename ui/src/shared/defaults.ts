@@ -41,6 +41,7 @@ function normalizeCustomActionConfig(
   if (!valueCandidate || typeof valueCandidate !== "object") {
     return {
       availableOnCLI: false,
+      favorite: false,
       aliases: [actionName],
     };
   }
@@ -60,6 +61,7 @@ function normalizeCustomActionConfig(
 
   return {
     availableOnCLI: typedValue.availableOnCLI === true || typedValue.exposeInProfile === true,
+    favorite: typedValue.favorite === true,
     aliases: aliases.length > 0 ? aliases : [actionName],
   };
 }

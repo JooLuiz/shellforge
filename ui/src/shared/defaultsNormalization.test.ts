@@ -23,12 +23,12 @@ describe("normalizeUiConfig", () => {
       actionRunner: { deploy: { steps: [] } },
       ui: {
         customActions: {
-          deploy: { availableOnCLI: true, aliases: [" dep ", 7, "dep", "  "] },
+          deploy: { availableOnCLI: true, favorite: false, aliases: [" dep ", 7, "dep", "  "] },
         },
       },
     });
 
-    expect(ui.customActions.deploy).toEqual({ availableOnCLI: true, aliases: ["dep", "deploy"] });
+    expect(ui.customActions.deploy).toEqual({ availableOnCLI: true, favorite: false, aliases: ["dep", "deploy"] });
   });
 
   it("uses the action name when aliases is not an array or ends up empty", () => {
@@ -37,8 +37,8 @@ describe("normalizeUiConfig", () => {
       ui: { customActions: { a: { aliases: "a1" }, b: { aliases: [1, null] } } },
     });
 
-    expect(ui.customActions.a).toEqual({ availableOnCLI: false, aliases: ["a"] });
-    expect(ui.customActions.b).toEqual({ availableOnCLI: false, aliases: ["b"] });
+    expect(ui.customActions.a).toEqual({ availableOnCLI: false, favorite: false, aliases: ["a"] });
+    expect(ui.customActions.b).toEqual({ availableOnCLI: false, favorite: false, aliases: ["b"] });
   });
 
   it("defaults custom action ui for missing or non-object entries", () => {
@@ -48,9 +48,28 @@ describe("normalizeUiConfig", () => {
     });
 
     expect(ui.customActions).toEqual({
-      a: { availableOnCLI: false, aliases: ["a"] },
-      b: { availableOnCLI: false, aliases: ["b"] },
+      a: { availableOnCLI: false, favorite: false, aliases: ["a"] },
+      b: { availableOnCLI: false, favorite: false, aliases: ["b"] },
     });
+  });
+
+  it("keeps favorite: true and treats any other value as not favorite", () => {
+    const ui = normalizeUiConfig({
+      actionRunner: { a: {}, b: {}, c: {}, d: {} },
+      ui: {
+        customActions: {
+          a: { favorite: true, aliases: ["a"] },
+          b: { favorite: "yes", aliases: ["b"] },
+          c: { favorite: 1, aliases: ["c"] },
+          d: { aliases: ["d"] },
+        },
+      },
+    });
+
+    expect(ui.customActions.a.favorite).toBe(true);
+    expect(ui.customActions.b.favorite).toBe(false);
+    expect(ui.customActions.c.favorite).toBe(false);
+    expect(ui.customActions.d.favorite).toBe(false);
   });
 
   it("ignores non-object ui sections", () => {

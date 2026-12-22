@@ -80,7 +80,7 @@ export function useEditorLifecycle({
     const draft: ActionEditorDraft = {
       actionName: "",
       actionConfig: { steps: [] },
-      customActionUi: { availableOnCLI: false, aliases: [] },
+      customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
     };
     setEditorMode("create");
     setEditorOriginalActionName(null);
@@ -102,7 +102,7 @@ export function useEditorLifecycle({
       actionName,
       actionConfig: cloneActionConfig(currentActionConfig),
       customActionUi: {
-        availableOnCLI: currentCustomActionUi.availableOnCLI,
+        ...currentCustomActionUi,
         aliases: [...currentCustomActionUi.aliases],
       },
     };

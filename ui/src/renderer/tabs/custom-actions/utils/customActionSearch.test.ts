@@ -10,8 +10,8 @@ describe("filterCustomActionNames", () => {
     },
     ui: {
       customActions: {
-        "clockify-login": { availableOnCLI: true, aliases: ["clockify", "login"] },
-        "send-message": { availableOnCLI: false, aliases: ["send-message"] },
+        "clockify-login": { availableOnCLI: true, favorite: false, aliases: ["clockify", "login"] },
+        "send-message": { availableOnCLI: false, favorite: false, aliases: ["send-message"] },
       },
     },
   });

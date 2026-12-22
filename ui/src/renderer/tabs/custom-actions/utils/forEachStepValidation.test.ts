@@ -11,7 +11,7 @@ function forEachIssueKeys(stepFields: Partial<ActionStep>): string[] {
     actionConfig: {
       steps: [{ action: "forEach", list: ["a"], steps: [{ action: "wait", ms: 1 }], ...stepFields }],
     },
-    customActionUi: { availableOnCLI: false, aliases: [] },
+    customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
   } as ActionEditorDraft;
 
   return validateActionEditorDraft(draft, baseConfig).map((issue) => issue.fieldKey);
@@ -77,7 +77,7 @@ describe("forEach step validation", () => {
       const draft = {
         actionName: "MyAction",
         actionConfig: { steps: [{ action: "forEach", list, steps: [{ action: "wait", ms: 1 }] }] },
-        customActionUi: { availableOnCLI: false, aliases: [] },
+        customActionUi: { availableOnCLI: false, favorite: false, aliases: [] },
       } as unknown as ActionEditorDraft;
       return validateActionEditorDraft(draft, baseConfig).map((issue) => `${issue.fieldKey}: ${issue.message}`);
     };

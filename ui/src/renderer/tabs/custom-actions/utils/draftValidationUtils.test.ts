@@ -10,7 +10,7 @@ function createDraft(actionName: string, actionConfig: Partial<ActionConfig> = {
   return {
     actionName,
     actionConfig: { steps: [], ...actionConfig },
-    customActionUi: { availableOnCLI: true, aliases: [] },
+    customActionUi: { availableOnCLI: true, favorite: false, aliases: [] },
   };
 }
 

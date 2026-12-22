@@ -11,6 +11,7 @@ import { ActionEditorProvider } from "./custom-actions/context/ActionEditorConte
 import { useActionEditor } from "./custom-actions/hooks/useActionEditor";
 import { useActionRows } from "./custom-actions/hooks/useActionRows";
 import { useRunActionModal } from "./custom-actions/hooks/useRunActionModal";
+import { sortCustomActionNames } from "./custom-actions/utils/customActionOrder";
 import { filterCustomActionNames } from "./custom-actions/utils/customActionSearch";
 
 interface Props {
@@ -32,7 +33,11 @@ export function CustomActionsTab({ config, onSave, searchQuery }: Props): JSX.El
   }, [editor.openCreateEditor, registerCustomActionCreate]);
 
   const visibleActionNames = useMemo(
-    () => filterCustomActionNames(rows.actionNames, config, searchQuery),
+    () =>
+      sortCustomActionNames(
+        filterCustomActionNames(rows.actionNames, config, searchQuery),
+        config.ui.customActions,
+      ),
     [rows.actionNames, config, searchQuery],
   );
 
