@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-29
+
+### Added
+
+- `CONTRIBUTING.md` with setup steps, local checks and the pull request rules CI enforces.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added
