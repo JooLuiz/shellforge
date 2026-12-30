@@ -1,0 +1,49 @@
+/* Collapsible group sections of the Custom Actions tab. */
+.action-group + .action-group {
+  margin-top: 12px;
+}
+
+.action-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.action-group-header:hover {
+  background: var(--color-bg-hover);
+}
+
+.action-group-chevron {
+  display: inline-block;
+  color: var(--color-text-muted);
+  transition: transform 0.15s ease;
+}
+
+.action-group-header[aria-expanded="false"] .action-group-chevron {
+  transform: rotate(-90deg);
+}
+
+.action-group-name {
+  font-weight: 600;
+}
+
+.action-group-count {
+  padding: 0 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
+.inline-group-field {
+  min-width: 200px;
+}

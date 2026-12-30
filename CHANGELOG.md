@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Custom action groups**: a **Group** field on each row of the Custom Actions tab (saved on blur or Enter, Escape reverts; suggests existing groups and reuses their spelling ignoring case) puts the action in a group, saved as `ui.customActions.<name>.group`. With at least one group, the list shows one collapsible section per group (alphabetical, **Ungrouped** last, favorites first inside each), with the action count. Collapsed groups are remembered locally and never change `config.json` or the `$PROFILE`; a search shows every matching group expanded, and creating an action expands **Ungrouped**. A group disappears when its last action leaves it. Existing configs load unchanged.
+
 ## [1.3.1] - 2026-12-29
 
 ### Added

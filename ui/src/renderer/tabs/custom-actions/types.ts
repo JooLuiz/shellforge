@@ -59,6 +59,8 @@ export interface RowMetadataPatch {
   availableOnCLI?: boolean;
   favorite?: boolean;
   primaryAlias?: string;
+  /** `null` or blank removes the group; `undefined` keeps the current one. */
+  group?: string | null;
 }
 
 /** Identifies where a new step should be inserted within the step tree. */

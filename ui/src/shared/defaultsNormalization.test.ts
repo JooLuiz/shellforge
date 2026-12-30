@@ -72,6 +72,27 @@ describe("normalizeUiConfig", () => {
     expect(ui.customActions.d.favorite).toBe(false);
   });
 
+  it("keeps a trimmed non-empty group and drops blank or non-string groups", () => {
+    const ui = normalizeUiConfig({
+      actionRunner: { a: {}, b: {}, c: {}, d: {}, e: {}, f: {} },
+      ui: {
+        customActions: {
+          a: { aliases: ["a"], group: "  ODP " },
+          b: { aliases: ["b"], group: "" },
+          c: { aliases: ["c"], group: "   " },
+          d: { aliases: ["d"], group: 42 },
+          e: { aliases: ["e"], group: null },
+          f: { aliases: ["f"] },
+        },
+      },
+    });
+
+    expect(ui.customActions.a.group).toBe("ODP");
+    ["b", "c", "d", "e", "f"].forEach((name) => {
+      expect("group" in ui.customActions[name]).toBe(false);
+    });
+  });
+
   it("ignores non-object ui sections", () => {
     const ui = normalizeUiConfig({
       ui: "bad",

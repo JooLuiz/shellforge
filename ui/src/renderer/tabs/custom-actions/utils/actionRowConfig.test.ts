@@ -9,7 +9,7 @@ function buildConfig(): AppConfig {
     ui: {
       customActions: {
         deploy: { availableOnCLI: true, favorite: false, aliases: ["dep", "deploy"] },
-        backup: { availableOnCLI: false, favorite: true, aliases: ["backup"] },
+        backup: { availableOnCLI: false, favorite: true, aliases: ["backup"], group: "Ops" },
       },
     },
   });
@@ -46,10 +46,33 @@ describe("applyRowMetadataPatch", () => {
   it("returns null for an action without a ui entry", () => {
     expect(applyRowMetadataPatch(buildConfig(), "missing", { favorite: true })).toBeNull();
   });
+
+  it("sets a trimmed group", () => {
+    const nextConfig = applyRowMetadataPatch(buildConfig(), "deploy", { group: "  Infra " });
+
+    expect(nextConfig?.ui.customActions.deploy.group).toBe("Infra");
+  });
+
+  it.each([null, "", "  "])("removes the group key for %j", (group) => {
+    const nextConfig = applyRowMetadataPatch(buildConfig(), "backup", { group });
+
+    expect(nextConfig && "group" in nextConfig.ui.customActions.backup).toBe(false);
+  });
+
+  it("keeps the existing group when the patch leaves it undefined", () => {
+    const config = buildConfig();
+
+    expect(
+      applyRowMetadataPatch(config, "backup", { group: undefined })?.ui.customActions.backup.group,
+    ).toBe("Ops");
+    expect(
+      applyRowMetadataPatch(config, "backup", { favorite: false })?.ui.customActions.backup.group,
+    ).toBe("Ops");
+  });
 });
 
 describe("removeActionFromConfig", () => {
-  it("drops the action and its ui entry and keeps the others", () => {
+  it("drops the action and its ui entry, including its group, and keeps the others", () => {
     const config = buildConfig();
     const nextConfig = removeActionFromConfig(config, "backup");
 
