@@ -12,6 +12,7 @@ interface CustomActionsListProps {
   groupNames: string[];
   isGroupExpanded: (groupKey: string) => boolean;
   onToggleGroup: (groupKey: string) => void;
+  onExpandGroup: (groupKey: string) => void;
   aliasDraftByActionName: Record<string, string>;
   config: AppConfig;
   onEditAction: (actionName: string) => void;
@@ -28,6 +29,7 @@ export function CustomActionsList({
   groupNames,
   isGroupExpanded,
   onToggleGroup,
+  onExpandGroup,
   aliasDraftByActionName,
   config,
   onEditAction,
@@ -55,7 +57,14 @@ export function CustomActionsList({
       onEditAction={onEditAction}
       onRequestDeleteAction={onRequestDeleteAction}
       onRunAction={onRunAction}
-      onSaveGroup={(group) => saveRowMetadata(actionName, { group })}
+      onSaveGroup={async (group) => {
+        const didSave = await saveRowMetadata(actionName, { group });
+        // Keep the moved row visible when its target group is collapsed.
+        if (didSave) {
+          onExpandGroup(group ?? UNGROUPED_GROUP_KEY);
+        }
+        return didSave;
+      }}
       saveRowMetadata={saveRowMetadata}
       setAliasDraftForAction={setAliasDraftForAction}
     />

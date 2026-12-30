@@ -105,6 +105,7 @@ export function CustomActionsTab({
         groupNames={groupNames}
         isGroupExpanded={isGroupExpanded}
         onToggleGroup={collapsedGroups.toggle}
+        onExpandGroup={expandGroup}
         aliasDraftByActionName={rows.aliasDraftByActionName}
         config={config}
         onEditAction={editor.openEditEditor}
