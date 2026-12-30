@@ -729,6 +729,7 @@ Desktop UI behavior highlights:
 
 - tab header search filters rows in all tabs (search resets when switching tabs)
 - the star next to a custom action's name marks it as a favorite (saved as `ui.customActions.<name>.favorite`); favorites are always listed first, also while searching
+- the **Group** field on each custom action sorts it into a collapsible group (saved as `ui.customActions.<name>.group`); groups are listed alphabetically with **Ungrouped** last, and which groups are collapsed is remembered locally, not in `config.json`
 - pre-defined commands tab includes category filter chips (`Core`, `Shell lifecycle`, `Unix parity`, `Windows utilities`)
 - edit modals auto-save after 10 seconds without field changes and also support manual save
 - create modals save only on `Save`

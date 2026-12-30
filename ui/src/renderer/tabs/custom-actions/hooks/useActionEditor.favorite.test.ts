@@ -14,7 +14,7 @@ function buildConfig(): AppConfig {
     },
     ui: {
       customActions: {
-        deploy: { availableOnCLI: true, favorite: true, aliases: ["deploy"] },
+        deploy: { availableOnCLI: true, favorite: true, aliases: ["deploy"], group: "Infra" },
       },
     },
   });
@@ -44,7 +44,7 @@ describe("useActionEditor favorites", () => {
     expect(onSave.mock.calls[0][0].ui.customActions.deploy.favorite).toBe(true);
   });
 
-  it("keeps favorite when the action is renamed", async () => {
+  it("keeps favorite and group when the action is renamed", async () => {
     const { onSave, hook } = renderEditor();
 
     act(() => {
@@ -64,10 +64,11 @@ describe("useActionEditor favorites", () => {
       availableOnCLI: true,
       favorite: true,
       aliases: ["ship"],
+      group: "Infra",
     });
   });
 
-  it("creates new actions as not favorite", () => {
+  it("creates new actions as not favorite and ungrouped", () => {
     const { hook } = renderEditor();
 
     act(() => {
@@ -75,5 +76,6 @@ describe("useActionEditor favorites", () => {
     });
 
     expect(hook.result.current.editorDraft?.customActionUi.favorite).toBe(false);
+    expect(hook.result.current.editorDraft?.customActionUi.group).toBeUndefined();
   });
 });

@@ -58,11 +58,13 @@ function normalizeCustomActionConfig(
         .filter((alias) => alias.length > 0)
     )
   );
+  const group = typeof typedValue.group === "string" ? typedValue.group.trim() : "";
 
   return {
     availableOnCLI: typedValue.availableOnCLI === true || typedValue.exposeInProfile === true,
     favorite: typedValue.favorite === true,
     aliases: aliases.length > 0 ? aliases : [actionName],
+    ...(group ? { group } : {}),
   };
 }
 

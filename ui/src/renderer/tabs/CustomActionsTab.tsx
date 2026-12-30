@@ -10,12 +10,17 @@ import { RunActionModal } from "./custom-actions/components/RunActionModal";
 import { ActionEditorProvider } from "./custom-actions/context/ActionEditorContext";
 import { useActionEditor } from "./custom-actions/hooks/useActionEditor";
 import { useActionRows } from "./custom-actions/hooks/useActionRows";
+import { useCollapsedActionGroups } from "./custom-actions/hooks/useCollapsedActionGroups";
 import { useRunActionModal } from "./custom-actions/hooks/useRunActionModal";
 import {
   type CustomActionCliFilter,
   filterCustomActionNamesByCli,
 } from "./custom-actions/utils/customActionCliFilter";
-import { sortCustomActionNames } from "./custom-actions/utils/customActionOrder";
+import {
+  UNGROUPED_GROUP_KEY,
+  groupCustomActionNames,
+  listGroupNames,
+} from "./custom-actions/utils/customActionGroups";
 import { filterCustomActionNames } from "./custom-actions/utils/customActionSearch";
 
 interface Props {
@@ -40,18 +45,30 @@ export function CustomActionsTab({
   const runModal = useRunActionModal();
   const deleteModal = useDeleteConfirmModal({ deleteItem: rows.deleteAction });
 
+  // Every action's group, not only the visible ones, so headers do not flicker while searching.
+  const groupNames = useMemo(
+    () => listGroupNames(config.ui.customActions),
+    [config.ui.customActions],
+  );
+  const showGroupHeaders = groupNames.length > 0;
+  const knownGroupKeys = useMemo(() => [...groupNames, UNGROUPED_GROUP_KEY], [groupNames]);
+  const collapsedGroups = useCollapsedActionGroups(knownGroupKeys);
+  const { expand: expandGroup } = collapsedGroups;
+
   const { openCreateEditor } = editor;
   useEffect(() => {
-    // New actions start off the CLI, so show every action to keep the new row visible.
+    // New actions start ungrouped and off the CLI, so show every action and expand
+    // "Ungrouped" to keep the new row visible.
     return registerCustomActionCreate(() => {
+      expandGroup(UNGROUPED_GROUP_KEY);
       onCliFilterChange("all");
       openCreateEditor();
     });
-  }, [onCliFilterChange, openCreateEditor, registerCustomActionCreate]);
+  }, [expandGroup, onCliFilterChange, openCreateEditor, registerCustomActionCreate]);
 
-  const visibleActionNames = useMemo(
+  const groups = useMemo(
     () =>
-      sortCustomActionNames(
+      groupCustomActionNames(
         filterCustomActionNames(
           filterCustomActionNamesByCli(rows.actionNames, config.ui.customActions, cliFilter),
           config,
@@ -61,6 +78,11 @@ export function CustomActionsTab({
       ),
     [rows.actionNames, config, searchQuery, cliFilter],
   );
+  const visibleCount = groups.reduce((total, group) => total + group.actionNames.length, 0);
+  // A search shows every match without changing the saved collapse state.
+  const isSearchActive = searchQuery.trim().length > 0;
+  const isGroupExpanded = (groupKey: string): boolean =>
+    isSearchActive || !collapsedGroups.isCollapsed(groupKey);
 
   const configuredActionNames = useMemo(() => {
     const actionNames = new Set(Object.keys(config.actionRunner));
@@ -74,11 +96,15 @@ export function CustomActionsTab({
     <section className="dashed-section">
       {rows.actionNames.length === 0 ? (
         <div className="info-banner">{t.customActions.noActions}</div>
-      ) : visibleActionNames.length === 0 ? (
+      ) : visibleCount === 0 ? (
         <div className="info-banner">{t.customActions.noSearchResults}</div>
       ) : null}
       <CustomActionsList
-        actionNames={visibleActionNames}
+        groups={groups}
+        showGroupHeaders={showGroupHeaders}
+        groupNames={groupNames}
+        isGroupExpanded={isGroupExpanded}
+        onToggleGroup={collapsedGroups.toggle}
         aliasDraftByActionName={rows.aliasDraftByActionName}
         config={config}
         onEditAction={editor.openEditEditor}
