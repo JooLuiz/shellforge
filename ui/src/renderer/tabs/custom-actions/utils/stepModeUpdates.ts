@@ -1,6 +1,9 @@
 import type { ActionStep } from "../../../../shared/types";
 
-// Pure updaters for the mode toggles in the step details panel (forEach, shell, ifElse).
+// Pure updaters for the mode toggles in the step details panel (forEach, shell, ifElse / while).
+
+/** Steps with an ifElse-style condition (single or combined), edited by ConditionStepEditor. */
+export const CONDITION_STEP_ACTIONS: ReadonlySet<string> = new Set(["ifElse", "while"]);
 
 export const FOR_EACH_MODES = [
   { key: "list", label: "Iterate over list" },

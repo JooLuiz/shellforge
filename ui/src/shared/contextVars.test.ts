@@ -225,4 +225,14 @@ describe("contextVars", () => {
 
     expect(inferContextVariables(steps)).not.toContain("failures");
   });
+
+  it("lets a while condition read its own index, but not other steps outside the loop", () => {
+    const steps: ActionStep[] = [
+      { action: "while", left: "{{context.attemptIndex}}", operator: "lt", right: "3", as: "attempt", steps: [{ action: "wait", ms: 1 }] },
+      { action: "setVariable", source: "{{context.attemptIndex}}", storeAs: "last" },
+    ];
+
+    const warnings = validateContextReferences(steps);
+    expect(warnings.map((warning) => warning.stepPath)).toEqual([[{ arrayKey: "steps", stepIndex: 1 }]]);
+  });
 });

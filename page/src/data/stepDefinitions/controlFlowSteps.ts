@@ -16,6 +16,34 @@ export const controlFlowStepDefinitions: StepDocEntry[] = [
     exampleJson: `{ "action": "forEach", "list": "{{context.userIds}}", "steps": [{ "action": "wait", "ms": 500 }] }`,
   },
   {
+    action: "while",
+    category: "controlFlow",
+    nestedKeys: ["steps"],
+    fields: [
+      { key: "left", type: "string", required: "conditional", interpolation: true, example: "{{context.status}}" },
+      { key: "operator", type: "enum", required: "conditional", interpolation: false, example: "neq" },
+      { key: "right", type: "string", required: "conditional", interpolation: true, example: "done" },
+      { key: "flags", type: "string", required: "no", interpolation: true, example: "i" },
+      { key: "condition", type: "object", required: "conditional", interpolation: true, example: '{ "and": [...] }' },
+      { key: "maxIterations", type: "number", required: "no", interpolation: false, example: "30" },
+      { key: "as", type: "string", required: "no", interpolation: false, example: "attempt" },
+      { key: "steps", type: "step[]", required: "yes", interpolation: false },
+    ],
+    exampleJson: `{ "action": "while", "left": "{{context.status}}", "operator": "neq", "right": "done", "maxIterations": 30, "steps": [{ "action": "apiRequest", "url": "https://api.example.com/jobs/{{context.jobId}}", "storeAs": "job" }, { "action": "setVariable", "source": "{{context.job.body.status}}", "storeAs": "status" }, { "action": "wait", "ms": 2000 }] }`,
+  },
+  {
+    action: "break",
+    category: "controlFlow",
+    fields: [],
+    exampleJson: `{ "action": "break" }`,
+  },
+  {
+    action: "continue",
+    category: "controlFlow",
+    fields: [],
+    exampleJson: `{ "action": "continue" }`,
+  },
+  {
     action: "fail",
     category: "controlFlow",
     fields: [

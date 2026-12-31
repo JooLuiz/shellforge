@@ -5,6 +5,7 @@ import { browserAutomationStepFields } from "./browserAutomationFields";
 import { controlFlowStepFields } from "./controlFlowFields";
 import { integrationStepFields } from "./integrationFields";
 import { pathStepFields } from "./pathFields";
+import { getFieldDefinitions } from "../../components/editor/stepFieldDefinitions";
 
 function visibility(
   fields: Record<string, StepFieldDefinition[]>,
@@ -56,6 +57,25 @@ describe("controlFlowStepFields visibility", () => {
 
     expect(isVisible({ action: "ifElse", condition: { and: [] } })).toBe(true);
     expect(isVisible({ action: "ifElse", left: "x" })).toBe(false);
+  });
+
+  it("shows the while condition only when one exists and hides its flat condition keys", () => {
+    const isVisible = visibility(controlFlowStepFields, "while", "condition");
+
+    expect(isVisible({ action: "while", condition: { and: [] } })).toBe(true);
+    expect(isVisible({ action: "while", left: "x" })).toBe(false);
+
+    const keys = getFieldDefinitions({ action: "while", left: "a", operator: "eq", right: "b", flags: "i", steps: [] }).map(
+      (field) => field.key,
+    );
+    expect(keys).toEqual(["maxIterations", "as"]);
+  });
+
+  it("gives while maxIterations a 1000 placeholder and break/continue no fields", () => {
+    const maxIterations = controlFlowStepFields.while.find((field) => field.key === "maxIterations");
+    expect(maxIterations?.placeholder).toBe("1000");
+    expect(controlFlowStepFields.break).toEqual([]);
+    expect(controlFlowStepFields.continue).toEqual([]);
   });
 });
 

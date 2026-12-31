@@ -36,6 +36,8 @@ const {
 const { validateFailStep } = require("./failStepValidator");
 const { validateLogStep } = require("./logStepValidator");
 const { validateIfElseStep } = require("./ifElseValidator");
+const { validateWhileStep } = require("./whileValidator");
+const { validateLoopControl } = require("./loopControlValidator");
 const { validateTransformStep } = require("./transformStepValidator");
 const { validateTemplateDefaults } = require("./templateDefaultValidator");
 const { validateRetry } = require("./retryValidator");
@@ -69,6 +71,9 @@ const STEP_REQUIRED_FIELDS = {
   closeBrowser: [],
   forEachElement: ["selector", "steps"],
   forEach: ["steps"],
+  while: ["steps"],
+  break: [],
+  continue: [],
   apiRequest: ["url"],
   setVariable: ["source", "storeAs"],
   shell: [],
@@ -104,7 +109,7 @@ function validateStep(step, actionName, stepIndex) {
       formatStepError(
         actionName,
         stepIndex,
-        `unknown action "${step.action}". Supported: navigate, type, click, wait, waitForPageState, setWebStorage, closeBrowser, forEachElement, forEach, apiRequest, setVariable, shell, getArguments, invokeAction, tryCatch, ifElse, writeFile, readFile, listPaths, copyPath, deletePath, createDir, transform, fail, log`
+        `unknown action "${step.action}". Supported: navigate, type, click, wait, waitForPageState, setWebStorage, closeBrowser, forEachElement, forEach, while, break, continue, apiRequest, setVariable, shell, getArguments, invokeAction, tryCatch, ifElse, writeFile, readFile, listPaths, copyPath, deletePath, createDir, transform, fail, log`
       )
     );
   }
@@ -193,6 +198,10 @@ function validateStep(step, actionName, stepIndex) {
     validateForEachStep(step, actionName, stepIndex, validateStep);
   }
 
+  if (step.action === "while") {
+    validateWhileStep(step, actionName, stepIndex, validateStep);
+  }
+
   if (step.action === "invokeAction") {
     validateContinueOnError(step, actionName, stepIndex);
   }
@@ -212,6 +221,8 @@ function validateSteps(steps, actionName) {
   }
 
   steps.forEach((step, index) => validateStep(step, actionName, index + 1));
+  // Runs after the per-step checks, so the tree it walks is already structurally valid.
+  validateLoopControl(steps, actionName);
 }
 
 function buildLegacySteps(actionConfig) {

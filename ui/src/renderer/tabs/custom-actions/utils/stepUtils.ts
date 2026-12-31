@@ -37,6 +37,8 @@ export function createEmptyStep(actionType: string): ActionStep {
       return { ...baseStep, selector: "", steps: [] };
     case "forEach":
       return { ...baseStep, list: [], steps: [] };
+    case "while":
+      return { ...baseStep, left: "", operator: "eq", right: "", steps: [] };
     case "apiRequest":
       return { ...baseStep, method: "GET", url: "" };
     case "setVariable":

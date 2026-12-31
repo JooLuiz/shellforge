@@ -1,6 +1,7 @@
 import { NESTED_STEP_ARRAY_KEY_SET } from "../../../../../shared/stepTreeTraversal";
 import { STEP_FIELD_DEFINITIONS } from "../../constants";
 import { isRetryableAction } from "../../constants/retry";
+import { CONDITION_STEP_ACTIONS } from "../../utils/stepModeUpdates";
 import type { StepFieldDefinition } from "../../types";
 import type { ActionStep } from "../../../../../shared/types";
 
@@ -10,14 +11,14 @@ import type { ActionStep } from "../../../../../shared/types";
  */
 const VISUAL_FLOW_ONLY_KEYS = NESTED_STEP_ARRAY_KEY_SET;
 // Shown by IfElseConditionEditor (single-condition mode), not as generic fields.
-const IF_ELSE_CONDITION_KEYS = new Set(["left", "operator", "right", "flags"]);
+const CONDITION_LEAF_KEYS = new Set(["left", "operator", "right", "flags"]);
 
 function isHiddenStepKey(step: ActionStep, fieldKey: string): boolean {
   if (VISUAL_FLOW_ONLY_KEYS.has(fieldKey)) {
     return true;
   }
 
-  if (step.action === "ifElse" && IF_ELSE_CONDITION_KEYS.has(fieldKey)) {
+  if (CONDITION_STEP_ACTIONS.has(step.action) && CONDITION_LEAF_KEYS.has(fieldKey)) {
     return true;
   }
 

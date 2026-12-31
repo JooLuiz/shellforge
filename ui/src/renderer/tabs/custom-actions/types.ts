@@ -45,6 +45,8 @@ export interface StepFieldDefinition {
   defaultBoolean?: boolean;
   /** For object fields: the runner also accepts one placeholder string, shown read-only. */
   allowsPlaceholder?: boolean;
+  /** Placeholder text for plain inputs (e.g. the default used when the field is empty). */
+  placeholder?: string;
 }
 
 export interface ActionEditorDraft {

@@ -99,6 +99,12 @@ export function summarizeStep(step: ActionStep): string {
       return "try/catch block";
     case "ifElse":
       return formatIfElseSummary(step);
+    case "while":
+      return formatWhileSummary(step);
+    case "break":
+      return "exit loop";
+    case "continue":
+      return "next iteration";
     case "writeFile":
       return `${step.append === true ? "append" : "path"}: ${String(step.path ?? "")}`;
     case "listPaths":
@@ -123,7 +129,29 @@ function formatIfElseSummary(step: ActionStep): string {
     return `${String(step.operator ?? "eq")}: ${String(step.left ?? "")}`;
   }
 
-  const condition = isRecord(step.condition) ? step.condition : {};
+  return formatConditionTreeSummary(step.condition);
+}
+
+const WHOLE_CONTEXT_PLACEHOLDER = /^\{\{\s*context\.([^}\s]+)\s*\}\}$/;
+const DEFAULT_MAX_ITERATIONS = 1000;
+
+/** "{{context.status}}" → "status"; anything else is shown as written. */
+function shortenOperand(value: unknown): string {
+  const text = String(value ?? "").trim();
+  return WHOLE_CONTEXT_PLACEHOLDER.exec(text)?.[1] ?? text;
+}
+
+function formatWhileSummary(step: ActionStep): string {
+  const right = step.right === undefined || step.right === "" ? "" : ` ${shortenOperand(step.right)}`;
+  const condition =
+    step.condition === undefined
+      ? `${shortenOperand(step.left)} ${String(step.operator ?? "eq")}${right}`
+      : formatConditionTreeSummary(step.condition);
+  return `while ${condition} (max ${String(step.maxIterations ?? DEFAULT_MAX_ITERATIONS)})`;
+}
+
+function formatConditionTreeSummary(rawCondition: unknown): string {
+  const condition = isRecord(rawCondition) ? rawCondition : {};
   const groupKey = ["and", "or"].find((key) => Array.isArray(condition[key]));
   if (groupKey) {
     return `${groupKey} (${(condition[groupKey] as unknown[]).length} rules)`;

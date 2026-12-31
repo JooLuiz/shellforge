@@ -15,6 +15,8 @@ import { validateTransformStepFields } from "./transformStepValidation";
 import { validateLogStepFields } from "./logStepValidation";
 import { validateForEachStepFields } from "./forEachStepValidation";
 import { validateIfElseStepFields } from "./ifElseStepValidation";
+import { validateWhileStepFields } from "./whileStepValidation";
+import { validateLoopControlStep } from "./loopControlValidation";
 import { validateRetryStepFields } from "./retryStepValidation";
 import { validatePaginationStepFields } from "./paginationStepValidation";
 import { validatePathStepFields } from "./pathStepValidation";
@@ -176,6 +178,12 @@ export function validateActionEditorDraft(
     if (step.action === "ifElse") {
       issues.push(...validateIfElseStepFields(step, path));
     }
+
+    if (step.action === "while") {
+      issues.push(...validateWhileStepFields(step, path));
+    }
+
+    issues.push(...validateLoopControlStep(step, path, rootSteps));
 
     issues.push(...validateSelfInvocation(step, path, draft, config, rootSteps));
     issues.push(...validateRetryStepFields(step, path));

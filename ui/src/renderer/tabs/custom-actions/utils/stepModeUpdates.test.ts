@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActionStep } from "../../../../shared/types";
 import {
+  CONDITION_STEP_ACTIONS,
   applyForEachMode,
   applyIfElseMode,
   applyShellMode,
@@ -12,6 +13,12 @@ import {
 
 const ifElse = (fields: Record<string, unknown>): ActionStep =>
   ({ action: "ifElse", then: [], else: [], ...fields }) as ActionStep;
+
+describe("CONDITION_STEP_ACTIONS", () => {
+  it("lists the steps that use the condition editor", () => {
+    expect([...CONDITION_STEP_ACTIONS]).toEqual(["ifElse", "while"]);
+  });
+});
 
 describe("applyIfElseMode", () => {
   it("wraps the single condition in an and group", () => {

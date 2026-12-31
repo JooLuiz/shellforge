@@ -6,7 +6,7 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
   introInterpolation:
     "String fields support {{context.path}} (values from earlier steps) and {{env.VARIABLE_NAME}} (environment variables). {{date.now}}, {{date.localNow}}, {{date.today}}, {{date.time}} and {{date.timestamp}} insert the current date or time (read once per step; local values use the machine's time zone). Add ?? and a default for missing values: {{context.name ?? 'guest'}} (a quoted string, a number, true, false or []). A quoted default can't contain { or }; date values take no default.",
   introNested:
-    "Nested step arrays: steps (forEach, forEachElement), try/catch/finally (tryCatch), then/else (ifElse).",
+    "Nested step arrays: steps (forEach, forEachElement, while), try/catch/finally (tryCatch), then/else (ifElse).",
   introBrowserProfile:
     "Optional action-level browserProfile persists cookies under .shellforge-browser-profiles/<name>/ via Puppeteer userDataDir.",
   workflowsTitle: "Example composed workflows",
@@ -31,6 +31,18 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     forEach: {
       summary: "Iterate a JSON list or repeat a fixed count.",
       notes: "Use {{context.item}} and {{context.index}} inside sub-steps, or set as (e.g. ticket) to use {{context.ticket}} and {{context.ticketIndex}} in nested loops. With continueOnError, failed items don't stop the loop; the step then fails with a list of them (wrap it in tryCatch to go on).",
+    },
+    while: {
+      summary: "Repeat sub-steps while a condition (or an and/or/not combination) holds.",
+      notes: "Uses the ifElse condition fields and operators. The condition is checked before every iteration, so a false start runs no iteration. {{context.index}} (or {{context.<as>Index}} with as) holds the 0-based iteration and is set before each check, so the condition can read it; the previous value is restored when the loop ends. maxIterations defaults to 1000: when the condition is still true after that many iterations the step fails with \"while: maxIterations (N) reached\". There is no delay between iterations; add a wait step when polling.",
+    },
+    break: {
+      summary: "Leave the innermost while or forEach; execution continues after that loop.",
+      notes: "Only inside a while or forEach of the same action (also inside ifElse or tryCatch within the loop; not inside forEachElement). In a tryCatch, finally still runs and catch and errorMessage are skipped. Never retried and never counted as a failure by forEach continueOnError. A break that escapes an invokeAction child becomes a normal error in the parent.",
+    },
+    continue: {
+      summary: "End the current iteration of the innermost while or forEach and start the next one.",
+      notes: "Same placement rules and tryCatch, continueOnError, retry and invokeAction behavior as break. In a while the condition is checked again and the skipped iteration still counts toward maxIterations.",
     },
     apiRequest: {
       summary: "HTTP request with optional response stored as { status, headers, body }.",
@@ -105,7 +117,8 @@ export const enActionSteps: TranslationDictionary["actionSteps"] = {
     cookies: "Puppeteer cookie object array",
     list: "JSON array to iterate — {{context.item}} per entry",
     count: "Number of repetitions",
-    as: "Name for the loop variables: {{context.<as>}} and {{context.<as>Index}} instead of item/index",
+    as: "Name for the loop variables: forEach exposes {{context.<as>}} and {{context.<as>Index}} instead of item/index; while exposes only {{context.<as>Index}} instead of index",
+    maxIterations: "while: stop with an error when the condition is still true after this many iterations (positive integer, default 1000)",
     method: "HTTP verb",
     params: "Query-string parameters",
     headers: "HTTP request headers",

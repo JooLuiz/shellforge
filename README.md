@@ -166,6 +166,9 @@ Supported step `action` values:
 | `closeBrowser`    | —                                                              | —                                                                                                                          |
 | `forEachElement`  | `selector`, `steps`                                            | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                       |
 | `forEach`         | `steps` and exactly one of `list` or `count`                   | `as`, `continueOnError`, `storeFailuresAs`                                                                                 |
+| `while`           | `steps`, and `left` + `operator` or `condition`                | `right`, `flags` (as in `ifElse`), `maxIterations` (default 1000), `as`                                                    |
+| `break`           | —                                                              | —                                                                                                                          |
+| `continue`        | —                                                              | —                                                                                                                          |
 | `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName`, `wsl`, `wslDistro` |
 | `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
 | `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret`, `liveOutput` |
@@ -541,6 +544,32 @@ Example:
   ],
   "else": [
     { "action": "shell", "command": "echo max retries reached" }
+  ]
+}
+```
+
+**`while`** repeats its `steps` while a condition holds. It takes the same condition fields and operators as `ifElse` (`left`/`operator`/`right`/`flags`, or `condition` with `and`/`or`/`not`). The condition is checked before every iteration, so steps inside the loop can change the result, and a condition that is false at the start runs no iteration. During the loop `{{context.index}}` holds the 0-based iteration (or `{{context.<as>Index}}` when `as` is set); it is set before each check, so the condition can read it, and the previous value is restored when the loop ends. `maxIterations` (a positive integer, default 1000) caps the loop: if the condition is still true after that many iterations, the step fails with `while: maxIterations (N) reached`. There is no delay between iterations, so add a `wait` step when polling.
+
+**`break`** leaves the innermost `while` or `forEach`, and execution continues after that loop. **`continue`** ends the current iteration; in a `while` the condition is checked again and the skipped iteration still counts toward `maxIterations`. Both have no fields and must be inside a `while` or `forEach` of the same action (also inside `ifElse` or `tryCatch` within the loop, but not inside `forEachElement`); the config is rejected otherwise. In nested loops they affect only the innermost loop. In a `tryCatch` they skip `catch`, leave `errorMessage` unset and still run `finally`. They are never retried and never counted as failures by `forEach` `continueOnError`. A `break`/`continue` that escapes an `invokeAction` child becomes a normal error in the parent.
+
+```json
+{
+  "action": "while",
+  "left": "{{context.status}}",
+  "operator": "neq",
+  "right": "done",
+  "maxIterations": 30,
+  "steps": [
+    { "action": "apiRequest", "url": "https://api.example.com/v1/jobs/{{context.jobId}}", "storeAs": "job" },
+    { "action": "setVariable", "source": "{{context.job.body.status}}", "storeAs": "status" },
+    {
+      "action": "ifElse",
+      "left": "{{context.status}}",
+      "operator": "eq",
+      "right": "failed",
+      "then": [{ "action": "break" }]
+    },
+    { "action": "wait", "ms": 2000 }
   ]
 }
 ```
