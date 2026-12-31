@@ -67,6 +67,8 @@ async function handleInvokeAction(resources, step, logInfo, runtimeContext) {
     }
 
     logInfo(`Action "${actionName}" completed successfully`);
+    // A break/continue signal that escapes the child is wrapped below into a plain Error, so loop
+    // control never crosses an action boundary; it stays not retryable through isNotRetryable.
   } catch (invocationError) {
     const invocationErrorMessage = invocationError?.message ?? "Unknown child action failure";
     const wrappedError = new Error(

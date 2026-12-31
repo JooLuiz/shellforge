@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Custom action groups**: a **Group** field on each row of the Custom Actions tab (saved on blur or Enter, Escape reverts; suggests existing groups and reuses their spelling ignoring case) puts the action in a group, saved as `ui.customActions.<name>.group`. With at least one group, the list shows one collapsible section per group (alphabetical, **Ungrouped** last, favorites first inside each), with the action count. Collapsed groups are remembered locally and never change `config.json` or the `$PROFILE`; a search shows every matching group expanded, and creating an action expands **Ungrouped**. A group disappears when its last action leaves it. Existing configs load unchanged.
+- **`while`, `break` and `continue` steps**: `while` repeats its steps while an ifElse-style condition (single or combined) holds, checked before every iteration. It exposes `{{context.index}}` (or `{{context.<as>Index}}`) and fails with `while: maxIterations (N) reached` after `maxIterations` (default 1000). `break` / `continue` leave or skip ahead in the innermost `while` / `forEach`; they pass through `ifElse` and `tryCatch` (`finally` runs, `catch` is skipped), are never retried or counted by `continueOnError`, and are rejected outside a loop of the same action. Supported in the editor, flow view, `{{context.*}}` suggestions and docs. Existing configs are unchanged.
 
 ## [1.3.1] - 2026-12-29
 

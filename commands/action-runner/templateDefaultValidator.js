@@ -25,6 +25,8 @@ const { formatStepError } = require("./stepFieldValidators");
 // Keep these two lists in sync with NESTED_STEP_ARRAY_KEYS and RAW_FIELDS_BY_ACTION in runSteps.js.
 // They are not imported because runSteps.js loads every step handler, which would pull the handlers
 // (and a possible circular import) into config validation.
+// ifElse and while keep their condition fields raw until the handler resolves them; they are still
+// templates, so they are checked here like any other field (no list entry needed).
 
 // Nested step arrays are validated step by step (with their own step index) by the recursion.
 const NESTED_STEP_ARRAY_KEYS = new Set(["steps", "try", "catch", "finally", "then", "else"]);

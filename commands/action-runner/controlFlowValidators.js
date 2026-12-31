@@ -8,7 +8,8 @@
 "use strict";
 
 /**
- * Role: Validation for steps that contain nested step arrays (forEach, tryCatch, forEachElement).
+ * Role: Validation for steps that contain nested step arrays (forEach, tryCatch, forEachElement),
+ * plus the "as" rule shared with while.
  * Not in this file: Leaf field validation (stepFieldValidators.js) and dispatch (normalizeSteps.js).
  * Key dependencies: isContextTemplateReference; nested steps are validated through the injected validateNestedStep callback.
  * See also: action-runner/normalizeSteps.js, action-runner/ifElseValidator.js (ifElse)
@@ -45,14 +46,14 @@ function validateForEachAs(step, actionName, stepIndex) {
       formatStepError(
         actionName,
         stepIndex,
-        'forEach "as" must be a variable name (letters, digits and _, not starting with a digit)'
+        `${step.action} "as" must be a variable name (letters, digits and _, not starting with a digit)`
       )
     );
   }
 
   if (RESERVED_CONTEXT_NAMES.has(step.as)) {
     throw new Error(
-      formatStepError(actionName, stepIndex, `forEach "as" cannot be "${step.as}" (reserved by the runner)`)
+      formatStepError(actionName, stepIndex, `${step.action} "as" cannot be "${step.as}" (reserved by the runner)`)
     );
   }
 }
@@ -233,4 +234,5 @@ module.exports = {
   validateTryCatchStep,
   validateForEachElementStep,
   validateContinueOnError,
+  validateForEachAs,
 };

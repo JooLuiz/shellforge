@@ -128,4 +128,20 @@ describe("summarizeStep", () => {
     ).toBe("context.issues.filter((issue) => issue.… -> keys");
     expect(summarizeStep({ action: "customAction" })).toBe("customAction");
   });
+
+  it("summarizes while, break and continue", () => {
+    expect(
+      summarizeStep({ action: "while", left: "{{context.status}}", operator: "neq", right: "done", maxIterations: 100 }),
+    ).toBe("while status neq done (max 100)");
+    expect(summarizeStep({ action: "while", left: "{{ context.job.id }}", operator: "exists" })).toBe(
+      "while job.id exists (max 1000)",
+    );
+    expect(summarizeStep({ action: "while", left: "x" })).toBe("while x eq (max 1000)");
+    expect(
+      summarizeStep({ action: "while", condition: { and: [{}, {}] }, maxIterations: 5 }),
+    ).toBe("while and (2 rules) (max 5)");
+    expect(summarizeStep({ action: "while", condition: { not: {} } })).toBe("while not (combined) (max 1000)");
+    expect(summarizeStep({ action: "break" })).toBe("exit loop");
+    expect(summarizeStep({ action: "continue" })).toBe("next iteration");
+  });
 });

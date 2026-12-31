@@ -13,6 +13,8 @@
  * context.<as>Index when the step sets "as" (so nested loops can still read the outer entry).
  * With "continueOnError", a failed iteration is recorded and the loop goes on; the step then fails
  * with a summary of every failed iteration (optionally stored as context.<storeFailuresAs>).
+ * A break/continue signal from the sub-steps leaves the loop or skips to the next iteration and is
+ * never recorded as a failure.
  * Not in this file: DOM-driven iteration (see browserHandlers/forEachElementHandler.js), failure
  * records and summary text (forEachFailures.js).
  * Key dependencies: resources.runSteps for executing child step arrays.
@@ -20,6 +22,7 @@
  */
 
 const { createFailureRecord, formatFailureSummary } = require("./forEachFailures");
+const { isLoopBreak, isLoopContinue } = require("../loopSignals");
 
 const DEFAULT_ITEM_CONTEXT_KEY = "item";
 const DEFAULT_INDEX_CONTEXT_KEY = "index";
@@ -89,14 +92,20 @@ async function handleForEach(resources, step, logInfo, runtimeContext) {
 
       const iterationLogInfo = (message) => logInfo(`forEach[${iterationIndex}] ${message}`);
 
-      if (!continueOnError) {
-        await resources.runSteps(resources, step.steps, iterationLogInfo, runtimeContext);
-        continue;
-      }
-
       try {
         await resources.runSteps(resources, step.steps, iterationLogInfo, runtimeContext);
       } catch (error) {
+        if (isLoopBreak(error)) {
+          iterationLogInfo("break");
+          break;
+        }
+        if (isLoopContinue(error)) {
+          iterationLogInfo("continue");
+          continue;
+        }
+        if (!continueOnError) {
+          throw error;
+        }
         const failure = createFailureRecord(iterationIndex, item, isListMode, error);
         failures.push(failure);
         iterationLogInfo(`failed: ${failure.error}`);
@@ -138,4 +147,6 @@ function finishContinueOnError(failuresKey, logInfo, runtimeContext, failures, t
 
 module.exports = {
   handleForEach,
+  saveContextKey,
+  restoreContextKey,
 };

@@ -412,6 +412,60 @@
         }
       ]
     },
+    "wait-for-job": {
+      "steps": [
+        {
+          "action": "getArguments",
+          "required": ["jobId"]
+        },
+        {
+          "action": "setVariable",
+          "source": "pending",
+          "storeAs": "status"
+        },
+        {
+          "action": "while",
+          "left": "{{context.status}}",
+          "operator": "neq",
+          "right": "done",
+          "maxIterations": 30,
+          "as": "attempt",
+          "steps": [
+            {
+              "action": "apiRequest",
+              "method": "GET",
+              "url": "https://api.example.com/v1/jobs/{{context.jobId}}",
+              "storeAs": "job"
+            },
+            {
+              "action": "setVariable",
+              "source": "{{context.job.body.status}}",
+              "storeAs": "status"
+            },
+            {
+              "action": "ifElse",
+              "left": "{{context.status}}",
+              "operator": "eq",
+              "right": "failed",
+              "then": [
+                {
+                  "action": "log",
+                  "level": "error",
+                  "message": "Job {{context.jobId}} failed"
+                },
+                {
+                  "action": "break"
+                }
+              ]
+            },
+            {
+              "action": "wait",
+              "ms": 2000
+            }
+          ]
+        }
+      ]
+    },
     "list-open-tickets": {
       "steps": [
         {

@@ -54,14 +54,16 @@ function interpolateExcept(step, runtimeContext, preservedKeys) {
   return interpolatedStep;
 }
 
-// ifElse resolves its condition fields itself, one leaf at a time, so and/or can stop early and
-// "exists" can treat a missing value as false. They are still templates: templateDefaultValidator.js
-// checks their ?? defaults like any other field.
-const IF_ELSE_HANDLER_RESOLVED_KEYS = [...NESTED_STEP_ARRAY_KEYS, ...IF_ELSE_CONDITION_FIELDS];
+const CONDITION_STEP_ACTIONS = new Set(["ifElse", "while"]);
+
+// ifElse and while resolve their condition fields themselves, one leaf at a time, so and/or can stop
+// early, "exists" can treat a missing value as false and while sees fresh values on every check.
+// They are still templates: templateDefaultValidator.js checks their ?? defaults like any other field.
+const CONDITION_HANDLER_RESOLVED_KEYS = [...NESTED_STEP_ARRAY_KEYS, ...IF_ELSE_CONDITION_FIELDS];
 
 function interpolateForHandler(step, runtimeContext) {
-  if (step.action === "ifElse") {
-    return interpolateExcept(step, runtimeContext, IF_ELSE_HANDLER_RESOLVED_KEYS);
+  if (CONDITION_STEP_ACTIONS.has(step.action)) {
+    return interpolateExcept(step, runtimeContext, CONDITION_HANDLER_RESOLVED_KEYS);
   }
 
   if (BLOCK_STEPS_WITH_NESTED_INTERPOLATION.has(step.action)) {

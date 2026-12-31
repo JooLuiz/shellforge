@@ -18,7 +18,7 @@ export const BLOCK_LANE_GAP = 8;
 export const BLOCK_LANE_COLUMN_GAP = 12;
 
 // --- Derived ---
-export const BLOCK_STEP_ACTIONS = new Set(["forEach", "forEachElement", "tryCatch", "ifElse"]);
+export const BLOCK_STEP_ACTIONS = new Set(["forEach", "forEachElement", "while", "tryCatch", "ifElse"]);
 
 /**
  * The keys within a tryCatch step that each hold a sub-step array,
@@ -33,7 +33,7 @@ export const TRYCATCH_LANE_KEYS = ["try", "catch", "finally"] as const;
 export const IFELSE_LANE_KEYS = ["then", "else"] as const;
 
 /**
- * The key within a forEach / forEachElement step that holds sub-steps.
+ * The key within a forEach / forEachElement / while step that holds sub-steps.
  */
 export const FOREACH_LANE_KEY = "steps" as const;
 

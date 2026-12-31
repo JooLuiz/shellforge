@@ -29,6 +29,9 @@ const { handleCopyPath } = require("./handlers/copyPathHandler");
 const { handleDeletePath } = require("./handlers/deletePathHandler");
 const { handleCreateDir } = require("./handlers/createDirHandler");
 const { handleForEach } = require("./handlers/forEachHandler");
+const { handleWhile } = require("./handlers/whileHandler");
+const { handleBreak } = require("./handlers/breakHandler");
+const { handleContinue } = require("./handlers/continueHandler");
 const { handleWait } = require("./handlers/waitHandler");
 const { handleTransform } = require("./handlers/transformHandler");
 const { handleFail } = require("./handlers/failHandler");
@@ -50,6 +53,9 @@ const stepHandlers = {
   deletePath: handleDeletePath,
   createDir: handleCreateDir,
   forEach: handleForEach,
+  while: handleWhile,
+  break: handleBreak,
+  continue: handleContinue,
   wait: handleWait,
   transform: handleTransform,
   fail: handleFail,

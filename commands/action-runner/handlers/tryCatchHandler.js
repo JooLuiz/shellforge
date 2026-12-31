@@ -15,6 +15,7 @@
  */
 
 const { redactSecrets } = require("../secretRegistry");
+const { isLoopSignal } = require("../loopSignals");
 
 const ERROR_MESSAGE_KEY = "errorMessage";
 
@@ -36,22 +37,30 @@ async function handleTryCatch(resources, step, logInfo, runtimeContext) {
   const previousErrorMessage = runtimeContext[ERROR_MESSAGE_KEY];
 
   let caughtError = null;
+  let pendingSignal = null;
 
+  // A loop signal thrown from the catch or finally steps propagates through normal JS semantics.
   try {
     logInfo("Executing try block");
     await resources.runSteps(resources, trySteps, logInfo, runtimeContext);
     logInfo("try block completed successfully");
   } catch (error) {
-    caughtError = error;
-    // Mask secrets before the message reaches the context, where later steps could send it anywhere.
-    const safeErrorMessage = redactSecrets(error.message);
-    runtimeContext[ERROR_MESSAGE_KEY] = safeErrorMessage;
-    logInfo(`try block failed: ${safeErrorMessage}`);
+    if (isLoopSignal(error)) {
+      // break/continue is loop control, not a failure: skip catch and errorMessage, keep finally.
+      pendingSignal = error;
+      logInfo("try block left by loop control");
+    } else {
+      caughtError = error;
+      // Mask secrets before the message reaches the context, where later steps could send it anywhere.
+      const safeErrorMessage = redactSecrets(error.message);
+      runtimeContext[ERROR_MESSAGE_KEY] = safeErrorMessage;
+      logInfo(`try block failed: ${safeErrorMessage}`);
 
-    if (catchSteps.length > 0) {
-      logInfo("Executing catch block");
-      await resources.runSteps(resources, catchSteps, logInfo, runtimeContext);
-      logInfo("catch block completed");
+      if (catchSteps.length > 0) {
+        logInfo("Executing catch block");
+        await resources.runSteps(resources, catchSteps, logInfo, runtimeContext);
+        logInfo("catch block completed");
+      }
     }
   } finally {
     if (finallySteps.length > 0) {
@@ -62,6 +71,10 @@ async function handleTryCatch(resources, step, logInfo, runtimeContext) {
   }
 
   restoreErrorMessage(runtimeContext, hadPreviousErrorMessage, previousErrorMessage);
+
+  if (pendingSignal) {
+    throw pendingSignal;
+  }
 
   if (caughtError && catchSteps.length === 0) {
     throw caughtError;

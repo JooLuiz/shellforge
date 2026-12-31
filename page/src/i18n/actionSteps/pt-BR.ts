@@ -6,7 +6,7 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
   introInterpolation:
     "Campos string suportam {{context.caminho}} (valores de passos anteriores) e {{env.NOME_VARIAVEL}} (variáveis de ambiente). {{date.now}}, {{date.localNow}}, {{date.today}}, {{date.time}} e {{date.timestamp}} inserem a data ou hora atual (lidas uma vez por passo; valores locais usam o fuso da máquina). Adicione ?? e um padrão para valores ausentes: {{context.nome ?? 'visitante'}} (uma string entre aspas, um número, true, false ou []). Um padrão entre aspas não pode conter { ou }; valores de data não aceitam padrão.",
   introNested:
-    "Arrays aninhados: steps (forEach, forEachElement), try/catch/finally (tryCatch), then/else (ifElse).",
+    "Arrays aninhados: steps (forEach, forEachElement, while), try/catch/finally (tryCatch), then/else (ifElse).",
   introBrowserProfile:
     "browserProfile opcional no nível da ação persiste cookies em .shellforge-browser-profiles/<nome>/ via Puppeteer userDataDir.",
   workflowsTitle: "Exemplos de fluxos compostos",
@@ -36,6 +36,18 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     forEach: {
       summary: "Itera uma lista JSON ou repete um número fixo de vezes.",
       notes: "Use {{context.item}} e {{context.index}} nos sub-passos, ou defina as (ex.: ticket) para usar {{context.ticket}} e {{context.ticketIndex}} em loops aninhados. Com continueOnError, itens com falha não param o loop; no fim o passo falha com a lista deles (envolva em tryCatch para seguir).",
+    },
+    while: {
+      summary: "Repete sub-passos enquanto uma condição (ou uma combinação and/or/not) for verdadeira.",
+      notes: "Usa os campos de condição e os operadores do ifElse. A condição é checada antes de cada iteração, então se começar falsa nenhuma iteração roda. {{context.index}} (ou {{context.<as>Index}} com as) guarda a iteração (a partir de 0) e é definido antes de cada checagem, então a condição pode lê-lo; o valor anterior é restaurado quando o loop termina. maxIterations tem padrão 1000: se a condição ainda for verdadeira depois desse número de iterações, o passo falha com \"while: maxIterations (N) reached\". Não há pausa entre iterações; adicione um passo wait ao fazer polling.",
+    },
+    break: {
+      summary: "Sai do while ou forEach mais interno; a execução continua depois desse loop.",
+      notes: "Só dentro de um while ou forEach da mesma ação (também dentro de ifElse ou tryCatch dentro do loop; não dentro de forEachElement). Em um tryCatch, o finally ainda roda e o catch e o errorMessage são pulados. Nunca é repetido por retry nem contado como falha pelo continueOnError do forEach. Um break que escapa de uma ação filha do invokeAction vira um erro normal na ação pai.",
+    },
+    continue: {
+      summary: "Encerra a iteração atual do while ou forEach mais interno e começa a próxima.",
+      notes: "Mesmas regras de posição e mesmo comportamento com tryCatch, continueOnError, retry e invokeAction do break. Em um while a condição é checada de novo e a iteração pulada conta para o maxIterations.",
     },
     apiRequest: {
       summary: "Requisição HTTP com resposta opcional em { status, headers, body }.",
@@ -112,7 +124,8 @@ export const ptBRActionSteps: TranslationDictionary["actionSteps"] = {
     cookies: "Array de objetos cookie do Puppeteer",
     list: "Array JSON — {{context.item}} por entrada",
     count: "Número de repetições",
-    as: "Nome das variáveis do loop: {{context.<as>}} e {{context.<as>Index}} em vez de item/index",
+    as: "Nome das variáveis do loop: o forEach expõe {{context.<as>}} e {{context.<as>Index}} em vez de item/index; o while expõe só {{context.<as>Index}} em vez de index",
+    maxIterations: "while: para com erro quando a condição ainda é verdadeira depois desse número de iterações (inteiro positivo, padrão 1000)",
     method: "Verbo HTTP",
     params: "Parâmetros de query string",
     headers: "Cabeçalhos HTTP",

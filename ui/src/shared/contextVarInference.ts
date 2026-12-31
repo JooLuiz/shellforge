@@ -189,7 +189,7 @@ function walkIntoBlockStep(
   targetPath: StepPath,
   variables: Set<string>,
 ): boolean {
-  if (blockStep.action === "forEach" || blockStep.action === "forEachElement") {
+  if (blockStep.action === "forEach" || blockStep.action === "forEachElement" || blockStep.action === "while") {
     return walkSequentialSteps(
       getSubSteps(blockStep, "steps"),
       blockPath,

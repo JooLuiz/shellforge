@@ -9,8 +9,7 @@ import { StringFieldBlock } from "./StringFieldBlock";
 import { ObjectFieldEditor } from "./ObjectFieldEditor";
 import { StringArrayFieldEditor } from "./StringArrayFieldEditor";
 import { XorModeSelector } from "./XorModeSelector";
-import { IfElseConditionEditor } from "./IfElseConditionEditor";
-import { IfElseStrayFieldsNotice } from "./IfElseStrayFieldsNotice";
+import { ConditionStepEditor } from "./ConditionStepEditor";
 import { InvokeActionArgsEditor } from "./InvokeActionArgsEditor";
 import { SelectFieldBlock } from "./SelectFieldBlock";
 import { BooleanFieldBlock } from "./BooleanFieldBlock";
@@ -18,15 +17,11 @@ import { getFieldDefinitions } from "./stepFieldDefinitions";
 import type { FlowValidationSeverity } from "../../utils/flowValidationUtils";
 import { getFieldBlockClassName } from "../../utils/flowValidationUtils";
 import {
+  CONDITION_STEP_ACTIONS,
   FOR_EACH_MODES,
-  IF_ELSE_MODES,
   SHELL_MODES,
   applyForEachMode,
-  applyIfElseMode,
   applyShellMode,
-  getIfElseFlatFields,
-  getIfElseMode,
-  isLosslessSingleConversion,
 } from "../../utils/stepModeUpdates";
 
 function fieldBlockClassName(
@@ -76,29 +71,6 @@ export function StepFieldsEditor({
     updateSelectedStep((draft) => applyShellMode(draft, selectedKey));
   };
 
-  const handleIfElseModeSelect = (selectedKey: string): void => {
-    const dropsRules = selectedKey === "single" && !isLosslessSingleConversion(selectedStep.condition);
-    if (
-      dropsRules &&
-      !window.confirm(
-        'Switching to Single condition keeps only the first rule that isn\'t inside a "not" and removes the others. Continue?',
-      )
-    ) {
-      return;
-    }
-
-    // Drop a stale JSON draft so the condition field shows the converted value.
-    const conditionFieldId = `${selectedStepPathKey}:condition`;
-    const withoutConditionField = (byFieldId: Record<string, string>): Record<string, string> => {
-      const next = { ...byFieldId };
-      delete next[conditionFieldId];
-      return next;
-    };
-    setJsonDraftByFieldId(withoutConditionField);
-    setJsonErrorByFieldId(withoutConditionField);
-    updateSelectedStep((draft) => applyIfElseMode(draft, selectedKey));
-  };
-
   return (
     <>
       <label className="field-block">
@@ -133,28 +105,14 @@ export function StepFieldsEditor({
         />
       )}
 
-      {selectedStep.action === "ifElse" && (
-        <XorModeSelector
-          label="Condition mode"
-          options={IF_ELSE_MODES}
-          activeKey={getIfElseMode(selectedStep)}
-          onSelect={handleIfElseModeSelect}
-        />
-      )}
-
-      {selectedStep.action === "ifElse" && getIfElseMode(selectedStep) === "combined" && (
-        <IfElseStrayFieldsNotice
-          strayFields={getIfElseFlatFields(selectedStep)}
-          updateSelectedStep={updateSelectedStep}
-        />
-      )}
-
-      {selectedStep.action === "ifElse" && getIfElseMode(selectedStep) === "single" && (
-        <IfElseConditionEditor
-          key={selectedStepPathKey}
-          availableVariables={contextVariables}
+      {CONDITION_STEP_ACTIONS.has(selectedStep.action) && (
+        <ConditionStepEditor
+          contextVariables={contextVariables}
           fieldValidationByKey={fieldValidationByKey}
           selectedStep={selectedStep}
+          selectedStepPathKey={selectedStepPathKey}
+          setJsonDraftByFieldId={setJsonDraftByFieldId}
+          setJsonErrorByFieldId={setJsonErrorByFieldId}
           updateSelectedStep={updateSelectedStep}
         />
       )}

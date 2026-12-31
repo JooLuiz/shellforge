@@ -16,6 +16,12 @@ describe("loopVariables", () => {
     expect(getLoopVariableNames({ action: "forEach", list: [], as: "errorMessage" })).toEqual(["item", "index"]);
   });
 
+  it("returns only the index for while", () => {
+    expect(getLoopVariableNames({ action: "while", steps: [] })).toEqual(["index"]);
+    expect(getLoopVariableNames({ action: "while", steps: [], as: "attempt" })).toEqual(["attemptIndex"]);
+    expect(getLoopVariableNames({ action: "while", steps: [], as: "bad-name" })).toEqual(["index"]);
+  });
+
   it("returns nothing for other steps", () => {
     expect(getLoopVariableNames({ action: "shell", as: "ticket" })).toEqual([]);
   });

@@ -13,7 +13,12 @@ import { findTemplateDefaultIssue } from "./templateDefaultValidation";
 const WHOLE_TEMPLATE_DEFAULT_REGEX = /^\{\{\s*(?:context|env)\.[^}]*?\?\?([^}]*)\}\}$/;
 const LIST_DEFAULT = "[]";
 
-function validateForEachAs(step: ActionStep, stepPath: StepPath): ActionEditorValidationIssue[] {
+/** Shared with while, which labels the field "Index name". */
+export function validateForEachAs(
+  step: ActionStep,
+  stepPath: StepPath,
+  label = "Item name",
+): ActionEditorValidationIssue[] {
   if (step.as === undefined) {
     return [];
   }
@@ -23,13 +28,13 @@ function validateForEachAs(step: ActionStep, stepPath: StepPath): ActionEditorVa
       {
         stepPath,
         fieldKey: "as",
-        message: "Item name must use only letters, digits and _, and cannot start with a digit.",
+        message: `${label} must use only letters, digits and _, and cannot start with a digit.`,
       },
     ];
   }
 
   if (RESERVED_CONTEXT_NAMES.has(step.as)) {
-    return [{ stepPath, fieldKey: "as", message: `Item name cannot be "${step.as}" (reserved).` }];
+    return [{ stepPath, fieldKey: "as", message: `${label} cannot be "${step.as}" (reserved).` }];
   }
 
   return [];
