@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import path from "node:path";
 import type {
   RunCustomActionInput,
   RunCustomActionResult,
@@ -8,7 +7,8 @@ import type {
 } from "../../shared/types";
 import { readConfig } from "./configService";
 import { isRunActive, registerRun, unregisterRun, wasStopRequested } from "./customActionRuns";
-import { getRepoPaths, resolvePredefinedCommandBatPath } from "./repoPaths";
+import { resolveActionRunnerLauncher } from "./actionRunnerLauncher";
+import { getRepoPaths } from "./repoPaths";
 import { createRunOutputBatcher } from "./runOutputBatcher";
 
 /** How long a stopped run waits for its output pipes to close after its process exited. */
@@ -17,6 +17,8 @@ export const STOP_SETTLE_GRACE_MS = 2000;
 export interface RunCustomActionOptions {
   /** Receives the runner's output in batches while it runs. */
   onOutput?: (chunks: RunOutputChunk[]) => void;
+  /** Tests only: the platform to launch for (default process.platform). */
+  platform?: NodeJS.Platform;
 }
 
 function buildCliArgs(input: RunCustomActionInput): string[] {
@@ -61,15 +63,14 @@ export async function runCustomAction(
   }
 
   const { userDataRoot } = getRepoPaths();
-  const actionRunnerBatPath = resolvePredefinedCommandBatPath("action-runner");
-  const actionRunnerWorkingDirectory = path.dirname(actionRunnerBatPath);
+  const launcher = resolveActionRunnerLauncher(options.platform);
   const args = buildCliArgs({ ...input, actionName });
   const onOutput = options.onOutput ?? (() => undefined);
 
   return new Promise<RunCustomActionResult>((resolve, reject) => {
-    const childProcess = spawn(actionRunnerBatPath, args, {
-      cwd: actionRunnerWorkingDirectory,
-      shell: true,
+    const childProcess = spawn(launcher.command, args, {
+      cwd: launcher.cwd,
+      ...launcher.spawnOptions,
       windowsHide: true,
       env: {
         ...process.env,

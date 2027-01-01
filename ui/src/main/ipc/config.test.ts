@@ -28,7 +28,7 @@ describe("config IPC", () => {
     handlers.clear();
     vi.clearAllMocks();
     const { registerConfigIpcHandlers } = await import("./config");
-    registerConfigIpcHandlers();
+    registerConfigIpcHandlers("win32");
   });
 
   it("reads config", () => {
@@ -53,6 +53,19 @@ describe("config IPC", () => {
     });
 
     expect(() => handlers.get(IPC_CHANNELS.configWrite)?.({}, {})).toThrow("invalid action");
+    expect(scheduleMock).not.toHaveBeenCalled();
+  });
+
+  it("writes without a profile sync on Linux", async () => {
+    writeConfigMock.mockReset();
+    handlers.clear();
+    const { registerConfigIpcHandlers } = await import("./config");
+    registerConfigIpcHandlers("linux");
+    const config = { ui: {} };
+
+    handlers.get(IPC_CHANNELS.configWrite)?.({}, config);
+
+    expect(writeConfigMock).toHaveBeenCalledWith(config);
     expect(scheduleMock).not.toHaveBeenCalled();
   });
 });

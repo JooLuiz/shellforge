@@ -1,4 +1,5 @@
 import type { CustomActionUiConfig } from "../../../../shared/types";
+import { isWindowsRenderer } from "../../../hooks/appPlatform";
 import type { RowMetadataPatch } from "../types";
 import { ActionGroupField } from "./ActionGroupField";
 import { FavoriteToggle } from "./FavoriteToggle";
@@ -39,6 +40,8 @@ export function CustomActionRow({
   const normalizedPrimaryAlias = normalizeAliasValue(primaryAlias, actionName);
   const aliasDraftValue = aliasDraftCandidate ?? primaryAlias;
   const isCanonicalAlias = aliasDraftValue.trim() === actionName;
+  // The CLI toggle and alias belong to the Windows-only CLI integration; saved values stay as they are.
+  const showCliControls = isWindowsRenderer();
   return (
     <article className="list-row">
       <div className="list-row-main custom-row-main">
@@ -75,22 +78,24 @@ export function CustomActionRow({
           </div>
         </div>
         <div className="row-right custom-row-right">
-          <div className="row-right-top custom-row-right-top">
-            <span className="label-caption">Available on CLI</span>
-            <label className="toggle" aria-label={`Toggle CLI availability for ${actionName}`}>
-              <input
-                type="checkbox"
-                checked={customActionUi?.availableOnCLI ?? false}
-                disabled={isRowPending}
-                onChange={(event) =>
-                  void saveRowMetadata(actionName, {
-                    availableOnCLI: event.target.checked,
-                  })
-                }
-              />
-              <span className="slider" />
-            </label>
-          </div>
+          {showCliControls ? (
+            <div className="row-right-top custom-row-right-top">
+              <span className="label-caption">Available on CLI</span>
+              <label className="toggle" aria-label={`Toggle CLI availability for ${actionName}`}>
+                <input
+                  type="checkbox"
+                  checked={customActionUi?.availableOnCLI ?? false}
+                  disabled={isRowPending}
+                  onChange={(event) =>
+                    void saveRowMetadata(actionName, {
+                      availableOnCLI: event.target.checked,
+                    })
+                  }
+                />
+                <span className="slider" />
+              </label>
+            </div>
+          ) : null}
           <div className="row-right-bottom custom-row-right-bottom">
             <button
               type="button"
@@ -100,46 +105,48 @@ export function CustomActionRow({
             >
               Run Now
             </button>
-            <label className="field-block inline-alias-field">
-              <span className="label-caption">Command alias</span>
-              <input
-                className={isCanonicalAlias ? "alias-input is-placeholder" : "alias-input"}
-                disabled={isRowPending}
-                value={isCanonicalAlias ? "" : aliasDraftValue}
-                placeholder={actionName}
-                onChange={(event) => setAliasDraftForAction(actionName, event.target.value)}
-                onBlur={(event) => {
-                  void (async () => {
-                    const normalizedAliasDraft = normalizeAliasValue(
-                      event.currentTarget.value,
-                      actionName,
-                    );
-                    if (normalizedAliasDraft === normalizedPrimaryAlias) {
-                      setAliasDraftForAction(actionName, normalizedPrimaryAlias);
+            {showCliControls ? (
+              <label className="field-block inline-alias-field">
+                <span className="label-caption">Command alias</span>
+                <input
+                  className={isCanonicalAlias ? "alias-input is-placeholder" : "alias-input"}
+                  disabled={isRowPending}
+                  value={isCanonicalAlias ? "" : aliasDraftValue}
+                  placeholder={actionName}
+                  onChange={(event) => setAliasDraftForAction(actionName, event.target.value)}
+                  onBlur={(event) => {
+                    void (async () => {
+                      const normalizedAliasDraft = normalizeAliasValue(
+                        event.currentTarget.value,
+                        actionName,
+                      );
+                      if (normalizedAliasDraft === normalizedPrimaryAlias) {
+                        setAliasDraftForAction(actionName, normalizedPrimaryAlias);
+                        return;
+                      }
+
+                      const didSaveAlias = await saveRowMetadata(actionName, {
+                        primaryAlias: normalizedAliasDraft,
+                      });
+                      if (didSaveAlias) {
+                        setAliasDraftForAction(actionName, normalizedAliasDraft);
+                      }
+                    })();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.currentTarget.blur();
                       return;
                     }
 
-                    const didSaveAlias = await saveRowMetadata(actionName, {
-                      primaryAlias: normalizedAliasDraft,
-                    });
-                    if (didSaveAlias) {
-                      setAliasDraftForAction(actionName, normalizedAliasDraft);
+                    if (event.key === "Escape") {
+                      setAliasDraftForAction(actionName, normalizedPrimaryAlias);
+                      event.currentTarget.blur();
                     }
-                  })();
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.currentTarget.blur();
-                    return;
-                  }
-
-                  if (event.key === "Escape") {
-                    setAliasDraftForAction(actionName, normalizedPrimaryAlias);
-                    event.currentTarget.blur();
-                  }
-                }}
-              />
-            </label>
+                  }}
+                />
+              </label>
+            ) : null}
             <ActionGroupField
               actionName={actionName}
               savedGroup={customActionUi?.group ?? ""}

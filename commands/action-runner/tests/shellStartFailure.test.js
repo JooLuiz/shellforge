@@ -6,6 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { handleShell } = require("../handlers/shellHandler");
 const { registerSecret, clearSecrets } = require("../secretRegistry");
+const { WINDOWS_ONLY } = require("./platformSkip");
 
 const noopLogInfo = () => {};
 const missingCwd = path.join(os.tmpdir(), "shellforge-missing-cwd-test", "nope");
@@ -51,7 +52,7 @@ test("shell marks a missing shell program (no shellArgs) as not retryable", asyn
   assert.equal(failure.retryable, false);
 });
 
-test("shell with shellArgs does not detect a missing shell program as ENOENT (fails as a normal exit code)", async () => {
+test("shell with shellArgs does not detect a missing shell program as ENOENT (fails as a normal exit code)", { skip: WINDOWS_ONLY }, async () => {
   const failure = await captureFailure({
     command: "echo hi",
     shell: "shellforge-missing-shell.exe",
@@ -63,7 +64,7 @@ test("shell with shellArgs does not detect a missing shell program as ENOENT (fa
   assert.notEqual(failure.retryable, false);
 });
 
-test("shell reports an empty env name as invalid input and marks it not retryable", async () => {
+test("shell reports an empty env name as invalid input and marks it not retryable", { skip: WINDOWS_ONLY }, async () => {
   const failure = await captureFailure({ command: "echo hi", shell: "cmd.exe", env: { "": "x" } });
 
   assert.match(failure.message, /Shell command failed: invalid shell input: spawn EINVAL/);
@@ -129,7 +130,7 @@ test("shell masks secrets in the ignored failure log line", async () => {
   assert.doesNotMatch(ignoredLine, new RegExp(secretFolder));
 });
 
-test("shell does not log an ignored plain exit code as a failure", async () => {
+test("shell does not log an ignored plain exit code as a failure", { skip: WINDOWS_ONLY }, async () => {
   const logs = [];
 
   await handleShell(

@@ -1,8 +1,11 @@
+import { isWindowsPlatform } from "../../../../shared/platform";
 import type { ActionStep } from "../../../../shared/types";
+import { getRendererPlatform } from "../../../hooks/appPlatform";
 
 // Mirrors commands/action-runner/wsl/wslPaths.js and wsl/wslPathSafety.js (static rules only; the
-// runner also checks the real location inside WSL). The editor runs on Windows: "\\wsl.localhost\..."
-// paths are always WSL paths, "/..." paths only when the step opts in ("wsl": true or a "wslDistro").
+// runner also checks the real location inside WSL). On Windows "\\wsl.localhost\..." paths are
+// always WSL paths, "/..." paths only when the step opts in ("wsl": true or a "wslDistro").
+// On Linux every path is native (kind "windows" then means "native") and WSL is never used.
 
 const WSL_UNC_PATH = /^[\\/]{2}(wsl\.localhost|wsl\$)[\\/]+([^\\/]+)(?:[\\/]+(.*))?$/i;
 const POSIX_ABSOLUTE_PATH = /^\/(?![\\/])/;
@@ -53,7 +56,15 @@ export function stepUsesWsl(step: ActionStep): boolean {
  * Windows path, or WSL path with the distro a "\\wsl.localhost\<distro>\..." path names.
  * `useWsl` (the step opted in) makes "/..." a WSL path and "/mnt/c/x" the Windows path "C:\x".
  */
-export function classifyEditorPath(rawPath: string, useWsl = false): EditorPathKind {
+export function classifyEditorPath(
+  rawPath: string,
+  useWsl = false,
+  platform: string = getRendererPlatform(),
+): EditorPathKind {
+  if (!isWindowsPlatform(platform)) {
+    return { kind: "windows", path: rawPath };
+  }
+
   const uncMatch = WSL_UNC_PATH.exec(rawPath);
   if (uncMatch) {
     return { kind: "wsl", posixPath: normalizePosixPath(uncMatch[3] ?? ""), distro: uncMatch[2] };
@@ -112,7 +123,10 @@ export function findWslDistroIssue(value: unknown): string | null {
 }
 
 /** True when the WSL distro and timeout fields are worth showing: the step opted in, or a path is a UNC WSL path. */
-export function mayUseWslPath(step: ActionStep): boolean {
+export function mayUseWslPath(step: ActionStep, platform: string = getRendererPlatform()): boolean {
+  if (!isWindowsPlatform(platform)) {
+    return false;
+  }
   if (stepUsesWsl(step) || step.wslDistro !== undefined) {
     return true;
   }

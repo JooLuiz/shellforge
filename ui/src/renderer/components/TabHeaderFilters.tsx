@@ -1,3 +1,4 @@
+import { isWindowsRenderer } from "../hooks/appPlatform";
 import type { TabId } from "../hooks/useTabDefinitions";
 import { CustomActionFilters } from "../tabs/custom-actions/components/CustomActionFilters";
 import type { CustomActionCliFilter } from "../tabs/custom-actions/utils/customActionCliFilter";
@@ -30,7 +31,8 @@ export function TabHeaderFilters({
     );
   }
 
-  if (activeTab === "custom") {
+  // The CLI filter chips belong to the Windows-only CLI integration.
+  if (activeTab === "custom" && isWindowsRenderer()) {
     return (
       <div className="tab-header-filters">
         <CustomActionFilters

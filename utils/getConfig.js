@@ -6,8 +6,9 @@
  */
 
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
-const { getPackagedUserDataRoot } = require("./shellforgePaths");
+const { getPackagedUserDataRoot, resolveAppDataPath } = require("./shellforgePaths");
 
 function getRuntimeRoot() {
   return path.resolve(__dirname, "..");
@@ -43,7 +44,11 @@ function resolveUserDataRoot() {
   return resolveUserDataRootFromInputs({
     envUserDataRoot: process.env.SHELLFORGE_USER_DATA,
     runtimeRoot: getRuntimeRoot(),
-    appDataPath: process.env.APPDATA,
+    appDataPath: resolveAppDataPath({
+      platform: process.platform,
+      env: process.env,
+      homeDir: os.homedir(),
+    }),
   });
 }
 

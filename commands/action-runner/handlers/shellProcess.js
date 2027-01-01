@@ -11,7 +11,7 @@
  * Role: Runs a shell step's command with child_process.spawn and gives the same results as
  * child_process.exec did (same command line, UTF-8 decoding, maxBuffer per stream with the
  * output cut at the limit, timeout kill, error fields), plus optional per-line callbacks.
- * Not in this file: Building the command and options (shellHandler.js), failure messages
+ * Not in this file: Building the command and options (shellInvocation.js), failure messages
  * (shellFailure.js) and splitting lines (shellLineSplitter.js).
  * Key dependencies: Node.js child_process.spawn.
  * See also: action-runner/tests/shellProcessParity.test.js (pins the exec behavior)
@@ -154,21 +154,27 @@ function collectUnprinted(stdout, stderr) {
 
 /**
  * Runs `command` with exec-style options ({ cwd, env, shell, timeout, maxBuffer, windowsHide }).
- * Resolves to { stdout, stderr, exitCode: 0 }; rejects with { error, stdout, stderr, elapsedMs,
+ * With `options.args` (an array) `command` is the program, spawned directly without a shell, so
+ * each argument is one argv element; exactly one of `shell` / `args` is set. Resolves to { stdout, stderr, exitCode: 0 }; rejects with { error, stdout, stderr, elapsedMs,
  * invalidInput?, unprinted? }. `onStdoutLine` / `onStderrLine` (optional) get each line while it
  * runs; `unprinted` ({ stdout, stderr }) holds the unfinished lines they didn't get when it was stopped.
  */
 function runShellProcess(command, options, { onStdoutLine, onStderrLine } = {}) {
   const startedAt = Date.now();
-  const { timeout = 0, maxBuffer, shell, ...otherOptions } = options;
+  const { timeout = 0, maxBuffer, shell, args, ...otherOptions } = options;
+  const isDirectSpawn = Array.isArray(args);
   // Like exec: a shell that isn't a string (false, a number, unset) means the system shell.
-  const spawnOptions = { ...otherOptions, shell: typeof shell === "string" ? shell : true };
+  const spawnOptions = isDirectSpawn
+    ? { ...otherOptions, shell: false }
+    : { ...otherOptions, shell: typeof shell === "string" ? shell : true };
 
   return new Promise((resolve, reject) => {
     let child;
     try {
       validateLimits({ timeout, maxBuffer });
-      child = spawnProcess(command, spawnOptions);
+      child = isDirectSpawn
+        ? spawnProcess(command, args, spawnOptions)
+        : spawnProcess(command, spawnOptions);
     } catch (error) {
       // Bad limits, an empty env name (EINVAL) or a NUL byte fail before the process starts.
       reject({ error, stdout: "", stderr: "", elapsedMs: Date.now() - startedAt, invalidInput: true });

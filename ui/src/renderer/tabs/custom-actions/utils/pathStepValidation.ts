@@ -1,7 +1,14 @@
+import { isWindowsPlatform } from "../../../../shared/platform";
 import type { ActionStep, ProtectedDeletePaths, StepPath } from "../../../../shared/types";
+import { getRendererPlatform } from "../../../hooks/appPlatform";
 import type { ActionEditorValidationIssue } from "./actionEditorValidation";
 import { findProtectedDeletePathIssue, toAdminShareDriveForm } from "./protectedDeletePath";
-import { classifyEditorPath, findWslDeletePathIssue, stepUsesWsl } from "./wslPathRules";
+import {
+  classifyEditorPath,
+  findWslDeletePathIssue,
+  normalizePosixPath,
+  stepUsesWsl,
+} from "./wslPathRules";
 
 // Mirrors commands/action-runner/pathStepValidators.js and listPathsValidator.js. The deletePath
 // home-folder and system-folder list comes from the main process (useProtectedDeletePaths).
@@ -98,15 +105,47 @@ function validateCopyPath(step: ActionStep, addIssue: IssueAdder): void {
   }
 }
 
+function reportProtectedDeletePath(
+  rawPath: string,
+  addIssue: IssueAdder,
+  protectedPaths: ProtectedDeletePaths | null | undefined,
+): void {
+  const protectedIssue = findProtectedDeletePathIssue(rawPath, protectedPaths);
+  if (protectedIssue) {
+    addIssue("path", protectedIssue);
+  }
+}
+
+// Off Windows: an absolute POSIX path, not "/" itself, and not a protected folder.
+function validatePosixDeletePath(
+  rawPath: string,
+  addIssue: IssueAdder,
+  protectedPaths: ProtectedDeletePaths | null | undefined,
+): void {
+  if (!rawPath.startsWith("/")) {
+    addIssue("path", "Path must be absolute (e.g. /home/me/folder).");
+  } else if (normalizePosixPath(rawPath) === "/") {
+    addIssue("path", "Deleting the root folder is not allowed.");
+  } else {
+    reportProtectedDeletePath(rawPath, addIssue, protectedPaths);
+  }
+}
+
 function validateDeletePath(
   step: ActionStep,
   addIssue: IssueAdder,
   protectedPaths: ProtectedDeletePaths | null | undefined,
+  platform: string = getRendererPlatform(),
 ): void {
   requireFields(step, [["path", "Path"]], addIssue);
 
   const targetPath = step.path;
   if (isBlank(targetPath) || isTemplateText(targetPath)) {
+    return;
+  }
+
+  if (!isWindowsPlatform(platform)) {
+    validatePosixDeletePath(String(targetPath), addIssue, protectedPaths);
     return;
   }
 
@@ -127,10 +166,7 @@ function validateDeletePath(
   } else if (WINDOWS_ROOT_PATH.test(rawPath) || WINDOWS_ROOT_PATH.test(toAdminShareDriveForm(rawPath))) {
     addIssue("path", "Deleting a drive or share root is not allowed.");
   } else {
-    const protectedIssue = findProtectedDeletePathIssue(rawPath, protectedPaths);
-    if (protectedIssue) {
-      addIssue("path", protectedIssue);
-    }
+    reportProtectedDeletePath(rawPath, addIssue, protectedPaths);
   }
 }
 

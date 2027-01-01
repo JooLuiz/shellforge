@@ -198,6 +198,8 @@ export interface ProtectedDeletePaths {
 }
 
 export interface AppApi {
+  /** process.platform of the app (e.g. "win32", "linux"). */
+  platform: string;
   config: {
     read: () => Promise<AppConfig>;
     write: (config: AppConfig) => Promise<void>;
