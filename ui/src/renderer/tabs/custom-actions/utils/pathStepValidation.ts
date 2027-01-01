@@ -2,7 +2,11 @@ import { isWindowsPlatform } from "../../../../shared/platform";
 import type { ActionStep, ProtectedDeletePaths, StepPath } from "../../../../shared/types";
 import { getRendererPlatform } from "../../../hooks/appPlatform";
 import type { ActionEditorValidationIssue } from "./actionEditorValidation";
-import { findProtectedDeletePathIssue, toAdminShareDriveForm } from "./protectedDeletePath";
+import {
+  findProtectedDeletePathIssue,
+  toAdminShareDriveForm,
+  type ProtectedDeletePathOptions,
+} from "./protectedDeletePath";
 import {
   classifyEditorPath,
   findWslDeletePathIssue,
@@ -109,8 +113,9 @@ function reportProtectedDeletePath(
   rawPath: string,
   addIssue: IssueAdder,
   protectedPaths: ProtectedDeletePaths | null | undefined,
+  options?: ProtectedDeletePathOptions,
 ): void {
-  const protectedIssue = findProtectedDeletePathIssue(rawPath, protectedPaths);
+  const protectedIssue = findProtectedDeletePathIssue(rawPath, protectedPaths, options);
   if (protectedIssue) {
     addIssue("path", protectedIssue);
   }
@@ -127,7 +132,7 @@ function validatePosixDeletePath(
   } else if (normalizePosixPath(rawPath) === "/") {
     addIssue("path", "Deleting the root folder is not allowed.");
   } else {
-    reportProtectedDeletePath(rawPath, addIssue, protectedPaths);
+    reportProtectedDeletePath(normalizePosixPath(rawPath), addIssue, protectedPaths, { caseSensitive: true });
   }
 }
 

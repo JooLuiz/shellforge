@@ -69,6 +69,13 @@ describe("editor rules on Linux", () => {
     ]);
     expect(issues({ action: "deletePath", path: "/home/me/" }, PROTECTED_PATHS)[0]).toMatch(/home folder/);
   });
+
+  it("normalizes the deletePath before the protected check and compares it case-sensitively", () => {
+    const homeOnly: ProtectedDeletePaths = { homeFolders: ["/home/me"], systemFolders: [] };
+    expect(issues({ action: "deletePath", path: "/home//me" }, homeOnly)[0]).toMatch(/home folder/);
+    expect(issues({ action: "deletePath", path: "/home/me/x/.." }, homeOnly)[0]).toMatch(/home folder/);
+    expect(issues({ action: "deletePath", path: "/home/Me" }, homeOnly)).toEqual([]);
+  });
 });
 
 describe("editor rules on win32 stay the same", () => {

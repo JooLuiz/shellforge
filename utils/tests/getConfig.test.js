@@ -165,6 +165,7 @@ test(
 
 test(
   "resolveUserDataRoot wrapper uses AppData when runtime config is missing",
+  { skip: process.platform === "win32" ? false : "uses APPDATA, Windows only" },
   withSavedEnv(["SHELLFORGE_USER_DATA", "APPDATA"], async () => {
     delete process.env.SHELLFORGE_USER_DATA;
 

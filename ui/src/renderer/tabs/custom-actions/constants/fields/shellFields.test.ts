@@ -2,12 +2,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { integrationStepFields } from "./integrationFields";
 import { shellStepFields } from "./shellFields";
 
-function shellField() {
-  const definition = shellStepFields.find((candidate) => candidate.key === "shell");
+function shellStepField(key: string) {
+  const definition = shellStepFields.find((candidate) => candidate.key === key);
   if (!definition) {
-    throw new Error("shell field missing");
+    throw new Error(`${key} field missing`);
   }
   return definition;
+}
+
+function shellField() {
+  return shellStepField("shell");
 }
 
 describe("shellStepFields", () => {
@@ -31,5 +35,15 @@ describe("shellStepFields", () => {
 
     vi.stubGlobal("window", { api: { platform: "win32" } });
     expect(shellField().placeholder).toBe("powershell.exe");
+  });
+
+  it("shows Forward env to WSL on Windows only", () => {
+    const step = { action: "shell", command: "env", env: { A: "1" }, forwardEnvToWsl: true };
+
+    vi.stubGlobal("window", { api: { platform: "linux" } });
+    expect(shellStepField("forwardEnvToWsl").visibleWhen?.(step)).toBe(false);
+
+    vi.stubGlobal("window", { api: { platform: "win32" } });
+    expect(shellStepField("forwardEnvToWsl").visibleWhen?.(step)).toBe(true);
   });
 });

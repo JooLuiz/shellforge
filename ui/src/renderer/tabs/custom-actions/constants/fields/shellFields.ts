@@ -1,6 +1,6 @@
 import { getDefaultShell } from "../../../../../shared/platform";
 import type { ActionStep } from "../../../../../shared/types";
-import { getRendererPlatform } from "../../../../hooks/appPlatform";
+import { getRendererPlatform, isWindowsRenderer } from "../../../../hooks/appPlatform";
 import type { StepFieldDefinition } from "../../types";
 
 // Mirrors commands/action-runner/handlers/shellInvocation.js (default shell, shellArgs and -c).
@@ -63,6 +63,8 @@ export const shellStepFields: StepFieldDefinition[] = [
     label: "Forward env to WSL",
     type: "boolean",
     hint: "Also forward the env keys above to WSL commands (adds them to WSLENV); requires Environment variables",
+    // WSLENV only matters on Windows; a saved value is kept because hidden fields are not removed.
+    visibleWhen: () => isWindowsRenderer(),
   },
   {
     key: "storeAs",
