@@ -5,7 +5,7 @@ Thanks for helping out. For what ShellForge does and how to use it, see the [REA
 ## Prerequisites
 
 - Node.js 22 (the version CI uses) and npm.
-- Windows for the app, the action-runner tests and the UI tests (CI runs them on `windows-latest`). The lint, WSL-script and page checks also run on Linux.
+- Windows for the app and the UI tests (CI runs them on `windows-latest`). The action-runner tests run on both Windows and Ubuntu; the lint, WSL-script and page checks run on Linux.
 
 ## Setup
 
@@ -55,7 +55,7 @@ npm run page:lint && npm run page:build
 | Job | Runner | Command |
 | --- | --- | --- |
 | `lint` | Ubuntu | `npm run lint` |
-| `test-action-runner` | Windows | `npm run test:coverage` |
+| `test-action-runner` | Windows, Ubuntu | `npm run test:coverage` |
 | `test-wsl-scripts` | Ubuntu | `node --test commands/action-runner/tests/wslPathSteps.integration.test.js commands/action-runner/tests/wslFileSteps.integration.test.js` |
 | `test-ui` | Windows | `npm run ui:test` |
 | `test-page` | Ubuntu | `npm run page:lint && npm run page:build` |

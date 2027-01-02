@@ -12,9 +12,11 @@ interface UseProfileSyncInput {
   unknownLoadErrorMessage: string;
   /** Fallback when a manual sync request fails without a message. */
   unknownSyncErrorMessage: string;
+  /** False: no listener and no IPC call (platforms without $PROFILE). Default true. */
+  enabled?: boolean;
 }
 
-interface UseProfileSyncResult {
+export interface UseProfileSyncResult {
   profileStatus: ProfileStatus | null;
   syncState: ProfileSyncState;
   /** True while a write is queued or running, or a manual sync request is in flight. */
@@ -32,6 +34,7 @@ function toMessage(error: unknown, fallback: string): string {
 export function useProfileSync({
   unknownLoadErrorMessage,
   unknownSyncErrorMessage,
+  enabled = true,
 }: UseProfileSyncInput): UseProfileSyncResult {
   const [profileStatus, setProfileStatus] = useState<ProfileStatus | null>(null);
   const [syncState, setSyncState] = useState<ProfileSyncState>(INITIAL_SYNC_STATE);
@@ -40,7 +43,7 @@ export function useProfileSync({
 
   useEffect(() => {
     const profileApi = window.api?.profile;
-    if (!profileApi) {
+    if (!enabled || !profileApi) {
       return;
     }
 
@@ -81,7 +84,7 @@ export function useProfileSync({
       isMounted = false;
       unsubscribe();
     };
-  }, [unknownLoadErrorMessage]);
+  }, [enabled, unknownLoadErrorMessage]);
 
   const syncNow = useCallback(async (): Promise<void> => {
     setSyncRequestError(null);

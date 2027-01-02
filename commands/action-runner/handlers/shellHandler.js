@@ -10,8 +10,8 @@
 /**
  * Role: Executes shell commands from action steps and exposes output to context; with
  *   liveOutput, prints each output line while the command runs.
- * Not in this file: Running the process (shellProcess.js), env building (shellEnv.js)
- *   and failure messages (shellFailure.js).
+ * Not in this file: Running the process (shellProcess.js), env building (shellEnv.js),
+ *   building the shell invocation (shellInvocation.js) and failure messages (shellFailure.js).
  * Key dependencies: shellProcess.runShellProcess and runtime context storage.
  * See also: action-runner/runSteps.js, README.md
  */
@@ -20,8 +20,8 @@ const { registerSecret, registerSecretValue } = require("../secretRegistry");
 const { parseOutput } = require("../parseOutput");
 const { runShellProcess } = require("./shellProcess");
 const { hasStepEnv, buildProcessEnv } = require("./shellEnv");
+const { buildExecOptions } = require("./shellInvocation");
 const {
-  DEFAULT_MAX_BUFFER,
   NOT_FOUND_ERROR_CODE,
   buildFailureMessage,
   buildFailureReason,
@@ -78,37 +78,6 @@ function isNotRetryable(executionError, step) {
     executionError.error?.code === NOT_FOUND_ERROR_CODE &&
     !isMissingWorkingDirectory(executionError.error, step)
   );
-}
-
-function buildExecOptions(step, resolvedCommand) {
-  const shellExecutable = step.shell ?? "powershell.exe";
-  const shellArgs = step.shellArgs ?? [];
-  const baseOptions = {
-    cwd: step.cwd,
-    timeout: step.timeout ?? 0,
-    maxBuffer: step.maxBuffer ?? DEFAULT_MAX_BUFFER,
-    windowsHide: true,
-  };
-
-  const processEnv = buildProcessEnv(step);
-  if (processEnv) {
-    baseOptions.env = processEnv;
-  }
-
-  if (shellArgs.length === 0) {
-    return {
-      command: resolvedCommand,
-      options: { ...baseOptions, shell: shellExecutable },
-    };
-  }
-
-  const encodedCommand = Buffer.from(resolvedCommand, "utf16le").toString("base64");
-  const fullInvocation = [shellExecutable, ...shellArgs, "-EncodedCommand", encodedCommand].join(" ");
-
-  return {
-    command: fullInvocation,
-    options: { ...baseOptions, shell: true },
-  };
 }
 
 function registerSecretOutput(step, stdout) {

@@ -51,6 +51,20 @@ test("shellProcess passes the command and options to spawn without timeout or ma
   assert.deepStrictEqual(calls, [{ command: "echo hi", spawnOptions: { cwd: "C:\\x", shell: "cmd.exe", windowsHide: true } }]);
 });
 
+test("shellProcess spawns the program directly with options.args and no shell", async (t) => {
+  const child = createFakeChild();
+  const calls = [];
+  setShellSpawnForTests((...spawnArgs) => {
+    calls.push(spawnArgs);
+    return child;
+  });
+  t.after(() => setShellSpawnForTests(null));
+  const running = runShellProcess("/bin/zsh", { args: ["-c", "echo"], cwd: "/tmp", timeout: 0, maxBuffer: 10 });
+  child.emit("close", 0, null);
+  await running;
+  assert.deepStrictEqual(calls, [["/bin/zsh", ["-c", "echo"], { cwd: "/tmp", shell: false }]]);
+});
+
 test("shellProcess uses the system shell for a shell that isn't a string, like exec", async (t) => {
   for (const shell of [false, undefined, 0, true]) {
     const { child, calls } = useFakeChild(t);

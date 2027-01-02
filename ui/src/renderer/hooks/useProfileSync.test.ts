@@ -37,6 +37,17 @@ describe("useProfileSync", () => {
     } as unknown as typeof window.api;
   });
 
+  it("makes no profile IPC call and adds no listener when disabled", () => {
+    const { result, unmount } = renderHook(() => useProfileSync({ ...INPUT, enabled: false }));
+
+    expect(result.current.profileStatus).toBeNull();
+    expect(status).not.toHaveBeenCalled();
+    expect(syncState).not.toHaveBeenCalled();
+    expect(onSyncStateChanged).not.toHaveBeenCalled();
+    unmount();
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
   it("loads the initial status and state, then unsubscribes on unmount", async () => {
     const { result, unmount } = renderHook(() => useProfileSync(INPUT));
 

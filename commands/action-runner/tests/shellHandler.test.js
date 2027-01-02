@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { handleShell } = require("../handlers/shellHandler");
 const { registerSecret, redactSecrets, clearSecrets } = require("../secretRegistry");
+const { WINDOWS_ONLY } = require("./platformSkip");
 
 const noopLogInfo = () => {};
 
@@ -75,7 +76,7 @@ test("shell throws when command fails and ignoreExitCode is not set", async () =
   );
 });
 
-test("shell joins commands array and supports encoded shell args", async () => {
+test("shell joins commands array and supports encoded shell args", { skip: WINDOWS_ONLY }, async () => {
   const runtimeContext = {};
   const loggedMessages = [];
 
@@ -94,7 +95,7 @@ test("shell joins commands array and supports encoded shell args", async () => {
   assert.match(loggedMessages.join("\n"), /Running shell command/);
 });
 
-test("shell logs stdout and stderr on ignored failure", async () => {
+test("shell logs stdout and stderr on ignored failure", { skip: WINDOWS_ONLY }, async () => {
   const loggedMessages = [];
 
   await handleShell(
@@ -117,7 +118,7 @@ test("shell throws when neither command nor commands is provided at runtime", as
   );
 });
 
-test("shell passes step env variables to the process", async () => {
+test("shell passes step env variables to the process", { skip: WINDOWS_ONLY }, async () => {
   const runtimeContext = {};
 
   await handleShell(
@@ -134,7 +135,7 @@ test("shell passes step env variables to the process", async () => {
   assert.equal(runtimeContext.shellResult.stdout.trim(), "from-step-env");
 });
 
-test("shell passes step env variables when shellArgs use -EncodedCommand", async () => {
+test("shell passes step env variables when shellArgs use -EncodedCommand", { skip: WINDOWS_ONLY }, async () => {
   const runtimeContext = {};
 
   await handleShell(
@@ -167,7 +168,7 @@ test("shell logs env variable names but never their values", async () => {
   assert.doesNotMatch(allLogs, /value-not-logged/);
 });
 
-test("shell failure message hides the command line and registered secrets", async () => {
+test("shell failure message hides the command line and registered secrets", { skip: WINDOWS_ONLY }, async () => {
   registerSecret("super-secret-value");
 
   try {
@@ -198,7 +199,7 @@ test("shell failure message hides the command line and registered secrets", asyn
   }
 });
 
-test("shell log lines contain no registered secret once redacted", async () => {
+test("shell log lines contain no registered secret once redacted", { skip: WINDOWS_ONLY }, async () => {
   registerSecret("logged-secret-value");
   const redactedLogs = [];
 
@@ -217,7 +218,7 @@ test("shell log lines contain no registered secret once redacted", async () => {
   assert.ok(redactedLogs.every((message) => !message.includes("logged-secret-value")));
 });
 
-test("shell with secret: true masks its stdout in later logs", async () => {
+test("shell with secret: true masks its stdout in later logs", { skip: WINDOWS_ONLY }, async () => {
   const redactedLogs = [];
 
   try {

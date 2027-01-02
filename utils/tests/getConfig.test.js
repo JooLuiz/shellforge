@@ -10,7 +10,7 @@ const {
   resolveUserDataRoot,
   resolveUserDataRootFromInputs,
 } = require("../getConfig");
-const { getPackagedUserDataRoot } = require("../shellforgePaths");
+const { getPackagedUserDataRoot, resolveAppDataPath } = require("../shellforgePaths");
 
 const RUNTIME_ROOT = path.resolve(__dirname, "..", "..");
 const RUNTIME_CONFIG_PATH = path.join(RUNTIME_ROOT, "config", "config.json");
@@ -165,6 +165,7 @@ test(
 
 test(
   "resolveUserDataRoot wrapper uses AppData when runtime config is missing",
+  { skip: process.platform === "win32" ? false : "uses APPDATA, Windows only" },
   withSavedEnv(["SHELLFORGE_USER_DATA", "APPDATA"], async () => {
     delete process.env.SHELLFORGE_USER_DATA;
 
@@ -179,6 +180,59 @@ test(
       }
 
       assert.equal(resolveUserDataRoot(), packagedUserDataRoot);
+    })();
+  })
+);
+
+test("resolveAppDataPath uses APPDATA on Windows", () => {
+  const appData = createTempRoot("shellforge-win-appdata-");
+  const env = { APPDATA: appData, XDG_CONFIG_HOME: createTempRoot("shellforge-ignored-xdg-") };
+
+  assert.equal(resolveAppDataPath({ platform: "win32", env, homeDir: os.tmpdir() }), appData);
+});
+
+test("resolveAppDataPath uses XDG_CONFIG_HOME on Linux when it is set", () => {
+  const xdgConfigHome = createTempRoot("shellforge-xdg-");
+  const appDataPath = resolveAppDataPath({
+    platform: "linux",
+    env: { XDG_CONFIG_HOME: xdgConfigHome },
+    homeDir: createTempRoot("shellforge-home-"),
+  });
+
+  assert.equal(appDataPath, xdgConfigHome);
+  assert.equal(
+    getPackagedUserDataRoot(appDataPath),
+    path.join(xdgConfigHome, "ShellForge", "shellforge-data")
+  );
+});
+
+test("resolveAppDataPath falls back to ~/.config on Linux when XDG_CONFIG_HOME is unset or blank", () => {
+  const homeDir = createTempRoot("shellforge-home-");
+
+  for (const env of [{}, { XDG_CONFIG_HOME: "  " }, { XDG_CONFIG_HOME: "" }]) {
+    assert.equal(resolveAppDataPath({ platform: "linux", env, homeDir }), path.join(homeDir, ".config"));
+  }
+});
+
+test("resolveAppDataPath gives undefined on Linux without XDG_CONFIG_HOME or a home folder", () => {
+  assert.equal(resolveAppDataPath({ platform: "linux", env: {}, homeDir: "" }), undefined);
+});
+
+test(
+  "resolveUserDataRoot wrapper uses XDG_CONFIG_HOME on Linux when runtime config is missing",
+  { skip: process.platform === "win32" ? "uses XDG_CONFIG_HOME, Linux only" : false },
+  withSavedEnv(["SHELLFORGE_USER_DATA", "XDG_CONFIG_HOME"], async () => {
+    delete process.env.SHELLFORGE_USER_DATA;
+
+    const xdgConfigHome = createTempRoot("shellforge-wrapper-xdg-");
+    process.env.XDG_CONFIG_HOME = xdgConfigHome;
+
+    await withRuntimeConfigBackup(async () => {
+      if (fs.existsSync(RUNTIME_CONFIG_PATH)) {
+        fs.unlinkSync(RUNTIME_CONFIG_PATH);
+      }
+
+      assert.equal(resolveUserDataRoot(), path.join(xdgConfigHome, "ShellForge", "shellforge-data"));
     })();
   })
 );

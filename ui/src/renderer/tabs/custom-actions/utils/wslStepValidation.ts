@@ -1,4 +1,6 @@
+import { isWindowsPlatform } from "../../../../shared/platform";
 import type { ActionStep, StepPath } from "../../../../shared/types";
+import { getRendererPlatform } from "../../../hooks/appPlatform";
 import type { ActionEditorValidationIssue } from "./actionEditorValidation";
 import { WSL_PATH_FIELDS, classifyEditorPath, describeLocation, findWslOptionIssue, stepUsesWsl } from "./wslPathRules";
 
@@ -89,7 +91,17 @@ function findCopyLocationIssue(step: ActionStep): string | null {
   return `Copying between ${describeLocation(fromTarget)} and ${describeLocation(toTarget)} paths isn't supported.`;
 }
 
-export function validateWslStepFields(step: ActionStep, stepPath: StepPath): ActionEditorValidationIssue[] {
+// Off Windows the WSL fields are hidden and the runner ignores them (it still checks the option
+// types when the action is saved), so the editor has nothing to check.
+export function validateWslStepFields(
+  step: ActionStep,
+  stepPath: StepPath,
+  platform: string = getRendererPlatform(),
+): ActionEditorValidationIssue[] {
+  if (!isWindowsPlatform(platform)) {
+    return [];
+  }
+
   const issues: ActionEditorValidationIssue[] = [];
   const optionsIssue = findWslOptionsIssue(step);
   if (optionsIssue) {
