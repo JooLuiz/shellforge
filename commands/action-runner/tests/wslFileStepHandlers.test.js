@@ -15,6 +15,7 @@ const { evaluateConditionWithWsl } = require("../pathTypeCheck");
 const { WSL_EXIT_CODES } = require("../wsl/wslExitCodes");
 const { isNotRetryable } = require("../stepRetry");
 const { withFakeWsl, runHandler } = require("./wslFakeLauncher");
+const { WINDOWS_PATHS } = require("./platformSkip");
 
 test("readFile reads bytes from WSL and parses them", async () => {
   await withFakeWsl(() => ({ stdout: Buffer.from('\uFEFF{"a":1}', "utf8") }), async (fake) => {
@@ -72,7 +73,7 @@ test("writeFile wraps WSL file errors and passes other errors through", async ()
   });
 });
 
-test("saveTo resolves WSL targets and moves the download into WSL", async () => {
+test("saveTo resolves WSL targets and moves the download into WSL", { skip: WINDOWS_PATHS }, async () => {
   const unc = resolveSaveTarget({ saveToDir: "\\\\wsl.localhost\\Ubuntu\\dl", fileName: "r.txt" });
   assert.equal(unc.path, "\\\\wsl.localhost\\Ubuntu\\dl\\r.txt");
   assert.equal(unc.target.path, "/dl/r.txt");
@@ -152,7 +153,7 @@ test("fileExists and dirExists check WSL paths inside WSL and fail when WSL fail
   });
 });
 
-test("fileExists on a WSL path limits the check with a timeout", async (t) => {
+test("fileExists on a WSL path limits the check with a timeout", { skip: WINDOWS_PATHS }, async (t) => {
   const wslFileOps = require("../wsl/wslFileOps");
   const { WSL_PATH_CHECK_TIMEOUT_MS } = require("../pathTypeCheck");
   const seen = [];

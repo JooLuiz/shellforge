@@ -13,6 +13,7 @@ const { toTarPattern } = require("../wsl/wslCopyPath");
 const { WSL_EXIT_CODES } = require("../wsl/wslExitCodes");
 const { isNotRetryable } = require("../stepRetry");
 const { withFakeWsl, runHandler } = require("./wslFakeLauncher");
+const { WINDOWS_PATHS } = require("./platformSkip");
 
 const record = (...fields) => `${fields.join("\t")}\0`;
 
@@ -32,7 +33,7 @@ test("createDir sends the path and distro and reports created or existing folder
   });
 });
 
-test("createDir wraps WSL errors like Windows ones", async () => {
+test("createDir wraps WSL errors like Windows ones", { skip: WINDOWS_PATHS }, async () => {
   await withFakeWsl(() => ({ exitCode: WSL_EXIT_CODES.EEXIST, stderr: "File exists" }), async () => {
     await assert.rejects(
       runHandler(handleCreateDir, { wsl: true, path: "/srv/file" }),
@@ -195,7 +196,7 @@ test("deletePath on WSL paths: results, optional, guard and errors", async () =>
   });
 });
 
-test("deletePath translates /mnt/<drive> paths and applies the Windows guard", async () => {
+test("deletePath translates /mnt/<drive> paths and applies the Windows guard", { skip: WINDOWS_PATHS }, async () => {
   await withFakeWsl(() => ({}), async (fake) => {
     await assert.rejects(runHandler(handleDeletePath, { wsl: true, path: "/mnt/c" }), /drive or share root/);
     assert.equal(fake.calls.length, 0);
