@@ -69,6 +69,9 @@ describe("step helpers", () => {
     expect(createEmptyStep("fail")).toEqual({ action: "fail" });
     expect(createEmptyStep("log")).toEqual({ action: "log", message: "" });
     expect(createEmptyStep("unknown")).toEqual({ action: "unknown" });
+    expect(createEmptyStep("while")).toEqual({ action: "while", left: "", operator: "eq", right: "", steps: [] });
+    expect(createEmptyStep("break")).toEqual({ action: "break" });
+    expect(createEmptyStep("continue")).toEqual({ action: "continue" });
   });
 
   it("removes an emptied optional field only when removeWhenEmpty is set", () => {

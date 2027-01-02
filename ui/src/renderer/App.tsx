@@ -8,15 +8,15 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AppConfig } from "../shared/types";
 import { AppFooter } from "./components/AppFooter";
-import { ProfileHealthBanner } from "./components/ProfileHealthBanner";
-import { ProfileSyncFailureBanner } from "./components/ProfileSyncFailureBanner";
+import { ProfileSyncBanners } from "./components/ProfileSyncBanners";
 import { ProfileSyncIndicator } from "./components/ProfileSyncIndicator";
 import { TabHeaderFilters } from "./components/TabHeaderFilters";
 import { TabHeaderSearch } from "./components/TabHeaderSearch";
 import { useAppCommandBridge } from "./context/AppCommandBridge";
+import { getRendererPlatform, isWindowsRenderer } from "./hooks/appPlatform";
 import { useProfileSync } from "./hooks/useProfileSync";
 import { useScheduledTasksOverview } from "./hooks/useScheduledTasksOverview";
-import { type TabId, useTabDefinitions } from "./hooks/useTabDefinitions";
+import { getDefaultTabId, type TabId, useTabDefinitions } from "./hooks/useTabDefinitions";
 import { useTheme } from "./hooks/useTheme";
 import { useTranslation } from "./i18n";
 import { CustomActionsTab } from "./tabs/CustomActionsTab";
@@ -42,11 +42,14 @@ function getApiOrThrow() {
 export default function App(): JSX.Element {
   const { t } = useTranslation();
   const { requestCustomActionCreate, requestScheduledTaskCreate } = useAppCommandBridge();
-  const [activeTab, setActiveTab] = useState<TabId>("predefined");
+  // Predefined Commands, Scheduled Tasks and $PROFILE sync are Windows only.
+  const isWindows = isWindowsRenderer();
+  const [activeTab, setActiveTab] = useState<TabId>(() => getDefaultTabId(getRendererPlatform()));
   const [config, setConfig] = useState<AppConfig | null>(null);
   const profileSync = useProfileSync({
     unknownLoadErrorMessage: t.app.unknownLoadError,
     unknownSyncErrorMessage: t.app.regenerateProfileFailed,
+    enabled: isWindows,
   });
   const scheduledTasks = useScheduledTasksOverview({
     isActive: activeTab === "scheduled",
@@ -206,21 +209,9 @@ export default function App(): JSX.Element {
             <div className="error-banner">{t.app.failedToLoadConfig}</div>
           ) : null}
           {errorMessage ? <div className="error-banner">{errorMessage}</div> : null}
-          {profileSync.syncRequestError ? (
-            <div className="error-banner">{profileSync.syncRequestError}</div>
-          ) : null}
-
-          <ProfileSyncFailureBanner
-            syncState={profileSync.syncState}
-            isBusy={profileSync.isSyncBusy}
-            onRetry={profileSync.syncNow}
-          />
-
-          {profileSync.profileStatus ? (
-            <ProfileHealthBanner
-              profileStatus={profileSync.profileStatus}
-              isSyncing={profileSync.isSyncBusy}
-              onRegenerate={profileSync.syncNow}
+          {isWindows ? (
+            <ProfileSyncBanners
+              profileSync={profileSync}
               onOpenFolder={async () => {
                 const appApi = getApiOrThrow();
                 await appApi.profile.openFolder();
@@ -267,11 +258,13 @@ export default function App(): JSX.Element {
       </div>
       <div className="status-chip-stack">
         {isSaving ? <div className="saving-chip">{t.app.saving}</div> : null}
-        <ProfileSyncIndicator
-          syncState={profileSync.syncState}
-          isBusy={profileSync.isSyncBusy}
-          onSyncNow={profileSync.syncNow}
-        />
+        {isWindows ? (
+          <ProfileSyncIndicator
+            syncState={profileSync.syncState}
+            isBusy={profileSync.isSyncBusy}
+            onSyncNow={profileSync.syncNow}
+          />
+        ) : null}
       </div>
     </div>
   );

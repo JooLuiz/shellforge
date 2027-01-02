@@ -29,28 +29,35 @@ export function toAdminShareDriveForm(targetPath: string): string {
   return `${match[1].toUpperCase()}:\\${match[2] ?? ""}`;
 }
 
-function toComparable(folderPath: string): string {
-  return folderPath.trim().replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
+export interface ProtectedDeletePathOptions {
+  /** POSIX paths are case-sensitive; Windows paths (the default) are not. */
+  caseSensitive?: boolean;
 }
 
-function includesFolder(folders: string[], comparablePath: string): boolean {
-  return folders.some((folder) => toComparable(folder) === comparablePath);
+function toComparable(folderPath: string, caseSensitive: boolean): string {
+  const comparable = folderPath.trim().replace(/\//g, "\\").replace(/\\+$/, "");
+  return caseSensitive ? comparable : comparable.toLowerCase();
+}
+
+function includesFolder(folders: string[], comparablePath: string, caseSensitive: boolean): boolean {
+  return folders.some((folder) => toComparable(folder, caseSensitive) === comparablePath);
 }
 
 /** Why deletePath must not target `targetPath`, or null (also while the list is not loaded yet). */
 export function findProtectedDeletePathIssue(
   targetPath: string,
   protectedPaths: ProtectedDeletePaths | null | undefined,
+  { caseSensitive = false }: ProtectedDeletePathOptions = {},
 ): string | null {
   if (!protectedPaths) {
     return null;
   }
 
-  const comparablePath = toComparable(toAdminShareDriveForm(targetPath));
-  if (includesFolder(protectedPaths.homeFolders, comparablePath)) {
+  const comparablePath = toComparable(toAdminShareDriveForm(targetPath), caseSensitive);
+  if (includesFolder(protectedPaths.homeFolders, comparablePath, caseSensitive)) {
     return "Deleting your home folder or a folder that contains it is not allowed.";
   }
-  if (includesFolder(protectedPaths.systemFolders, comparablePath)) {
+  if (includesFolder(protectedPaths.systemFolders, comparablePath, caseSensitive)) {
     return "Deleting a system folder (Windows, Program Files, ProgramData) is not allowed.";
   }
   return null;

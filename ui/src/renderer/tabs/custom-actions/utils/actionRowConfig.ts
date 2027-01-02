@@ -1,4 +1,4 @@
-import type { AppConfig } from "../../../../shared/types";
+import type { AppConfig, CustomActionUiConfig } from "../../../../shared/types";
 import type { RowMetadataPatch } from "../types";
 
 function resolveNextPrimaryAlias(
@@ -13,7 +13,7 @@ function resolveNextPrimaryAlias(
 }
 
 /**
- * Applies a row edit (CLI availability, favorite, primary alias) to one action's
+ * Applies a row edit (CLI availability, favorite, primary alias, group) to one action's
  * UI entry. Returns null when the action has no UI entry (for example, it was deleted).
  */
 export function applyRowMetadataPatch(
@@ -34,18 +34,28 @@ export function applyRowMetadataPatch(
       ]
     : currentCustomActionUi.aliases;
 
+  const nextEntry: CustomActionUiConfig = {
+    ...currentCustomActionUi,
+    availableOnCLI: metadataPatch.availableOnCLI ?? currentCustomActionUi.availableOnCLI,
+    favorite: metadataPatch.favorite ?? currentCustomActionUi.favorite,
+    aliases: nextAliases,
+  };
+  if (metadataPatch.group !== undefined) {
+    const trimmedGroup = (metadataPatch.group ?? "").trim();
+    if (trimmedGroup) {
+      nextEntry.group = trimmedGroup;
+    } else {
+      delete nextEntry.group;
+    }
+  }
+
   return {
     ...config,
     ui: {
       ...config.ui,
       customActions: {
         ...config.ui.customActions,
-        [actionName]: {
-          ...currentCustomActionUi,
-          availableOnCLI: metadataPatch.availableOnCLI ?? currentCustomActionUi.availableOnCLI,
-          favorite: metadataPatch.favorite ?? currentCustomActionUi.favorite,
-          aliases: nextAliases,
-        },
+        [actionName]: nextEntry,
       },
     },
   };

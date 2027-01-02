@@ -73,11 +73,14 @@ describe("customActionsService", () => {
   });
 
   it("spawns action-runner from the bat directory while keeping user data env", async () => {
-    const runPromise = runCustomAction({
-      runId: "run-1",
-      actionName: "lancar-horas",
-      args: { message: "hello", empty: "  " },
-    });
+    const runPromise = runCustomAction(
+      {
+        runId: "run-1",
+        actionName: "lancar-horas",
+        args: { message: "hello", empty: "  " },
+      },
+      { platform: "win32" },
+    );
 
     childProcess.emit("close", 0);
 
@@ -94,9 +97,40 @@ describe("customActionsService", () => {
         }),
       }),
     );
+    expect(spawnMock.mock.calls[0][2]).not.toHaveProperty("detached");
     expect(childProcess.stdout.setEncoding).toHaveBeenCalledWith("utf8");
     expect(childProcess.stderr.setEncoding).toHaveBeenCalledWith("utf8");
     expect(isRunActive("run-1")).toBe(false);
+  });
+
+  it("spawns action-runner.sh directly and detached on Linux", async () => {
+    getRepoPathsMock.mockReturnValue({
+      userDataRoot: "/home/me/.config/ShellForge/shellforge-data",
+      runtimeRoot: "/opt/sf",
+      configPath: "/home/me/.config/ShellForge/shellforge-data/config/config.json",
+      scheduledTasksDir: "/home/me/.config/ShellForge/shellforge-data/scheduled-tasks",
+    });
+    const runPromise = runCustomAction(
+      { runId: "run-linux", actionName: "lancar-horas", args: { message: "hello" } },
+      { platform: "linux" },
+    );
+
+    childProcess.emit("close", 0);
+
+    await expect(runPromise).resolves.toEqual({ status: "success", exitCode: 0 });
+    expect(spawnMock).toHaveBeenCalledWith(
+      "/opt/sf/commands/action-runner/action-runner.sh",
+      ["--action=lancar-horas", "--arg.message=hello"],
+      expect.objectContaining({
+        cwd: "/opt/sf/commands/action-runner",
+        shell: false,
+        detached: true,
+        env: expect.objectContaining({
+          SHELLFORGE_USER_DATA: "/home/me/.config/ShellForge/shellforge-data",
+        }),
+      }),
+    );
+    expect(resolvePredefinedCommandBatPathMock).not.toHaveBeenCalled();
   });
 
   it("passes --verbose when asked", async () => {

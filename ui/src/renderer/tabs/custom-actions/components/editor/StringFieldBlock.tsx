@@ -58,7 +58,13 @@ export function StringFieldBlock({
       );
     }
 
-    return <input value={textValue} onChange={(event) => handleChange(event.target.value)} />;
+    return (
+      <input
+        value={textValue}
+        placeholder={fieldDefinition.placeholder}
+        onChange={(event) => handleChange(event.target.value)}
+      />
+    );
   };
 
   return (

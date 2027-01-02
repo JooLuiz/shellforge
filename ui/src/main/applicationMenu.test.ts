@@ -43,7 +43,7 @@ describe("applicationMenu", () => {
       onNewScheduledTask: vi.fn(),
       onSetLocale: vi.fn(),
     };
-    const menu = buildApplicationMenu("en", handlers) as {
+    const menu = buildApplicationMenu("en", handlers, "win32") as {
       template: Array<{
         submenu?: Array<{ click?: () => void }>;
       }>;
@@ -67,5 +67,23 @@ describe("applicationMenu", () => {
     expect(webContents.send).toHaveBeenCalledWith(IPC_CHANNELS.localeChanged, "pt-BR");
     expect(webContents.send).toHaveBeenCalledWith(IPC_CHANNELS.appNewCustomAction);
     expect(setApplicationMenuMock).toHaveBeenCalled();
+  });
+
+  it("leaves out the scheduled task item on Linux", () => {
+    const handlers = {
+      onNewCustomAction: vi.fn(),
+      onNewScheduledTask: vi.fn(),
+      onSetLocale: vi.fn(),
+    };
+    const labelsFor = (platform: NodeJS.Platform): Array<string | undefined> => {
+      const menu = buildApplicationMenu("en", handlers, platform) as unknown as {
+        template: Array<{ submenu?: Array<{ label?: string }> }>;
+      };
+      return menu.template[0]?.submenu?.map((item) => item.label) ?? [];
+    };
+
+    expect(labelsFor("linux")).toContain("New Custom Action");
+    expect(labelsFor("linux")).not.toContain("New Scheduled Task");
+    expect(labelsFor("win32")).toContain("New Scheduled Task");
   });
 });

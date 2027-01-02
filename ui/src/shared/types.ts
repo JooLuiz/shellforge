@@ -14,6 +14,8 @@ export interface CustomActionUiConfig {
   /** Favorite actions are listed first in the Custom Actions tab. */
   favorite: boolean;
   aliases: string[];
+  /** Free-text group in the Custom Actions tab; absent = ungrouped. */
+  group?: string;
 }
 
 export interface UiConfig {
@@ -196,6 +198,8 @@ export interface ProtectedDeletePaths {
 }
 
 export interface AppApi {
+  /** process.platform of the app (e.g. "win32", "linux"). */
+  platform: string;
   config: {
     read: () => Promise<AppConfig>;
     write: (config: AppConfig) => Promise<void>;

@@ -179,4 +179,5 @@ function validateIfElseStep(step, actionName, stepIndex, validateNestedStep) {
 
 module.exports = {
   validateIfElseStep,
+  validateCondition,
 };

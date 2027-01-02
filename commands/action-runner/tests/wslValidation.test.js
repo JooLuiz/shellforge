@@ -9,6 +9,7 @@ const { normalizeSteps } = require("../normalizeSteps");
 const { findStepWslOptionsIssue } = require("../wslStepOptionsValidator");
 const { findDeletePathIssue } = require("../pathStepValidators");
 const { setWslPlatformForTests } = require("../wsl/wslPaths");
+const { WINDOWS_PATHS } = require("./platformSkip");
 
 function validate(step) {
   return normalizeSteps({ steps: [step] }, "wsl-action");
@@ -91,7 +92,7 @@ test("timeout on the path and file steps must be a positive whole number", (t) =
   assert.equal(findStepWslOptionsIssue({ action: "apiRequest", url: "https://x.test", timeout: 0 }), null);
 });
 
-test("deletePath load-time rules for WSL and /mnt paths", (t) => {
+test("deletePath load-time rules for WSL and /mnt paths", { skip: WINDOWS_PATHS }, (t) => {
   onWindows(t);
   const optIn = { wsl: true };
   assert.equal(findDeletePathIssue("/home/me/.cache/npm", optIn), null);

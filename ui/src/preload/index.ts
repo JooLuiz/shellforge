@@ -40,6 +40,7 @@ function subscribeIpcEvent<T>(
 }
 
 const api: AppApi = {
+  platform: process.platform,
   config: {
     read: async () => ipcRenderer.invoke(IPC_CHANNELS.configRead),
     write: async (config: AppConfig) => ipcRenderer.invoke(IPC_CHANNELS.configWrite, config),

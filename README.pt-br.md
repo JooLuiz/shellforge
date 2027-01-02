@@ -166,6 +166,9 @@ Valores suportados em `action` de cada passo:
 | `closeBrowser`    | —                                                               | —                                                                                                                         |
 | `forEachElement`  | `selector`, `steps`                                             | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                      |
 | `forEach`         | `steps` e exatamente um entre `list` ou `count`                 | `as`, `continueOnError`, `storeFailuresAs`                                                                                |
+| `while`           | `steps`, e `left` + `operator` ou `condition`                   | `right`, `flags` (como no `ifElse`), `maxIterations` (padrão 1000), `as`                                                  |
+| `break`           | —                                                               | —                                                                                                                         |
+| `continue`        | —                                                               | —                                                                                                                         |
 | `apiRequest`      | `url`                                                           | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName`, `wsl`, `wslDistro` |
 | `setVariable`     | `source`, `storeAs`                                             | `secret`                                                                                                                  |
 | `shell`           | `command` ou `commands`                                         | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret`, `liveOutput` |
@@ -545,6 +548,32 @@ Exemplo:
 }
 ```
 
+**`while`** repete seus `steps` enquanto uma condição for verdadeira. Usa os mesmos campos de condição e operadores do `ifElse` (`left`/`operator`/`right`/`flags`, ou `condition` com `and`/`or`/`not`). A condição é checada antes de cada iteração, então os passos dentro do loop podem mudar o resultado, e uma condição falsa no início não roda nenhuma iteração. Durante o loop `{{context.index}}` guarda a iteração a partir de 0 (ou `{{context.<as>Index}}` quando `as` é definido); ele é definido antes de cada checagem, então a condição pode lê-lo, e o valor anterior é restaurado quando o loop termina. `maxIterations` (inteiro positivo, padrão 1000) limita o loop: se a condição ainda for verdadeira depois desse número de iterações, o passo falha com `while: maxIterations (N) reached`. Não há pausa entre iterações, então adicione um passo `wait` ao fazer polling.
+
+**`break`** sai do `while` ou `forEach` mais interno, e a execução continua depois desse loop. **`continue`** encerra a iteração atual; em um `while` a condição é checada de novo e a iteração pulada ainda conta para o `maxIterations`. Os dois não têm campos e precisam estar dentro de um `while` ou `forEach` da mesma ação (também dentro de `ifElse` ou `tryCatch` dentro do loop, mas não dentro de `forEachElement`); caso contrário a config é rejeitada. Em loops aninhados eles afetam só o loop mais interno. Em um `tryCatch` eles pulam o `catch`, não definem `errorMessage` e ainda rodam o `finally`. Nunca são repetidos por `retry` nem contados como falha pelo `continueOnError` do `forEach`. Um `break`/`continue` que escapa de uma ação filha do `invokeAction` vira um erro normal na ação pai.
+
+```json
+{
+  "action": "while",
+  "left": "{{context.status}}",
+  "operator": "neq",
+  "right": "done",
+  "maxIterations": 30,
+  "steps": [
+    { "action": "apiRequest", "url": "https://api.example.com/v1/jobs/{{context.jobId}}", "storeAs": "job" },
+    { "action": "setVariable", "source": "{{context.job.body.status}}", "storeAs": "status" },
+    {
+      "action": "ifElse",
+      "left": "{{context.status}}",
+      "operator": "eq",
+      "right": "failed",
+      "then": [{ "action": "break" }]
+    },
+    { "action": "wait", "ms": 2000 }
+  ]
+}
+```
+
 **`tryCatch`** envolve passos em semântica try/catch/finally. Se algum passo em `try` lançar erro, a mensagem é armazenada em `context.errorMessage` e os passos de `catch` são executados. Passos em `finally` sempre executam, independentemente de sucesso ou falha. Se nenhum `catch` for definido, o erro é relançado para o fluxo pai.
 
 Exemplo:
@@ -732,6 +761,7 @@ Comportamentos principais da UI desktop:
 
 - busca no cabeçalho da aba filtra linhas em todas as abas (a busca é resetada ao trocar de aba)
 - a estrela ao lado do nome de uma ação customizada a marca como favorita (salvo em `ui.customActions.<nome>.favorite`); as favoritas aparecem sempre primeiro, também durante a busca
+- o campo **Grupo** de cada ação customizada a coloca em um grupo recolhível (salvo em `ui.customActions.<nome>.group`); os grupos aparecem em ordem alfabética com **Sem grupo** por último, e quais grupos estão recolhidos fica salvo localmente, não no `config.json`
 - aba de comandos pré-definidos inclui filtros por categoria (`Core`, `Shell lifecycle`, `Unix parity`, `Windows utilities`)
 - modais de edição salvam automaticamente após 10 segundos sem alterações e também aceitam salvar manualmente
 - modais de criação salvam apenas ao clicar em `Save`

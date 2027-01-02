@@ -113,6 +113,14 @@ export const enDictionary: AppTranslationDictionary = {
       cliOnly: "Available on CLI",
       notCli: "Not on CLI",
     },
+    groups: {
+      ungrouped: "Ungrouped",
+      fieldLabel: "Group",
+      placeholder: "No group",
+      expand: "Expand group",
+      collapse: "Collapse group",
+      count: "Actions: {count}",
+    },
   },
   scheduledTasks: {
     noSearchResults: "No scheduled tasks match the current search.",

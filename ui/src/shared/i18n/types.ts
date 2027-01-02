@@ -83,6 +83,15 @@ export interface AppTranslationDictionary {
       cliOnly: string;
       notCli: string;
     };
+    groups: {
+      ungrouped: string;
+      fieldLabel: string;
+      placeholder: string;
+      expand: string;
+      collapse: string;
+      /** Count badge label; `{count}` is the number of actions. */
+      count: string;
+    };
   };
   scheduledTasks: {
     noSearchResults: string;

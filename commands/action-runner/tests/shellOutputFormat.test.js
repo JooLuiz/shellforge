@@ -5,11 +5,12 @@ const assert = require("node:assert/strict");
 const { handleShell } = require("../handlers/shellHandler");
 const { redactSecrets, clearSecrets } = require("../secretRegistry");
 
+// echo is Write-Output in PowerShell and the builtin in bash, so these run on every OS.
 const noopLogInfo = () => {};
 
 test("shell without outputFormat keeps the { stdout, stderr, exitCode } shape", async () => {
   const runtimeContext = {};
-  await handleShell({}, { command: "Write-Output 'a'", storeAs: "result" }, noopLogInfo, runtimeContext);
+  await handleShell({}, { command: "echo 'a'", storeAs: "result" }, noopLogInfo, runtimeContext);
   assert.deepEqual(Object.keys(runtimeContext.result).sort(), ["exitCode", "stderr", "stdout"]);
 });
 
@@ -17,7 +18,7 @@ test("shell outputFormat json adds the parsed value next to stdout", async () =>
   const runtimeContext = {};
   await handleShell(
     {},
-    { command: "Write-Output '{\"keys\":[\"A-1\",\"A-2\"]}'", outputFormat: "json", storeAs: "result" },
+    { command: "echo '{\"keys\":[\"A-1\",\"A-2\"]}'", outputFormat: "json", storeAs: "result" },
     noopLogInfo,
     runtimeContext
   );
@@ -31,7 +32,7 @@ test("shell outputFormat lines adds a list of non-empty lines", async () => {
   const runtimeContext = {};
   await handleShell(
     {},
-    { command: "Write-Output 'one'; Write-Output ''; Write-Output 'two'", outputFormat: "lines", storeAs: "result" },
+    { command: "echo 'one'; echo ''; echo 'two'", outputFormat: "lines", storeAs: "result" },
     noopLogInfo,
     runtimeContext
   );
@@ -43,7 +44,7 @@ test("shell outputFormat text stores stdout as parsed", async () => {
   const runtimeContext = {};
   await handleShell(
     {},
-    { command: "Write-Output 'plain'", outputFormat: "text", storeAs: "result" },
+    { command: "echo 'plain'", outputFormat: "text", storeAs: "result" },
     noopLogInfo,
     runtimeContext
   );
@@ -53,7 +54,7 @@ test("shell outputFormat text stores stdout as parsed", async () => {
 
 test("shell with an empty outputFormat behaves as if it were unset", async () => {
   const runtimeContext = {};
-  await handleShell({}, { command: "Write-Output 'a'", outputFormat: "", storeAs: "result" }, noopLogInfo, runtimeContext);
+  await handleShell({}, { command: "echo 'a'", outputFormat: "", storeAs: "result" }, noopLogInfo, runtimeContext);
   assert.ok(!("parsed" in runtimeContext.result));
 });
 
@@ -61,7 +62,7 @@ test("shell outputFormat json fails the step on invalid JSON", async () => {
   await assert.rejects(
     handleShell(
       {},
-      { command: "Write-Output 'not json'", outputFormat: "json", storeAs: "result" },
+      { command: "echo 'not json'", outputFormat: "json", storeAs: "result" },
       noopLogInfo,
       {}
     ),
@@ -74,7 +75,7 @@ test("shell outputFormat with ignoreExitCode logs a warning and omits parsed on 
   const logs = [];
   await handleShell(
     {},
-    { command: "Write-Output 'partial'; exit 3", ignoreExitCode: true, outputFormat: "json", storeAs: "result" },
+    { command: "echo 'partial'; exit 3", ignoreExitCode: true, outputFormat: "json", storeAs: "result" },
     (message) => logs.push(message),
     runtimeContext
   );
@@ -88,7 +89,7 @@ test("shell outputFormat with ignoreExitCode still parses valid output", async (
   const runtimeContext = {};
   await handleShell(
     {},
-    { command: "Write-Output 'x'; Write-Output 'y'; exit 2", ignoreExitCode: true, outputFormat: "lines", storeAs: "result" },
+    { command: "echo 'x'; echo 'y'; exit 2", ignoreExitCode: true, outputFormat: "lines", storeAs: "result" },
     noopLogInfo,
     runtimeContext
   );
@@ -101,7 +102,7 @@ test("shell with secret: true and outputFormat json masks each parsed value", as
     await handleShell(
       {},
       {
-        command: "Write-Output '{\"token\":\"parsed-secret-token\",\"other\":\"x\"}'",
+        command: "echo '{\"token\":\"parsed-secret-token\",\"other\":\"x\"}'",
         outputFormat: "json",
         secret: true,
         storeAs: "result",

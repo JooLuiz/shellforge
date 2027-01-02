@@ -45,6 +45,8 @@ export interface StepFieldDefinition {
   defaultBoolean?: boolean;
   /** For object fields: the runner also accepts one placeholder string, shown read-only. */
   allowsPlaceholder?: boolean;
+  /** Placeholder text for plain inputs (e.g. the default used when the field is empty). */
+  placeholder?: string;
 }
 
 export interface ActionEditorDraft {
@@ -59,6 +61,8 @@ export interface RowMetadataPatch {
   availableOnCLI?: boolean;
   favorite?: boolean;
   primaryAlias?: string;
+  /** `null` or blank removes the group; `undefined` keeps the current one. */
+  group?: string | null;
 }
 
 /** Identifies where a new step should be inserted within the step tree. */

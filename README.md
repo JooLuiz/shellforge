@@ -166,6 +166,9 @@ Supported step `action` values:
 | `closeBrowser`    | —                                                              | —                                                                                                                          |
 | `forEachElement`  | `selector`, `steps`                                            | `textContentSelector`, `excludeTextPatterns`, `clickSelector`, `skipIfPositionMatch`                                       |
 | `forEach`         | `steps` and exactly one of `list` or `count`                   | `as`, `continueOnError`, `storeFailuresAs`                                                                                 |
+| `while`           | `steps`, and `left` + `operator` or `condition`                | `right`, `flags` (as in `ifElse`), `maxIterations` (default 1000), `as`                                                    |
+| `break`           | —                                                              | —                                                                                                                          |
+| `continue`        | —                                                              | —                                                                                                                          |
 | `apiRequest`      | `url`                                                          | `method`, `params`, `headers`, `auth`, `body`, `timeout`, `ignoreHttpErrors`, `storeAs`, `secret`, `secretPaths`, `paginate`, `form`, `saveTo`, `saveToDir`, `fileName`, `wsl`, `wslDistro` |
 | `setVariable`     | `source`, `storeAs`                                            | `secret`                                                                                                                   |
 | `shell`           | `command` or `commands`                                        | `cwd`, `shell`, `shellArgs`, `env`, `forwardEnvToWsl`, `timeout`, `ignoreExitCode`, `maxBuffer`, `storeAs`, `outputFormat`, `secret`, `liveOutput` |
@@ -545,6 +548,32 @@ Example:
 }
 ```
 
+**`while`** repeats its `steps` while a condition holds. It takes the same condition fields and operators as `ifElse` (`left`/`operator`/`right`/`flags`, or `condition` with `and`/`or`/`not`). The condition is checked before every iteration, so steps inside the loop can change the result, and a condition that is false at the start runs no iteration. During the loop `{{context.index}}` holds the 0-based iteration (or `{{context.<as>Index}}` when `as` is set); it is set before each check, so the condition can read it, and the previous value is restored when the loop ends. `maxIterations` (a positive integer, default 1000) caps the loop: if the condition is still true after that many iterations, the step fails with `while: maxIterations (N) reached`. There is no delay between iterations, so add a `wait` step when polling.
+
+**`break`** leaves the innermost `while` or `forEach`, and execution continues after that loop. **`continue`** ends the current iteration; in a `while` the condition is checked again and the skipped iteration still counts toward `maxIterations`. Both have no fields and must be inside a `while` or `forEach` of the same action (also inside `ifElse` or `tryCatch` within the loop, but not inside `forEachElement`); the config is rejected otherwise. In nested loops they affect only the innermost loop. In a `tryCatch` they skip `catch`, leave `errorMessage` unset and still run `finally`. They are never retried and never counted as failures by `forEach` `continueOnError`. A `break`/`continue` that escapes an `invokeAction` child becomes a normal error in the parent.
+
+```json
+{
+  "action": "while",
+  "left": "{{context.status}}",
+  "operator": "neq",
+  "right": "done",
+  "maxIterations": 30,
+  "steps": [
+    { "action": "apiRequest", "url": "https://api.example.com/v1/jobs/{{context.jobId}}", "storeAs": "job" },
+    { "action": "setVariable", "source": "{{context.job.body.status}}", "storeAs": "status" },
+    {
+      "action": "ifElse",
+      "left": "{{context.status}}",
+      "operator": "eq",
+      "right": "failed",
+      "then": [{ "action": "break" }]
+    },
+    { "action": "wait", "ms": 2000 }
+  ]
+}
+```
+
 **`tryCatch`** wraps steps in try/catch/finally semantics. If any step in `try` throws, the error message is stored in `context.errorMessage` and the `catch` steps run. `finally` steps always run regardless of success or failure. If no `catch` is defined, the error re-throws to the parent flow.
 
 Example:
@@ -729,6 +758,7 @@ Desktop UI behavior highlights:
 
 - tab header search filters rows in all tabs (search resets when switching tabs)
 - the star next to a custom action's name marks it as a favorite (saved as `ui.customActions.<name>.favorite`); favorites are always listed first, also while searching
+- the **Group** field on each custom action sorts it into a collapsible group (saved as `ui.customActions.<name>.group`); groups are listed alphabetically with **Ungrouped** last, and which groups are collapsed is remembered locally, not in `config.json`
 - pre-defined commands tab includes category filter chips (`Core`, `Shell lifecycle`, `Unix parity`, `Windows utilities`)
 - edit modals auto-save after 10 seconds without field changes and also support manual save
 - create modals save only on `Save`

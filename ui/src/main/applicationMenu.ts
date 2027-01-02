@@ -1,6 +1,7 @@
 import { BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from "electron";
 import type { Locale } from "../shared/i18n/types";
 import { getDictionary } from "../shared/i18n";
+import { isWindowsPlatform } from "../shared/platform";
 import { IPC_CHANNELS } from "./ipc/channels";
 
 export interface ApplicationMenuHandlers {
@@ -12,8 +13,19 @@ export interface ApplicationMenuHandlers {
 export function buildApplicationMenu(
   locale: Locale,
   handlers: ApplicationMenuHandlers,
+  platform: NodeJS.Platform = process.platform,
 ): Menu {
   const dictionary = getDictionary(locale);
+  // Scheduled tasks are Windows only; elsewhere their tab isn't shown.
+  const scheduledTaskItems: MenuItemConstructorOptions[] = isWindowsPlatform(platform)
+    ? [
+        {
+          label: dictionary.menu.newScheduledTask,
+          accelerator: "CmdOrCtrl+Shift+N",
+          click: handlers.onNewScheduledTask,
+        },
+      ]
+    : [];
   const template: MenuItemConstructorOptions[] = [
     {
       label: dictionary.menu.file,
@@ -23,11 +35,7 @@ export function buildApplicationMenu(
           accelerator: "CmdOrCtrl+N",
           click: handlers.onNewCustomAction,
         },
-        {
-          label: dictionary.menu.newScheduledTask,
-          accelerator: "CmdOrCtrl+Shift+N",
-          click: handlers.onNewScheduledTask,
-        },
+        ...scheduledTaskItems,
         { type: "separator" },
         { role: "quit", label: dictionary.menu.quit },
       ],
@@ -79,8 +87,9 @@ export function buildApplicationMenu(
 export function setApplicationMenu(
   locale: Locale,
   handlers: ApplicationMenuHandlers,
+  platform: NodeJS.Platform = process.platform,
 ): void {
-  Menu.setApplicationMenu(buildApplicationMenu(locale, handlers));
+  Menu.setApplicationMenu(buildApplicationMenu(locale, handlers, platform));
 }
 
 export function sendLocaleChanged(browserWindow: BrowserWindow | null, locale: Locale): void {

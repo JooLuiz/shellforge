@@ -113,6 +113,14 @@ export const ptBrDictionary: AppTranslationDictionary = {
       cliOnly: "Disponíveis no CLI",
       notCli: "Fora do CLI",
     },
+    groups: {
+      ungrouped: "Sem grupo",
+      fieldLabel: "Grupo",
+      placeholder: "Nenhum grupo",
+      expand: "Expandir grupo",
+      collapse: "Recolher grupo",
+      count: "Ações: {count}",
+    },
   },
   scheduledTasks: {
     noSearchResults: "Nenhuma tarefa agendada corresponde à busca atual.",

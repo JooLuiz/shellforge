@@ -1,6 +1,9 @@
 import { PREDEFINED_COMMAND_DEFINITIONS } from "../../shared/predefinedCommandsRegistry";
 
 export const PACKAGED_RUNTIME_RESOURCE_DIR = "shellforge-runtime";
+// Keep in sync with utils/shellforgePaths.js. The UI joins these names onto Electron's
+// app.getPath("appData"), which already follows resolveAppDataPath there (APPDATA on Windows,
+// else $XDG_CONFIG_HOME or ~/.config), so the runner and the app find the same data root.
 export const SHELLFORGE_APP_DATA_DIR_NAME = "ShellForge";
 export const USER_DATA_REPO_DIR_NAME = "shellforge-data";
 export const SHELLFORGE_RUNTIME_VERSION_FILE = "SHELLFORGE_RUNTIME_VERSION";

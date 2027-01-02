@@ -85,6 +85,10 @@ function collectWarningsForStepAtPath(
   rootSteps: ActionStep[],
 ): ContextValidationWarning[] {
   const availableVariables = new Set(inferContextVariablesBeforeStep(rootSteps, stepPath));
+  // A while sets its index before every condition check, so its own condition may read it.
+  if (step.action === "while") {
+    getLoopVariableNames(step).forEach((variableName) => availableVariables.add(variableName));
+  }
   const warnings: ContextValidationWarning[] = [];
   const stringFields: Array<{ path: string; value: string }> = [];
   flattenStepStringFields(step, "", stringFields);

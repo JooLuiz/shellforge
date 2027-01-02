@@ -13,9 +13,14 @@ export function isValidForEachAsName(value: unknown): value is string {
 
 /**
  * Context variables a loop step exposes to its sub-steps: `<as>` and `<as>Index` for a forEach
- * with a valid `as`, otherwise `item` and `index`. Empty for any other step.
+ * with a valid `as`, otherwise `item` and `index`. A while exposes only its index (`<as>Index` or
+ * `index`). Empty for any other step.
  */
 export function getLoopVariableNames(step: ActionStep): string[] {
+  if (step.action === "while") {
+    return [isValidForEachAsName(step.as) ? `${step.as}${NAMED_INDEX_SUFFIX}` : "index"];
+  }
+
   if (step.action === "forEach" && isValidForEachAsName(step.as)) {
     return [step.as, `${step.as}${NAMED_INDEX_SUFFIX}`];
   }

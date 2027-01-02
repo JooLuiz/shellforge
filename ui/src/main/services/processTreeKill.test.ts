@@ -74,13 +74,25 @@ describe("killProcessTree", () => {
     expect(child.kill).toHaveBeenCalledTimes(1);
   });
 
-  it("kills the child directly elsewhere or without a pid", async () => {
+  it("signals the whole process group elsewhere", async () => {
     const linuxChild = createChild(1234);
-    await expect(killProcessTree(linuxChild, "linux")).resolves.toBe(true);
-    expect(linuxChild.kill).toHaveBeenCalled();
+    const kill = vi.fn(() => {
+      throw Object.assign(new Error("no such process"), { code: "ESRCH" });
+    });
 
+    await expect(killProcessTree(linuxChild, "linux", {}, { kill })).resolves.toBe(true);
+    expect(kill).toHaveBeenCalledWith(-1234, "SIGTERM");
+    expect(linuxChild.kill).not.toHaveBeenCalled();
+    expect(spawnMock).not.toHaveBeenCalled();
+  });
+
+  it("kills the child directly without a pid", async () => {
     const childWithoutPid = createChild(undefined, false);
     await expect(killProcessTree(childWithoutPid, "win32")).resolves.toBe(false);
+
+    const linuxChildWithoutPid = createChild(undefined, true);
+    await expect(killProcessTree(linuxChildWithoutPid, "linux")).resolves.toBe(true);
+    expect(linuxChildWithoutPid.kill).toHaveBeenCalled();
     expect(spawnMock).not.toHaveBeenCalled();
   });
 });

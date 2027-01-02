@@ -1,6 +1,17 @@
 import type { ActionStep } from "../../../../../shared/types";
 import type { StepFieldDefinition } from "../../types";
 
+// Shared by ifElse and while; only shown in combined mode (the flat fields have their own editor).
+const COMBINED_CONDITION_FIELD: StepFieldDefinition = {
+  key: "condition",
+  label: "Combined condition (JSON)",
+  type: "json",
+  hint: 'Rules joined with "and", "or" or "not". Each rule has left, operator and right (no right for exists, fileExists, dirExists; optional flags for matches)',
+  example:
+    '{ "and": [{ "left": "{{context.ws}}", "operator": "dirExists" }, { "not": { "left": "{{context.name}}", "operator": "matches", "right": "plan", "flags": "i" } }] }',
+  visibleWhen: (step: ActionStep) => step.condition !== undefined,
+};
+
 export const controlFlowStepFields: Record<string, StepFieldDefinition[]> = {
   wait: [
     {
@@ -53,18 +64,29 @@ export const controlFlowStepFields: Record<string, StepFieldDefinition[]> = {
       visibleWhen: (step: ActionStep) => step.continueOnError === true || step.storeFailuresAs !== undefined,
     },
   ],
-  tryCatch: [],
-  ifElse: [
+  while: [
+    COMBINED_CONDITION_FIELD,
     {
-      key: "condition",
-      label: "Combined condition (JSON)",
-      type: "json",
-      hint: 'Rules joined with "and", "or" or "not". Each rule has left, operator and right (no right for exists, fileExists, dirExists; optional flags for matches)',
-      example:
-        '{ "and": [{ "left": "{{context.ws}}", "operator": "dirExists" }, { "not": { "left": "{{context.name}}", "operator": "matches", "right": "plan", "flags": "i" } }] }',
-      visibleWhen: (step: ActionStep) => step.condition !== undefined,
+      key: "maxIterations",
+      label: "Max iterations",
+      type: "number",
+      removeWhenEmpty: true,
+      placeholder: "1000",
+      hint: "Optional. The step fails when the condition is still true after this many iterations (default 1000)",
+    },
+    {
+      key: "as",
+      label: "Index name",
+      type: "string",
+      removeWhenEmpty: true,
+      hint: "Optional. Exposes {{context.<name>Index}} instead of {{context.index}}",
+      example: "attempt",
     },
   ],
+  break: [],
+  continue: [],
+  tryCatch: [],
+  ifElse: [COMBINED_CONDITION_FIELD],
   fail: [
     {
       key: "message",

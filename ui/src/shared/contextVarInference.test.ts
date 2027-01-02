@@ -143,4 +143,29 @@ describe("contextVarInference", () => {
       expect.arrayContaining(["ticket", "ticketIndex", "item", "index"]),
     );
   });
+
+  it("suggests the while index inside its steps and not after the loop", () => {
+    const steps: ActionStep[] = [
+      { action: "while", left: "a", operator: "exists", steps: [{ action: "shell", command: "echo" }] },
+      { action: "while", left: "a", operator: "exists", as: "attempt", steps: [{ action: "shell", command: "echo" }] },
+      { action: "shell", command: "after" },
+    ];
+
+    const inFirst = inferContextVariablesBeforeStep(steps, [
+      { arrayKey: "steps", stepIndex: 0 },
+      { arrayKey: "steps", stepIndex: 0 },
+    ]);
+    expect(inFirst).toContain("index");
+
+    const inSecond = inferContextVariablesBeforeStep(steps, [
+      { arrayKey: "steps", stepIndex: 1 },
+      { arrayKey: "steps", stepIndex: 0 },
+    ]);
+    expect(inSecond).toContain("attemptIndex");
+    expect(inSecond).not.toContain("index");
+
+    const after = inferContextVariablesBeforeStep(steps, [{ arrayKey: "steps", stepIndex: 2 }]);
+    expect(after).not.toContain("index");
+    expect(after).not.toContain("attemptIndex");
+  });
 });

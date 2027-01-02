@@ -43,4 +43,33 @@ describe("buildStepListFlow", () => {
     expect(nodes.some((node) => node.type === "insertNode")).toBe(true);
     expect(edges.length).toBeGreaterThan(1);
   });
+
+  it("renders while as a block with one steps lane", () => {
+    const steps: ActionStep[] = [
+      {
+        action: "while",
+        left: "a",
+        operator: "exists",
+        steps: [
+          { action: "wait", ms: 1 },
+          { action: "break" },
+        ],
+      },
+    ];
+    const { nodes } = buildStepListFlow({
+      steps,
+      parentPath: [],
+      arrayKey: "steps",
+      nodeIdPrefix: "root",
+      stepValidationSeverityByKey: new Map(),
+    });
+
+    expect(nodes.filter((node) => node.type === "blockGroupNode")).toHaveLength(1);
+    const childLaneKeys = nodes
+      .filter((node) => node.type === "stepNode")
+      .map((node) => (node.data as { stepPath: Array<{ arrayKey: string }> }).stepPath)
+      .filter((stepPath) => stepPath.length === 2)
+      .map((stepPath) => stepPath[1].arrayKey);
+    expect(childLaneKeys).toEqual(["steps", "steps"]);
+  });
 });
